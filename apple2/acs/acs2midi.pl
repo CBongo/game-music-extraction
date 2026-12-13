@@ -42,10 +42,13 @@
 # tempo * 17991 cycles for a speaker rest (table $7A81); speaker notes run within ~7% of that.
 # One tick is a MIDI sixteenth (12 of 48 ticks per quarter), as in the C64 tool.
 #
-# Pitch comes from the driver's own period table: the AY-3-8910 on the Mockingboard plays
-# 1022727 / (16 * period) Hz; the speaker plays one voice by toggling $C030, and this models
-# its three timing loops ($79B0, $79CB, $79E3). The two tables are not an octave apart: the
-# Mockingboard plays note n as MIDI n+23, the speaker (like the C64 tool) as n+12.
+# Pitch comes from the driver's own period table. The speaker plays one voice by toggling
+# $C030, and this models its three timing loops ($79B0, $79CB, $79E3): note n is MIDI n+12,
+# as in the C64 tool. For the Mockingboard the textbook AY-3-8910 rate, 1022727 / (16 * period)
+# Hz, puts note n at MIDI n+23, but an ear check in AppleWin (owner, 2026-12-13) heard Endless
+# Fantasy open on E4 (329 Hz), not E5, and the speaker build end on G#4 (415 Hz) as modelled.
+# So the Mockingboard plays one octave below that formula, note n as MIDI n+11, a semitone
+# under the speaker. Why the octave is unexplained; $MB_OCTAVE below carries the correction.
 #
 # A NOTE starts a new MIDI note, except a held note followed by the same pitch, which is tied.
 # Slides become pitch bend (range 12 semitones), or a new note beyond that. Noise and the AY
@@ -60,6 +63,7 @@ use File::Path qw(make_path);
 use MIDI;
 
 my $CLK = 1022727;
+my $MB_OCTAVE = -12;   # measured: see the pitch note above
 my @TITLES = ('Skitter Down', 'Woop Woop', 'Blastoff', 'Blip', 'Razz',
               'Tap', 'Kabloom', 'Blowie', 'Kablowie', 'Tweeter',
               'Skitter Up', 'Zoop Zoop', 'Dusk', 'Endless Fantasy',
@@ -146,6 +150,7 @@ sub pitch {
     $p &= 0xFFF;
     return undef unless $p;
     $f = $CLK / (16 * $p);
+    return 69 + 12 * log($f / 440) / log(2) + $MB_OCTAVE;
   } else {
     return undef unless $p;
     my ($a, $k);
