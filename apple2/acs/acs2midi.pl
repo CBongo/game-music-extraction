@@ -15,7 +15,9 @@
 #                             detected from its driver code
 #   -o dir                    output directory (default mid-<driver>)
 #   -l n                      play an endless theme's loop n times (default 1)
-#   -t n                      transpose by n semitones (default 0: the pitch the driver plays)
+#   -t n                      transpose by n semitones (default 0)
+#   -a                        write the pitch the Mockingboard actually sounds, a semitone flat;
+#                             by default its notes are raised to the canonical (C64) pitch
 #
 # Where the driver lives (disk 1A, load-table entries 9 and 16; every 16-bit word of .dsk sector
 # N = track*16+sector is XORed with N, little-endian). The game adds v * the entry's sector
@@ -49,6 +51,9 @@
 # Fantasy open on E4 (329 Hz), not E5, and the speaker build end on G#4 (415 Hz) as modelled.
 # So the Mockingboard plays one octave below that formula, note n as MIDI n+11, a semitone
 # under the speaker. Why the octave is unexplained; $MB_OCTAVE below carries the correction.
+# The C64 version is canonical (owner, 2026-12-13: it opens Endless Fantasy on F4, 349 Hz, as
+# the speaker build does), so by default the Mockingboard output is raised that semitone
+# ($MB_CANON) to the canonical key; -a keeps the flat pitch the Mockingboard really plays.
 #
 # A NOTE starts a new MIDI note, except a held note followed by the same pitch, which is tied.
 # Slides become pitch bend (range 12 semitones), or a new note beyond that. Noise and the AY
@@ -64,6 +69,7 @@ use MIDI;
 
 my $CLK = 1022727;
 my $MB_OCTAVE = -12;   # measured: see the pitch note above
+my $MB_CANON = 1;      # the Mockingboard table sits a semitone under the canonical C64 key
 my @TITLES = ('Skitter Down', 'Woop Woop', 'Blastoff', 'Blip', 'Razz',
               'Tap', 'Kabloom', 'Blowie', 'Kablowie', 'Tweeter',
               'Skitter Up', 'Zoop Zoop', 'Dusk', 'Endless Fantasy',
@@ -74,8 +80,9 @@ my @TITLES = ('Skitter Down', 'Woop Woop', 'Blastoff', 'Blip', 'Razz',
               'Closing');
 
 my %opt = (d => 'mockingboard', l => 1, t => 0);
-getopts('d:o:l:t:', \%opt) or die "bad options; see the header of $0\n";
-my $input = shift @ARGV or die "usage: $0 [-d driver] [-o dir] [-l loops] [-t semis] <grab\@base | disk1A.dsk> [song ...]\n";
+getopts('ad:o:l:t:', \%opt) or die "bad options; see the header of $0\n";
+my $input = shift @ARGV or die "usage: $0 [-a] [-d driver] [-o dir] [-l loops] [-t semis] <grab\@base | disk1A.dsk> [song ...]\n";
+$MB_CANON = 0 if $opt{a};
 
 my $mem = "\0" x 0x10000;
 if ($input =~ /^(.*)\@([0-9a-fA-F]+)$/) {
@@ -150,7 +157,7 @@ sub pitch {
     $p &= 0xFFF;
     return undef unless $p;
     $f = $CLK / (16 * $p);
-    return 69 + 12 * log($f / 440) / log(2) + $MB_OCTAVE;
+    return 69 + 12 * log($f / 440) / log(2) + $MB_OCTAVE + $MB_CANON;
   } else {
     return undef unless $p;
     my ($a, $k);
