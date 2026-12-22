@@ -41,14 +41,14 @@ See [latchcmds.txt](latchcmds.txt) for full opcode documentation. Key commands:
 
 ### Note-to-MIDI Conversion
 ```
-mnote = 12 * octave + note_nibble + global_transpose + voice_transpose - 2
+mnote = 12 * octave + note_nibble + global_transpose + voice_transpose + ramp_transpose - 2
 mnote += 13   # convert YM2151 keycode space to MIDI
 ```
 
 ## Scripts
 
 ### [g3arcmus.pl](g3arcmus.pl) — MIDI extractor
-Reads the audio ROM and writes MIDI files to `mid/`. Executes repeat/loop/subroutine control flow to produce playable output. Patch maps are commented out (not yet mapped to GM instruments).
+Reads the audio ROM and writes MIDI files to `mid/`. Executes repeat/loop/subroutine control flow to produce playable output. Only patch `0x6b` is mapped to a GM instrument (34); the older full patch map is commented out.
 
 ```bash
 perl g3arcmus.pl           # extract all songs

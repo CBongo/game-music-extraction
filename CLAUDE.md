@@ -70,49 +70,28 @@ bd close <id>         # Complete work
 - Run `bd prime` for detailed command reference and session close protocol
 - Use `bd remember` for persistent knowledge — do NOT use MEMORY.md files
 
-**Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; `.beads/issues.jsonl` is a passive export. See https://github.com/gastownhall/beads/blob/main/docs/SYNC_CONCEPTS.md for details and anti-patterns.
+**Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; `.beads/issues.jsonl` is a passive export. See https://github.com/gastownhall/beads/blob/main/docs/core-concepts/sync-concepts.md for details and anti-patterns.
 
 ## Session Completion
 
-**When ending a work session**, you MUST complete ALL steps below. Work is NOT complete until `git push` succeeds.
+Finish a work session by getting your work onto the remote, because unpushed work is stranded on this machine:
 
-**MANDATORY WORKFLOW:**
-
-1. **File issues for remaining work** - Create issues for anything that needs follow-up
-2. **Run quality gates** (if code changed) - Tests, linters, builds
-3. **Update issue status** - Close finished work, update in-progress items
-4. **PUSH TO REMOTE** - This is MANDATORY:
-   ```bash
-   git pull --rebase
-   git push
-   git status  # MUST show "up to date with origin"
-   ```
-5. **Clean up** - Clear stashes, prune remote branches
-6. **Verify** - All changes committed AND pushed
-7. **Hand off** - Provide context for next session
-
-**CRITICAL RULES:**
-- Work is NOT complete until `git push` succeeds
-- NEVER stop before pushing - that leaves work stranded locally
-- NEVER say "ready to push when you are" - YOU must push
-- If push fails, resolve and retry until it succeeds
+1. File issues for anything that needs follow-up.
+2. If code changed, run the tests, linters and builds that cover it.
+3. Close finished issues and update in-progress ones.
+4. Commit the changes you made this session, then run `git pull --rebase` and `git push`. The working tree holds long-standing unrelated modified and untracked files, so stage your own files by name and leave the rest, including stashes and branches you did not create.
+5. If the pull or push fails, fix the cause and retry. If the fix would discard or overwrite work you did not create, stop and report the exact error.
+6. Hand off with a summary of what changed, what was pushed and what is left.
 <!-- END BEADS INTEGRATION -->
 
 
 ## Build & Test
 
-_Add your build and test commands here_
+There is no build step for the Python and Perl tools. Run tests from the repository root:
 
 ```bash
-# Example:
-# npm install
-# npm test
+python -m unittest discover -s instrument_analysis/tests -p 'test_*.py' -v
+sh akao/tests/run_test_songs.sh   # extracts one song per AKAO game; needs the ROMs and disc images
 ```
 
-## Architecture Overview
-
-_Add a brief overview of your project architecture_
-
-## Conventions & Patterns
-
-_Add your project-specific conventions here_
+`run_test_songs.sh` does not stop on failure, and `extract_akao.py` exits 0 when a song fails, so read the output for `ERROR:` lines.
