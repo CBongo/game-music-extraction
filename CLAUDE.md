@@ -7,8 +7,10 @@ This file provides instructions and context for AI coding agents working on this
 GME (game-music-extraction) extracts and converts video game music from many platforms
 (NES, SNES, PSX, C64, arcade) into MIDI, MusicXML, and human-readable disassembly. The
 ultimate goal is to automate production of **sheet music scores** so humans can play the
-songs together. The main active effort is the AKAO sound format (Square/Enix driver:
-FF7/8/9, Chrono Cross, plus SNES titles).
+songs together. There are two main efforts: the AKAO sound format (Square/Enix driver:
+FF7/8/9, Chrono Cross, plus SNES titles) in `akao/`, and, more recently, instrument
+analysis in `instrument_analysis/`, which recommends General MIDI mappings and recovers
+pitch and chord structure from game and tracker instruments.
 
 [vgmtrans](https://github.com/vgmtrans/vgmtrans) is a mature C++/Qt tool that parses game
 music formats (including AKAO) and exports MIDI/SF2/DLS. GME's relationship with it is
@@ -68,7 +70,7 @@ bd close <id>         # Complete work
 
 - Use `bd` for ALL task tracking — do NOT use TodoWrite, TaskCreate, or markdown TODO lists
 - Run `bd prime` for detailed command reference and session close protocol
-- Use `bd remember` for persistent knowledge — do NOT use MEMORY.md files
+- Keep project knowledge in `bd remember`, not in harness memory files (`MEMORY.md` and similar). Personal, per-operator preferences may go in the harness's own memory
 
 **Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; `.beads/issues.jsonl` is a passive export. See https://github.com/gastownhall/beads/blob/main/docs/core-concepts/sync-concepts.md for details and anti-patterns.
 
@@ -83,6 +85,15 @@ Finish a work session by getting your work onto the remote, because unpushed wor
 5. If the pull or push fails, fix the cause and retry. If the fix would discard or overwrite work you did not create, stop and report the exact error.
 6. Hand off with a summary of what changed, what was pushed and what is left.
 <!-- END BEADS INTEGRATION -->
+
+## Commit & Push Policy
+
+This repository opts in to the beads **team-maintainer** profile. That is standing
+authority to commit your own work, `git push`, and `bd dolt push` without asking first,
+both at session end and whenever a finished piece of work is ready. It overrides the
+conservative default that `bd prime` prints. A current instruction from the user not to
+commit or push still wins, and subagents leave commits, pushes and `bd` state changes to
+the orchestrator.
 
 
 ## Build & Test
