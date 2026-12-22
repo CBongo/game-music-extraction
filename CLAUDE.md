@@ -79,7 +79,7 @@ Finish a work session by getting your work onto the remote, because unpushed wor
 1. File issues for anything that needs follow-up.
 2. If code changed, run the tests, linters and builds that cover it.
 3. Close finished issues and update in-progress ones.
-4. Commit the changes you made this session, then run `git pull --rebase` and `git push`. The working tree holds long-standing unrelated modified and untracked files, so stage your own files by name and leave the rest, including stashes and branches you did not create.
+4. Commit the changes you made this session, then run `git pull --rebase --autostash` and `git push`. The working tree holds long-standing unrelated modified and untracked files, so stage your own files by name and leave the rest, including stashes and branches you did not create. Plain `git pull --rebase` refuses to run with those modified files present; `--autostash` stashes them and restores them afterwards. If restoring conflicts, git keeps the stash: leave it in place and report it.
 5. If the pull or push fails, fix the cause and retry. If the fix would discard or overwrite work you did not create, stop and report the exact error.
 6. Hand off with a summary of what changed, what was pushed and what is left.
 <!-- END BEADS INTEGRATION -->
