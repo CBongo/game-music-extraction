@@ -54,7 +54,7 @@ my $BASE = 0x7BEF;
 my $FRAME = 262 * 114 / 1789772.5;           # seconds
 my $PPQ = 48;
 my $TICKS = 2;                               # MIDI ticks per frame
-my %DRUM = (0x80 => 36, 0x40 => 38, 0x08 => 42);   # bass drum, snare, closed hi-hat
+my %DRUM = (0x80 => 42, 0x40 => 36, 0x08 => 38);   # bass drum, snare, closed hi-hat
 my @NAME = ('Voice 1 (bass)', 'Voice 2', 'Voice 3', 'Voice 4 (noise)');
 my @PATCH = (33, 80, 80);                    # finger bass, square lead (counted from 0)
 my @SEQ = ([0x7FA8, 0x80BB], [0x80BC, 0x8240], [0x8241, 0x83B8], [0x83B9, 0x83C9]);
