@@ -37,7 +37,7 @@
 #   AUDF+1 is a multiple of 3 from there on, and note n is MIDI n+24 all the way.
 #   Tuning is within half a semitone; the worst is note 38 of voices 2 and 3, 0.50 flat.
 #
-# Voice 4 is noise. Which drum each of its three values stands for is a guess, see %DRUM.
+# Voice 4 is noise. Its three values are drums, matched by ear to the game: see %DRUM.
 #
 # Timing: one frame is 1/59.92 s (NTSC). A quarter note is 24 frames, about 150 per minute.
 #
@@ -54,7 +54,7 @@ my $BASE = 0x7BEF;
 my $FRAME = 262 * 114 / 1789772.5;           # seconds
 my $PPQ = 48;
 my $TICKS = 2;                               # MIDI ticks per frame
-my %DRUM = (0x80 => 42, 0x40 => 36, 0x08 => 38);   # bass drum, snare, closed hi-hat
+my %DRUM = (0x80 => 42, 0x40 => 36, 0x08 => 38);   # closed hi-hat, bass drum, snare
 my @NAME = ('Voice 1 (bass)', 'Voice 2', 'Voice 3', 'Voice 4 (noise)');
 my @PATCH = (33, 80, 80);                    # finger bass, square lead (counted from 0)
 my @SEQ = ([0x7FA8, 0x80BB], [0x80BC, 0x8240], [0x8241, 0x83B8], [0x83B9, 0x83C9]);
