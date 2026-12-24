@@ -38,6 +38,7 @@ class IREventType(Enum):
     PERCUSSION_MODE_OFF = "percussion_mode_off"
     LOOP_START = "loop_start"
     LOOP_END = "loop_end"
+    LOOP_BRANCH = "loop_branch"  # Jump on a given iteration, staying in the loop (PSX)
     LOOP_BREAK = "loop_break"  # Selective repeat / conditional jump
     LOOP_MARK = "loop_mark"  # Mark loop point for goto (SD3-style)
     GOTO = "goto"
@@ -97,7 +98,7 @@ class IREvent:
     def is_loop_event(self) -> bool:
         """Check if this is a loop control event."""
         return self.type in (IREventType.LOOP_START, IREventType.LOOP_END,
-                           IREventType.LOOP_BREAK, IREventType.LOOP_MARK, IREventType.GOTO)
+                           IREventType.LOOP_BRANCH, IREventType.LOOP_BREAK, IREventType.LOOP_MARK, IREventType.GOTO)
 
 
 @dataclass
@@ -314,8 +315,15 @@ def make_pan_fade(offset: int, duration: int, target_pan: int,
     )
 
 
-def make_loop_start(offset: int, count: int, operands: Optional[List[int]] = None) -> IREvent:
-    """Create a loop start event."""
+def make_loop_start(offset: int, count: Optional[int] = None,
+                    operands: Optional[List[int]] = None) -> IREvent:
+    """Create a loop start event.
+
+    Args:
+        offset: Byte offset in original data
+        count: Number of extra repeats (SNES; PSX has the count on the loop end)
+        operands: Raw operand bytes from the original format
+    """
     return IREvent(
         type=IREventType.LOOP_START,
         offset=offset,
@@ -324,18 +332,38 @@ def make_loop_start(offset: int, count: int, operands: Optional[List[int]] = Non
     )
 
 
-def make_loop_end(offset: int, restore_octave: bool = False) -> IREvent:
-    """Create a loop end event."""
+def make_loop_end(offset: int, restore_octave: bool = False,
+                  loop_count: Optional[int] = None) -> IREvent:
+    """Create a loop end event.
+
+    Args:
+        offset: Byte offset in original data
+        restore_octave: Reset the octave to its value at the loop start on repeat
+        loop_count: Total number of plays (PSX only; None = repeat forever)
+    """
     return IREvent(
         type=IREventType.LOOP_END, 
         offset=offset, 
-        restore_octave=restore_octave
+        restore_octave=restore_octave,
+        loop_count=loop_count
     )
 
 
 def make_loop_mark(offset: int) -> IREvent:
     """Create a loop mark event (marks loop point for goto)."""
     return IREvent(type=IREventType.LOOP_MARK, offset=offset)
+
+
+def make_loop_branch(offset: int, condition: int, target_offset: int,
+                     operands: Optional[List[int]] = None) -> IREvent:
+    """Create a loop branch event (jump on iteration, without leaving the loop)."""
+    return IREvent(
+        type=IREventType.LOOP_BRANCH,
+        offset=offset,
+        condition=condition,
+        target_offset=target_offset,
+        operands=operands or []
+    )
 
 
 def make_loop_break(offset: int, condition: int, target_offset: int,

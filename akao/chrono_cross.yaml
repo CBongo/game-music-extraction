@@ -30,10 +30,10 @@ opcodes:
   0xFE05: {semantic: "percussion_mode_off", params: 0}  # CC-specific
   0xFE06: {semantic: "goto", params: 2}
   0xFE07: {semantic: "conditional_branch", params: 3}
-  0xFE08: {semantic: "unknown", params: 0}
-  0xFE09: {semantic: "unknown", params: 0}
-  0xFE0A: {semantic: "unknown", params: 0}
-  0xFE0B: {semantic: "unknown", params: 0}
+  0xFE08: {semantic: "loop_branch", params: 3}
+  0xFE09: {semantic: "loop_break", params: 3}
+  0xFE0A: {semantic: "unknown", params: 1}
+  0xFE0B: {semantic: "unknown", params: 1}
   0xFE0C: {semantic: "unknown", params: 0}
   0xFE0D: {semantic: "unknown", params: 0}
   0xFE0E: {semantic: "call_sub", params: 2}
@@ -44,13 +44,13 @@ opcodes:
   0xFE13: {semantic: "unknown", params: 0}
   0xFE14: {semantic: "patch_change", params: 1}
   0xFE15: {semantic: "time_signature", params: 2}       # CC-specific
-  0xFE16: {semantic: "measure_number", params: 1}       # CC-specific
+  0xFE16: {semantic: "measure_number", params: 2}       # CC-specific
   0xFE17: {semantic: "unknown", params: 0}
   0xFE18: {semantic: "unknown", params: 0}
-  0xFE19: {semantic: "unknown", params: 0}
+  0xFE19: {semantic: "unknown", params: 3}
   0xFE1A: {semantic: "unknown", params: 0}
   0xFE1B: {semantic: "unknown", params: 0}
-  0xFE1C: {semantic: "unknown", params: 0}
+  0xFE1C: {semantic: "unknown", params: 1}
   0xFE1D: {semantic: "unknown", params: 0}
   0xFE1E: {semantic: "unknown", params: 0}
   0xFE1F: {semantic: "unknown", params: 0}
@@ -61,7 +61,7 @@ opcodes:
   0xA1: {semantic: "patch_change", params: 1}
   0xA2: {semantic: "utility_duration", params: 1}
   0xA3: {semantic: "track_volume", params: 1}
-  0xA4: {semantic: "unknown", params: 0}
+  0xA4: {semantic: "unknown", params: 2}
   0xA5: {semantic: "set_octave", params: 1}
   0xA6: {semantic: "inc_octave", params: 0}
   0xA7: {semantic: "dec_octave", params: 0}
@@ -69,7 +69,7 @@ opcodes:
   0xA9: {semantic: "expression_fade", params: 2}
   0xAA: {semantic: "pan", params: 1}
   0xAB: {semantic: "pan_fade", params: 2}
-  0xAC: {semantic: "unknown", params: 0}
+  0xAC: {semantic: "unknown", params: 1}
   0xAD: {semantic: "set_attack", params: 1}
   0xAE: {semantic: "set_decay", params: 1}
   0xAF: {semantic: "set_sustain_level", params: 1}
@@ -77,15 +77,15 @@ opcodes:
   0xB1: {semantic: "set_sustain_rate", params: 1}
   0xB2: {semantic: "set_release", params: 1}
   0xB3: {semantic: "reset_adsr", params: 0}
-  0xB4: {semantic: "vibrato_on", params: 1}
+  0xB4: {semantic: "vibrato_on", params: 3}
   0xB5: {semantic: "vibrato_depth", params: 1}
   0xB6: {semantic: "vibrato_off", params: 0}
   0xB7: {semantic: "set_attack_mode", params: 1}
-  0xB8: {semantic: "tremolo_on", params: 1}
+  0xB8: {semantic: "tremolo_on", params: 3}
   0xB9: {semantic: "tremolo_depth", params: 1}
   0xBA: {semantic: "tremolo_off", params: 0}
   0xBB: {semantic: "set_sustain_rate_mode", params: 1}
-  0xBC: {semantic: "pingpong_on", params: 1}
+  0xBC: {semantic: "pingpong_on", params: 2}
   0xBD: {semantic: "pingpong_depth", params: 1}
   0xBE: {semantic: "pingpong_off", params: 0}
   0xBF: {semantic: "set_release_mode", params: 1}
@@ -97,32 +97,32 @@ opcodes:
   0xC5: {semantic: "noise_off", params: 0}
   0xC6: {semantic: "fm_on", params: 0}
   0xC7: {semantic: "fm_off", params: 0}
-  0xC8: {semantic: "loop_start", params: 1}
+  0xC8: {semantic: "loop_start", params: 0}
   0xC9: {semantic: "loop_end", params: 1}
   0xCA: {semantic: "loop_always", params: 0}
   0xCB: {semantic: "unknown", params: 0}
-  0xCC: {semantic: "slur_on", params: 1}
+  0xCC: {semantic: "slur_on", params: 0}
   0xCD: {semantic: "slur_off", params: 0}
-  0xCE: {semantic: "unknown", params: 0}
-  0xCF: {semantic: "unknown", params: 0}
+  0xCE: {semantic: "unknown", params: 1}
+  0xCF: {semantic: "unknown", params: 1}
   0xD0: {semantic: "unknown", params: 0}
   0xD1: {semantic: "unknown", params: 0}
-  0xD2: {semantic: "unknown", params: 0}
-  0xD3: {semantic: "unknown", params: 0}
+  0xD2: {semantic: "unknown", params: 1}
+  0xD3: {semantic: "unknown", params: 1}
   0xD4: {semantic: "vibrato_active", params: 0}
   0xD5: {semantic: "vibrato_inactive", params: 0}
   0xD6: {semantic: "tremolo_active", params: 0}
   0xD7: {semantic: "tremolo_inactive", params: 0}
   0xD8: {semantic: "pitch_bend", params: 1}
   0xD9: {semantic: "pitch_bend_add", params: 1}
-  0xDA: {semantic: "unknown", params: 0}
+  0xDA: {semantic: "unknown", params: 1}
   0xDB: {semantic: "unknown", params: 0}
-  0xDC: {semantic: "unknown", params: 0}
-  0xDD: {semantic: "vibrato_fade", params: 1}
-  0xDE: {semantic: "tremolo_fade", params: 1}
-  0xDF: {semantic: "pingpong_fade", params: 1}
+  0xDC: {semantic: "unknown", params: 1}
+  0xDD: {semantic: "vibrato_fade", params: 2}
+  0xDE: {semantic: "tremolo_fade", params: 2}
+  0xDF: {semantic: "pingpong_fade", params: 2}
   0xE0: {semantic: "unknown", params: 0}
-  0xE1: {semantic: "unknown", params: 0}
+  0xE1: {semantic: "unknown", params: 1}
   0xE2: {semantic: "unknown", params: 0}
   0xE3: {semantic: "unknown", params: 0}
   0xE4: {semantic: "unknown", params: 0}

@@ -20,7 +20,7 @@ from ir_events import (
     make_note, make_rest, make_tie, make_tempo, make_tempo_fade,
     make_octave_set, make_octave_inc, make_octave_dec,
     make_volume, make_volume_fade, make_pan_fade,
-    make_patch_change, make_loop_start, make_loop_end, make_goto,
+    make_patch_change, make_loop_start, make_loop_end, make_loop_branch, make_loop_break, make_goto,
     make_vibrato_on, make_vibrato_off, make_tremolo_on, make_tremolo_off,
     make_slur_on, make_slur_off, make_roll_on, make_roll_off,
     make_staccato, make_utility_duration, make_master_volume, make_volume_multiplier,
@@ -128,6 +128,105 @@ class AKAOBase(SequenceFormat):
     rom_data: bytes
     exe_iso_reader: Optional['SequenceExtractor'] = None
     patch_map: Dict[int, Dict]  # Optional patch mapping
+
+    CONTROL_FLOW = (IREventType.LOOP_START, IREventType.LOOP_END, IREventType.LOOP_BRANCH,
+                    IREventType.LOOP_BREAK, IREventType.GOTO)
+
+    def _next_index(self, ir_events: List[IREvent], i: int,
+                    loop_stack: List[List[int]]) -> Optional[int]:
+        """Execute the control flow event at index i.
+
+        Follows the driver code, which is the same in FF8, FF9 and Chrono Cross
+        (SLUS_010.41 0x8005545C-0x8005567B). The octave is not restored on repeat.
+
+        Args:
+            ir_events: IR events for the track
+            i: Index of a CONTROL_FLOW event
+            loop_stack: [start index, completed plays] per open loop; modified in place
+
+        Returns:
+            Index of the next event to execute, or None to stop the track
+        """
+        event = ir_events[i]
+
+        if event.type == IREventType.LOOP_START:
+            loop_stack.append([i + 1, 0])
+            return i + 1
+
+        if event.type == IREventType.LOOP_END:
+            if not loop_stack:
+                return i + 1 if event.loop_count is not None else None
+            loop = loop_stack[-1]
+            loop[1] += 1
+            if loop[1] == event.loop_count:
+                loop_stack.pop()
+                return i + 1
+            return loop[0]
+
+        if event.type in (IREventType.LOOP_BRANCH, IREventType.LOOP_BREAK):
+            # Jump when playing the given iteration (1-based); only BREAK leaves the loop
+            if not loop_stack or loop_stack[-1][1] + 1 != event.condition:
+                return i + 1
+            if event.type == IREventType.LOOP_BREAK:
+                loop_stack.pop()
+
+        assert event.target_offset is not None, "Jump event must have target_offset"
+        return self._find_event_by_offset(ir_events, event.target_offset)
+
+    @staticmethod
+    def _is_endless_jump(event: IREvent, i: int, next_idx: int) -> bool:
+        """Check if a control flow event jumps back unconditionally (song loop)."""
+        if event.type == IREventType.GOTO:
+            return next_idx <= i
+        return event.type == IREventType.LOOP_END and event.loop_count is None
+
+    def _analyze_track_loops(self, ir_events: List[IREvent]) -> Dict:
+        """Find the song loop by executing the track's control flow.
+
+        Returns:
+            Same keys as SequenceFormat._analyze_track_loops
+        """
+        time_now = 0
+        arrival: Dict[int, int] = {}  # Time each event was first reached
+        loop_stack: List[List[int]] = []
+        i = 0
+        for _ in range(max(len(ir_events) * 200, 10000)):
+            if i >= len(ir_events) or ir_events[i].type == IREventType.HALT:
+                break
+            event = ir_events[i]
+            arrival.setdefault(i, time_now)
+
+            if event.type not in self.CONTROL_FLOW:
+                if event.is_note_event():
+                    assert event.duration is not None
+                    time_now += event.duration
+                i += 1
+                continue
+
+            next_idx = self._next_index(ir_events, i, loop_stack)
+            if next_idx is None:
+                break
+            if self._is_endless_jump(event, i, next_idx) and next_idx in arrival:
+                intro_time = arrival[next_idx]
+                loop_time = time_now - intro_time
+                if loop_time == 0:
+                    break  # Idle loop that parks the track
+                return {
+                    'has_backwards_goto': True,
+                    'intro_time': intro_time,
+                    'loop_time': loop_time,
+                    'goto_target_idx': next_idx,
+                    'target_time': intro_time + 2 * loop_time
+                }
+            i = next_idx
+
+        return {
+            'has_backwards_goto': False,
+            'intro_time': 0,
+            'loop_time': 0,
+            'goto_target_idx': None,
+            'target_time': 0
+        }
 
     def _calculate_adjusted_velocity(self, base_velocity: int,
                                       volume_multiplier: float,
@@ -262,6 +361,9 @@ class AKAOBase(SequenceFormat):
         # (loop analyzer works in native ticks, Pass 2 works in MIDI ticks)
         target_loop_time_midi = target_loop_time * state.tick_scale if target_loop_time > 0 else 0
 
+        loop_stack: List[List[int]] = []
+        endless_jump_times: Dict[int, int] = {}  # Time each endless jump was last taken
+
         # Execute IR events
         while state.i < len(state.ir_events):
             state.iteration_count += 1
@@ -308,9 +410,7 @@ class AKAOBase(SequenceFormat):
                 preamble_events = state.render_strategy.get_note_preamble_events(state, adjusted_velocity, state.current_channel)
                 state.midi_events.extend(preamble_events)
 
-                # Apply utility duration override (one-shot for this note only)
-                native_duration = state.utility_duration_override if state.utility_duration_override is not None else dur
-                state.utility_duration_override = None  # Clear after use
+                native_duration = dur
 
                 # Scale ORIGINAL native duration to MIDI ticks
                 # This is ALWAYS used for time advancement (next event timing)
@@ -539,9 +639,7 @@ class AKAOBase(SequenceFormat):
                 state.i += 1
 
             elif event.type == IREventType.UTILITY_DURATION:
-                # Override duration for next note only
-                assert event.value is not None, "UTILITY_DURATION event must have value"
-                state.utility_duration_override = int(event.value)
+                # Pass 1 already applied this to the note, tie or rest that follows
                 state.i += 1
 
             elif event.type == IREventType.MASTER_VOLUME:
@@ -564,57 +662,18 @@ class AKAOBase(SequenceFormat):
                 # Percussion mode handling is done in Pass 1
                 state.i += 1
 
-            elif event.type == IREventType.LOOP_START:
-                # Push loop onto stack
-                state.loop_stack.append({
-                    'start_idx': state.i + 1,  # Next event after LOOP_START
-                    'count': 0,
-                    'max_count': event.loop_count
-                })
-                state.i += 1
+            elif event.type in self.CONTROL_FLOW:
+                next_idx = self._next_index(state.ir_events, state.i, loop_stack)
+                if next_idx is None:
+                    break  # Invalid target - halt
 
-            elif event.type == IREventType.LOOP_END:
-                # Pop and potentially repeat
-                if state.loop_stack:
-                    loop = state.loop_stack[-1]
-                    loop['count'] += 1
-
-                    if loop['count'] < loop['max_count']:
-                        # Repeat - jump back to start
-                        state.i = loop['start_idx']
-                    else:
-                        # Done - pop and continue
-                        state.loop_stack.pop()
-                        state.i += 1
-                else:
-                    # Unmatched LOOP_END - skip
-                    state.i += 1
-
-            elif event.type == IREventType.GOTO:
-                # Find target event
-                if event.target_offset is None:
-                    # Invalid GOTO - halt
-                    break
-
-                target_idx = self._find_event_by_offset(state.ir_events, event.target_offset)
-
-                if target_idx is None:
-                    # Invalid target - halt
-                    break
-
-                # Check if backwards (loop)
-                if target_idx < state.i:
-                    # Backwards GOTO - loop condition
-                    if target_loop_time > 0 and state.total_time >= target_loop_time:
-                        # Reached target duration - halt
+                if self._is_endless_jump(event, state.i, next_idx):
+                    # Stop at the loop point if no loop playback was requested, or if
+                    # the loop body takes no time (an idle loop that parks the track)
+                    if target_loop_time <= 0 or endless_jump_times.get(state.i) == state.total_time:
                         break
-                    else:
-                        # Continue looping
-                        state.i = target_idx
-                else:
-                    # Forward GOTO - could be cross-track
-                    # For now, just jump forward
-                    state.i = target_idx
+                    endless_jump_times[state.i] = state.total_time
+                state.i = next_idx
 
             elif event.type == IREventType.HALT:
                 # End of track
@@ -781,6 +840,16 @@ class AKAONewStyle(AKAOBase):
                 'value_param': op_config.get('value_param', 0),
                 'handler': op_config.get('handler', None)
             }
+
+        # The game's own length tables are authoritative. They include the opcode (but
+        # not the FE prefix); zero marks opcodes the driver handles separately.
+        for base, lengths in ((0xA0, self.oplen), (0xFE00, self.fe_oplen[:0x20])):
+            for i, length in enumerate(lengths):
+                info = dispatch.get(base + i)
+                if info and length and info['params'] != length - 1:
+                    print(f"WARNING: Config gives opcode {base + i:02X} {info['params']} params, "
+                          f"game table says {length - 1}", file=sys.stderr)
+                    info['params'] = length - 1
 
         return dispatch
 
@@ -960,6 +1029,7 @@ class AKAONewStyle(AKAOBase):
         inst_id = 0  # Raw instrument ID
         transpose_octaves = 0
         util_dur = 0  # Utility duration override (one-shot)
+        furthest_target = 0  # Highest jump target seen; data up to here is reachable
 
         # Find end of track (next track start or end of data)
         track_end = len(data)
@@ -1109,8 +1179,10 @@ class AKAONewStyle(AKAOBase):
                         event = make_goto(p_start, target_offset, operands)
                         ir_events.append(event)
 
-                        # For backwards GOTO (loop), end disassembly here
-                        if target_offset < p:
+                        # For backwards GOTO (loop), end disassembly here unless an
+                        # earlier jump leads past it
+                        furthest_target = max(furthest_target, target_offset)
+                        if furthest_target < p:
                             disasm.append(line)
                             break
 
@@ -1152,19 +1224,33 @@ class AKAONewStyle(AKAOBase):
                         ir_events.append(event)
 
                     elif semantic == "loop_start":
-                        loop_count = operands[0] if operands else 255
-                        event = make_loop_start(p_start, loop_count, operands)
-                        ir_events.append(event)
+                        ir_events.append(make_loop_start(p_start))
 
                     elif semantic == "loop_end":
-                        event = make_loop_end(p_start)
+                        event = make_loop_end(p_start, loop_count=operands[0] or 256)
                         ir_events.append(event)
+
+                    elif semantic == "loop_always":
+                        ir_events.append(make_loop_end(p_start))
+                        if furthest_target < p:
+                            disasm.append(line)
+                            break
+
+                    elif semantic in ("loop_branch", "loop_break"):
+                        # Play count, then 16-bit offset relative to the offset field
+                        rel_offset = struct.unpack('<h', bytes(operands[1:3]))[0]
+                        target_offset = p - 2 + rel_offset
+                        furthest_target = max(furthest_target, target_offset)
+                        line += f" -> 0x{target_offset:04X}"
+                        make = make_loop_branch if semantic == "loop_branch" else make_loop_break
+                        ir_events.append(make(p_start, operands[0] or 256, target_offset, operands))
 
                     elif semantic == "halt":
                         event = make_halt(p_start, operands)
                         ir_events.append(event)
-                        disasm.append(line)
-                        break
+                        if furthest_target < p:
+                            disasm.append(line)
+                            break
 
                     elif semantic == "time_signature":
                         # Time signature (Chrono Cross specific)
@@ -1462,6 +1548,7 @@ class AKAOFF7(AKAOBase):
         octave = self.default_octave
         velocity = self.default_velocity
         util_dur = 0
+        furthest_target = 0  # Highest jump target seen; data up to here is reachable
 
         max_offset = len(data)
         disasm.append(f"Voice {track_num:02X} at offset 0x{offset:04X}:")
@@ -1501,8 +1588,9 @@ class AKAOFF7(AKAOBase):
                 # Process opcode
                 if cmd in (0xA0, 0xFF):  # Halt
                     ir_events.append(make_halt(p-oplen))
-                    disasm.append(line)
-                    break
+                    if furthest_target < p:
+                        disasm.append(line)
+                        break
                 elif cmd in (0xA1, 0xF2) and operands:  # Program change
                     ir_events.append(make_patch_change(p-oplen, operands[0], 0, 0))
                 elif cmd == 0xA2 and operands:  # Utility duration
@@ -1527,9 +1615,20 @@ class AKAOFF7(AKAOBase):
                 elif cmd == 0xAB and len(operands) >= 2:  # Pan fade
                     ir_events.append(make_pan_fade(p-oplen, operands[0], operands[1], operands))
                 elif cmd == 0xC8:  # Begin repeat
-                    ir_events.append(make_loop_start(p-oplen, 0))
+                    ir_events.append(make_loop_start(p-oplen))
                 elif cmd == 0xC9 and operands:  # End repeat
+                    ir_events.append(make_loop_end(p-oplen, loop_count=operands[0] or 256))
+                elif cmd == 0xCA:  # Repeat always
                     ir_events.append(make_loop_end(p-oplen))
+                    if furthest_target < p:
+                        disasm.append(line)
+                        break
+                elif cmd in (0xF0, 0xF1) and len(operands) >= 3:  # Conditional repeat
+                    target = p + struct.unpack('<h', bytes(operands[1:3]))[0]
+                    furthest_target = max(furthest_target, target)
+                    line += f" ${target:04X}"
+                    make = make_loop_branch if cmd == 0xF0 else make_loop_break
+                    ir_events.append(make(p-oplen, operands[0] or 256, target, operands))
                 elif cmd == 0xCC:  # Slur on
                     ir_events.append(make_slur_on(p-oplen))
                 elif cmd == 0xCD:  # Slur off
@@ -1553,7 +1652,8 @@ class AKAOFF7(AKAOBase):
                     target = p + rel_offset
                     line += f" ${target:04X}"
                     ir_events.append(make_goto(p-oplen, target, operands))
-                    if target < p:  # Backwards goto - end disassembly
+                    furthest_target = max(furthest_target, target)
+                    if furthest_target < p:  # Backwards goto - end disassembly
                         disasm.append(line)
                         break
                 elif cmd == 0xFD and len(operands) >= 2:  # Time signature
