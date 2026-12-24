@@ -12,7 +12,7 @@ The audio CPU ROM (`rom/945_r05.d9`) is a single 64KB Z80 ROM. The main/sub CPUs
 
 To merge interleaved ROM pairs into a flat binary, use [zippermerge.py](zippermerge.py):
 ```bash
-python zippermerge.py 945_r13.f15 945_r12.e15 maincpu.bin
+python zippermerge.py rom/945_r13.f15 rom/945_r12.e15 maincpu.bin
 ```
 
 ## Music Data Format (YM2151 driver)
