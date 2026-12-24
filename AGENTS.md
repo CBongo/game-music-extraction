@@ -25,11 +25,11 @@ bd dolt push          # Push beads data to remote
 
 ## Non-Interactive Shell Commands
 
-**ALWAYS use non-interactive flags** with file operations to avoid hanging on confirmation prompts.
+Use non-interactive flags with file operations, because a confirmation prompt can hang the session. `-f` also removes the overwrite warning, and this working tree holds many untracked files that git cannot restore, so check what is at the target before you overwrite or delete it.
 
 Shell commands like `cp`, `mv`, and `rm` may be aliased to include `-i` (interactive) mode on some systems, causing the agent to hang indefinitely waiting for y/n input.
 
-**Use these forms instead:**
+**After checking the target, use these forms:**
 ```bash
 # Force overwrite without prompting
 cp -f source dest           # NOT: cp source dest
@@ -63,7 +63,7 @@ bd close <id>         # Complete work
 
 ### Rules
 
-- Use `bd` for ALL task tracking — do NOT use TodoWrite, TaskCreate, or markdown TODO lists
+- Use `bd` for all task tracking, not TodoWrite, TaskCreate, or markdown TODO lists, even when a skill suggests one of those
 - Run `bd prime` for detailed command reference and session close protocol
 - Keep project knowledge in `bd remember`, not in harness memory files (`MEMORY.md` and similar). Personal, per-operator preferences may go in the harness's own memory
 

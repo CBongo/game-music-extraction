@@ -68,7 +68,7 @@ bd close <id>         # Complete work
 
 ### Rules
 
-- Use `bd` for ALL task tracking — do NOT use TodoWrite, TaskCreate, or markdown TODO lists
+- Use `bd` for all task tracking, not TodoWrite, TaskCreate, or markdown TODO lists, even when a skill suggests one of those
 - Run `bd prime` for detailed command reference and session close protocol
 - Keep project knowledge in `bd remember`, not in harness memory files (`MEMORY.md` and similar). Personal, per-operator preferences may go in the harness's own memory
 
