@@ -734,7 +734,6 @@ class SNESUnified(SequenceFormat):
             octave=self.default_octave,
             velocity=self.default_velocity,
             tempo=self.default_tempo,
-            current_channel=start_voice_num,
 
             # References
             current_voice_num=start_voice_num,
@@ -790,10 +789,7 @@ class SNESUnified(SequenceFormat):
 
                 # Check if we're in percussion mode
                 if state.perc_key:
-                    midi_channel = 9  # Percussion channel
                     midi_note = state.perc_key
-                else:
-                    midi_channel = state.current_channel
 
                 native_duration = event.duration
 
@@ -820,7 +816,7 @@ class SNESUnified(SequenceFormat):
                 # Use render strategy to determine note velocity and preamble events
                 assert state.render_strategy is not None, "render_strategy must be initialized"
                 note_velocity = state.render_strategy.get_note_velocity(state, adjusted_velocity)
-                preamble_events = state.render_strategy.get_note_preamble_events(state, adjusted_velocity, midi_channel)
+                preamble_events = state.render_strategy.get_note_preamble_events(state, adjusted_velocity)
                 state.midi_events.extend(preamble_events)
 
                 # Add MIDI note event
@@ -831,8 +827,7 @@ class SNESUnified(SequenceFormat):
                     'written_duration': midi_dur,  # Full length, for notation
                     'percussion': bool(state.perc_key),
                     'note': midi_note,
-                    'velocity': note_velocity,
-                    'channel': midi_channel
+                    'velocity': note_velocity
                 })
 
                 # ALWAYS advance time by FULL MIDI duration (unmodified by staccato/gate)
@@ -962,7 +957,7 @@ class SNESUnified(SequenceFormat):
                 # Use render strategy to handle volume event
                 assert state.render_strategy is not None, "render_strategy must be initialized"
                 scaled_value = self._scale_volume_to_midi(state.velocity, state.volume_multiplier, state.master_volume, state.velocity_scale)
-                volume_events = state.render_strategy.handle_volume_event(state, state.velocity, scaled_value, state.current_channel)
+                volume_events = state.render_strategy.handle_volume_event(state, state.velocity, scaled_value)
                 state.midi_events.extend(volume_events)
 
                 state.i += 1
@@ -975,7 +970,6 @@ class SNESUnified(SequenceFormat):
                 state.midi_events.append({
                     'type': 'controller',
                     'time': state.total_time,
-                    'channel': state.current_channel,
                     'controller': 10,  # Pan CC
                     'value': state.current_pan
                 })
@@ -1000,7 +994,6 @@ class SNESUnified(SequenceFormat):
                     state, start_volume_ir, target_volume_ir,
                     start_volume_midi, target_volume_midi,
                     fade_duration_midi, fade_duration_native,
-                    state.current_channel,
                     self._generate_fade_events, self._calculate_fade_delta
                 )
                 state.midi_events.extend(fade_events)
@@ -1020,7 +1013,7 @@ class SNESUnified(SequenceFormat):
                 # Generate interpolated pan events
                 fade_events = self._generate_fade_events(
                     'controller', start_pan, target_pan, fade_duration,
-                    state.total_time, state.current_channel, 10  # CC 10 = pan
+                    state.total_time, 10  # CC 10 = pan
                 )
                 state.midi_events.extend(fade_events)
 

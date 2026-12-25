@@ -122,6 +122,7 @@ class AKAOBase(SequenceFormat):
     default_octave = 4
     default_velocity = 100
     default_tempo = 120
+    DRUM_OCTAVE: Optional[int] = None  # Octave given to drum notes when the driver ignores the octave
 
     # Attributes that subclasses must initialize
     config: Dict
@@ -299,7 +300,6 @@ class AKAOBase(SequenceFormat):
             octave=self.default_octave,
             velocity=self.default_velocity,
             tempo=self.default_tempo,
-            current_channel=start_voice_num,
 
             # References
             current_voice_num=start_voice_num,
@@ -350,7 +350,13 @@ class AKAOBase(SequenceFormat):
                 dur = event.duration  # Native duration from Pass 1
 
                 # Apply state.octave and transposition
-                midi_note = (state.octave * 12) + note_num + (state.transpose_octaves * 12)
+                if state.percussion_mode:
+                    # The game's drum key, which selects an entry in the song's drum table
+                    midi_note = (state.octave if self.DRUM_OCTAVE is None else self.DRUM_OCTAVE) * 12 + note_num
+                elif state.perc_key:
+                    midi_note = state.perc_key
+                else:
+                    midi_note = (state.octave * 12) + note_num + (state.transpose_octaves * 12)
                 midi_note = max(0, min(127, midi_note))
 
                 # Get state.velocity from event metadata or current state
@@ -365,7 +371,7 @@ class AKAOBase(SequenceFormat):
                 # Use render strategy to determine note velocity and preamble events
                 assert state.render_strategy is not None, "render_strategy must be initialized"
                 note_velocity = state.render_strategy.get_note_velocity(state, adjusted_velocity)
-                preamble_events = state.render_strategy.get_note_preamble_events(state, adjusted_velocity, state.current_channel)
+                preamble_events = state.render_strategy.get_note_preamble_events(state, adjusted_velocity)
                 state.midi_events.extend(preamble_events)
 
                 native_duration = dur
@@ -392,9 +398,9 @@ class AKAOBase(SequenceFormat):
                     'time': state.total_time,
                     'duration': gate_adjusted_dur,  # Adjusted for articulation
                     'written_duration': midi_dur,  # Full length, for notation
+                    'percussion': state.percussion_mode or bool(state.perc_key),
                     'note': midi_note,
                     'velocity': note_velocity,  # Uses strategy-determined state.velocity
-                    'channel': state.current_channel
                 })
 
                 # ALWAYS advance time by FULL MIDI duration (unmodified by staccato/gate)
@@ -502,7 +508,7 @@ class AKAOBase(SequenceFormat):
                     state.velocity, state.volume_multiplier, state.master_volume, state.velocity_scale,
                     state.apply_multiplier, state.apply_master_volume_config
                 )
-                volume_events = state.render_strategy.handle_volume_event(state, state.velocity, scaled_value, state.current_channel)
+                volume_events = state.render_strategy.handle_volume_event(state, state.velocity, scaled_value)
                 state.midi_events.extend(volume_events)
 
                 state.i += 1
@@ -515,7 +521,6 @@ class AKAOBase(SequenceFormat):
                 state.midi_events.append({
                     'type': 'controller',
                     'time': state.total_time,
-                    'channel': state.current_channel,
                     'controller': 10,  # Pan CC
                     'value': state.current_pan
                 })
@@ -546,7 +551,6 @@ class AKAOBase(SequenceFormat):
                     state, start_volume_ir, target_volume_ir,
                     start_volume_midi, target_volume_midi,
                     fade_duration_midi, fade_duration_native,
-                    state.current_channel,
                     self._generate_fade_events, self._calculate_fade_delta
                 )
                 state.midi_events.extend(fade_events)
@@ -566,7 +570,7 @@ class AKAOBase(SequenceFormat):
                 # Generate interpolated pan events
                 fade_events = self._generate_fade_events(
                     'controller', start_pan, target_pan, fade_duration,
-                    state.total_time, state.current_channel, 10  # CC 10 = pan
+                    state.total_time, 10  # CC 10 = pan
                 )
                 state.midi_events.extend(fade_events)
 
@@ -627,11 +631,11 @@ class AKAOBase(SequenceFormat):
                 state.i += 1
 
             elif event.type == IREventType.PERCUSSION_MODE_ON:
-                # Percussion mode handling is done in Pass 1
+                state.percussion_mode = True
                 state.i += 1
 
             elif event.type == IREventType.PERCUSSION_MODE_OFF:
-                # Percussion mode handling is done in Pass 1
+                state.percussion_mode = False
                 state.i += 1
 
             elif event.type in self.CONTROL_FLOW:
@@ -1356,6 +1360,10 @@ class AKAOFF7(AKAOBase):
     - No FE-prefixed extended opcodes
     - Direct tempo opcode (0xE8) instead of FE 00
     """
+
+    # Drum kits have 12 entries, one per note name (per vgmtrans; not checked against FF7).
+    # This octave only puts them in the GM drum range.
+    DRUM_OCTAVE = 3
 
     # Opcode names (FF7-specific)
     OPCODE_NAMES = {

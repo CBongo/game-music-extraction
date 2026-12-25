@@ -29,8 +29,8 @@ opcodes:
   0xFE01: {semantic: "tempo_fade", params: 3}
   0xFE02: {semantic: "reverb_volume", params: 2}
   0xFE03: {semantic: "reverb_volume_fade", params: 3}
-  0xFE04: {semantic: "perc_mode_on", params: 0}
-  0xFE05: {semantic: "perc_mode_off", params: 0}         # CC only
+  0xFE04: {semantic: "percussion_mode_on", params: 0}
+  0xFE05: {semantic: "percussion_mode_off", params: 0}         # CC only
   0xFE06: {semantic: "goto", params: 2}
   0xFE07: {semantic: "conditional_jump", params: 3}
   0xFE08: {semantic: "loop_branch", params: 3}

@@ -500,7 +500,7 @@ class MusicXmlGenerator:
                 for percussion in (False, True):
                     notes = [(e['time'], e['time'] + e['written_duration'], e['note'])
                              for e in track['events']
-                             if e['type'] == 'note' and e.get('percussion', False) == percussion]
+                             if e['type'] == 'note' and e['percussion'] == percussion]
                     name = f"Voice {track['voice_num'] + 1}" + (" Drums" if percussion else "")
                     parts.append(Part(name, notes, percussion))
         return [part for part in parts if part.notes]

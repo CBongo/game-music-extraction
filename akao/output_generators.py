@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 from midiutil import MIDIFile
+from midiutil.MidiFile import GenericEvent, writeVarLength
 
 from ir_events import IREventType
 
@@ -16,6 +17,22 @@ from ir_events import IREventType
 # Note names for text output
 NOTE_NAMES = ["C ", "C#", "D ", "D#", "E ", "F ", "F#",
               "G ", "G#", "A ", "A#", "B "]
+
+
+DRUM_CHANNEL = 9
+MELODIC_CHANNELS = [c for c in range(16) if c != DRUM_CHANNEL]
+
+
+class MidiPort(GenericEvent):
+    """MIDI port meta event (FF 21), for songs that need more than one set of 16 channels."""
+    evtname = 'MidiPort'
+
+    def __init__(self, port: int):
+        self.port = port
+        super().__init__(0, 0)
+
+    def serialize(self, previous_event_tick):
+        return bytes(writeVarLength(self.tick - previous_event_tick)) + bytes((0xFF, 0x21, 1, self.port))
 
 
 def disassemble_to_text(song, track_data: Dict, console_type: str,
@@ -251,6 +268,8 @@ class MidiGenerator:
                 for track in parsed_tracks:
                     conductor_events.extend([e for e in track['events'] if e['type'] == 'tempo'])
 
+            self._assign_channels(tracks_to_write)
+
             # Create MIDI file
             # Use 96 ticks per quarter note to match Perl MIDI module default
             # SNES duration_table values are already in this resolution
@@ -279,6 +298,10 @@ class MidiGenerator:
             for track_idx, track_info in enumerate(tracks_to_write):
                 self._write_midi_track(midi, track_idx, track_info, conductor_events if track_idx == 0 else [])
 
+            if any(track['port'] for track in tracks_to_write):
+                for track, track_info in zip(midi.tracks[1:], tracks_to_write):  # tracks[0] holds the tempo map
+                    track.eventList.append(MidiPort(track_info['port']))
+
             # Disable deinterleaving to avoid "pop from empty list" errors in MIDIUtil
             # See: https://github.com/DataGreed/polyendtracker-midi-export/pull/5
             for track in midi.tracks:
@@ -294,6 +317,25 @@ class MidiGenerator:
         except Exception as e:
             import traceback
             raise Exception(f"MIDI generation failed: {e}\n{traceback.format_exc()}") from e
+
+    def _assign_channels(self, tracks: List[Dict]) -> None:
+        """Give each track a MIDI port and channel.
+
+        Tracks that only play drums share the drum channel of port 0. The others get a channel
+        of their own, 15 to a port; their drum notes, if any, go to that port's drum channel.
+        """
+        melodic = 0
+        for track in tracks:
+            if track.get('is_patch_based'):
+                track['drums_only'] = self.patch_mapper.get_patch_info(track['patch']).is_percussion()
+            else:
+                track['drums_only'] = all(e['percussion'] for e in track['events'] if e['type'] == 'note')
+            if track['drums_only']:
+                track['port'], track['channel'] = 0, DRUM_CHANNEL
+            else:
+                track['port'] = melodic // len(MELODIC_CHANNELS)
+                track['channel'] = MELODIC_CHANNELS[melodic % len(MELODIC_CHANNELS)]
+                melodic += 1
 
     def _organize_by_patch(self, parsed_tracks: List[Dict]) -> Tuple[List[Dict], List[Dict]]:
         """Reorganize events by patch instead of voice.
@@ -351,21 +393,10 @@ class MidiGenerator:
                 track_data['gm_patch'] = patch_info.gm_patch
                 track_data['is_percussion'] = patch_info.is_percussion()
                 track_data['transpose'] = patch_info.transpose
-
-                # Calculate channel assignment
-                if patch_info.is_percussion():
-                    channel = 9
-                else:
-                    channel = track_idx  # Now 0-based
-                    if channel >= 9:
-                        channel += 1
-                track_data['channel'] = channel
             else:
                 track_data['voice_num'] = track_info['voice_num']
-                channel = track_info['voice_num']
-                if channel >= 9:
-                    channel += 1
-                track_data['channel'] = channel % 16
+            track_data['port'] = track_info['port']
+            track_data['channel'] = track_info['channel']
 
             # Add events with converted time values
             track_data['events'] = []
@@ -396,6 +427,7 @@ class MidiGenerator:
             tempo_events = []
 
         is_patch_based = track_info.get('is_patch_based', False)
+        channel = track_info['channel']
 
         if is_patch_based:
             # Patch-based track
@@ -404,16 +436,6 @@ class MidiGenerator:
             instrument_name = self.patch_mapper.get_instrument_name(patch_num)
 
             midi.addTrackName(track_num, 0, f"{patch_num:02X} {instrument_name}")
-
-            # Determine channel based on track number, not patch number
-            if patch_info.is_percussion():
-                channel = 9  # GM percussion channel
-            else:
-                # Use channel based on track position (skip channel 9 for percussion)
-                # track_num is now 0-based
-                channel = track_num
-                if channel >= 9:
-                    channel += 1  # Skip channel 9 by mapping tracks 9+ to channels 10+
 
             # Set program
             if not patch_info.is_percussion():
@@ -469,41 +491,31 @@ class MidiGenerator:
             voice_num = track_info['voice_num']
             midi.addTrackName(track_num, 0, f"Voice {voice_num:02X}")
 
-            # Default channel mapping (may be overridden by individual notes for percussion)
-            default_channel = voice_num
-            if default_channel >= 9:
-                default_channel += 1
-            default_channel = default_channel % 16
-
-            # Track current patch for this voice
-            current_patch = 0
-
             for event in track_info['events']:
                 time_beats = event['time'] / 96.0
+
+                if track_info['drums_only'] and event['type'] != 'note':
+                    # Several voices share the drum channel, so one voice's settings can't apply there
+                    continue
 
                 if event['type'] == 'program_change':
                     # All format handlers store GM patch in IR events (Pass 2 puts this in event['patch'])
                     gm_patch = event['patch']
-                    midi.addProgramChange(track_num, default_channel, time_beats, gm_patch)
-                    current_patch = gm_patch
+                    midi.addProgramChange(track_num, channel, time_beats, gm_patch)
 
                 elif event['type'] == 'note':
                     duration_beats = event['duration'] / 96.0
                     if duration_beats > 0:
-                        # Use channel from event if present (for percussion mode), otherwise use default
-                        channel = event.get('channel', default_channel)
-
                         # Transposition already applied in Pass 2 for all formats
                         note = event['note']
                         note = max(0, min(127, note))
 
-                        midi.addNote(track_num, channel, note,
+                        midi.addNote(track_num, DRUM_CHANNEL if event['percussion'] else channel, note,
                                    time_beats, duration_beats, event['velocity'])
 
                 elif event['type'] == 'controller':
                     # Controller change (CC) events
                     # Used for: CC7 (volume fade), CC10 (pan fade), CC11 (expression), CC68 (legato)
-                    channel = event.get('channel', default_channel)
                     midi.addControllerEvent(track_num, channel, time_beats,
                                           event['controller'], event['value'])
 

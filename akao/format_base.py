@@ -346,13 +346,11 @@ class SequenceFormat(ABC):
         return int(key, 0) if isinstance(key, str) else key
 
     @staticmethod
-    def _make_controller_event(time: int, channel: int,
-                               controller: int, value: int) -> Dict:
+    def _make_controller_event(time: int, controller: int, value: int) -> Dict:
         """Create a MIDI controller change event.
 
         Args:
             time: Time in MIDI ticks
-            channel: MIDI channel (0-15)
             controller: Controller number (0-127)
             value: Controller value (0-127)
 
@@ -362,15 +360,13 @@ class SequenceFormat(ABC):
         return {
             'type': 'controller',
             'time': time,
-            'channel': channel,
             'controller': controller,
             'value': value
         }
 
     def _generate_fade_events(self, event_type: str, start_value: float,
                              target_value: float, fade_duration_midi: int,
-                             start_time: int, channel: int = 0,
-                             controller: Optional[int] = None) -> List[Dict]:
+                             start_time: int, controller: Optional[int] = None) -> List[Dict]:
         """Generate interpolated MIDI events for a fade.
 
         This method creates a series of MIDI events spaced 2 ticks apart
@@ -383,7 +379,6 @@ class SequenceFormat(ABC):
             target_value: Target value
             fade_duration_midi: Duration in MIDI ticks
             start_time: Starting time in MIDI ticks
-            channel: MIDI channel (for controller events)
             controller: Controller number (for controller events, e.g., 10=pan, 11=expression)
 
         Returns:
@@ -412,7 +407,6 @@ class SequenceFormat(ABC):
                 events.append({
                     'type': 'controller',
                     'time': step_time,
-                    'channel': channel,
                     'controller': controller,
                     'value': int(step_value)
                 })
@@ -481,14 +475,12 @@ class MidiRenderStrategy(ABC):
         pass
 
     @abstractmethod
-    def get_note_preamble_events(self, state: 'Pass2State', adjusted_velocity: int,
-                                  midi_channel: int) -> List[Dict]:
+    def get_note_preamble_events(self, state: 'Pass2State', adjusted_velocity: int) -> List[Dict]:
         """Return MIDI events to emit before a note (e.g., CC11).
 
         Args:
             state: Current Pass2 state
             adjusted_velocity: Calculated velocity after applying volume/multiplier
-            midi_channel: MIDI channel number
 
         Returns:
             List of MIDI event dicts to prepend before note-on
@@ -497,14 +489,13 @@ class MidiRenderStrategy(ABC):
 
     @abstractmethod
     def handle_volume_event(self, state: 'Pass2State', value: int,
-                           scaled_value: int, midi_channel: int) -> List[Dict]:
+                           scaled_value: int) -> List[Dict]:
         """Handle VOLUME IR event, return MIDI events to emit.
 
         Args:
             state: Current Pass2 state (may be modified)
             value: Raw volume value from IR event
             scaled_value: Scaled MIDI value (0-127)
-            midi_channel: MIDI channel number
 
         Returns:
             List of MIDI event dicts to emit
@@ -516,7 +507,6 @@ class MidiRenderStrategy(ABC):
                           start_volume: int, target_volume: int,
                           start_scaled: int, target_scaled: int,
                           fade_duration_midi: int, fade_duration_native: int,
-                          midi_channel: int,
                           generate_fade_events_fn,
                           calculate_fade_delta_fn) -> List[Dict]:
         """Handle VOLUME_FADE IR event, return MIDI events to emit.
@@ -532,7 +522,6 @@ class MidiRenderStrategy(ABC):
             target_scaled: Target volume (MIDI 0-127)
             fade_duration_midi: Fade duration in MIDI ticks
             fade_duration_native: Fade duration in native ticks
-            midi_channel: MIDI channel number
             generate_fade_events_fn: Function to generate interpolated events
             calculate_fade_delta_fn: Function to calculate fade delta per tick
 
@@ -552,12 +541,11 @@ class VelocityStrategy(MidiRenderStrategy):
     def get_note_velocity(self, state: 'Pass2State', adjusted_velocity: int) -> int:
         return adjusted_velocity  # Use calculated velocity
 
-    def get_note_preamble_events(self, state: 'Pass2State', adjusted_velocity: int,
-                                  midi_channel: int) -> List[Dict]:
+    def get_note_preamble_events(self, state: 'Pass2State', adjusted_velocity: int) -> List[Dict]:
         return []  # No preamble events
 
     def handle_volume_event(self, state: 'Pass2State', value: int,
-                           scaled_value: int, midi_channel: int) -> List[Dict]:
+                           scaled_value: int) -> List[Dict]:
         # Just update state, no controller events
         return []
 
@@ -565,7 +553,6 @@ class VelocityStrategy(MidiRenderStrategy):
                           start_volume: int, target_volume: int,
                           start_scaled: int, target_scaled: int,
                           fade_duration_midi: int, fade_duration_native: int,
-                          midi_channel: int,
                           generate_fade_events_fn,
                           calculate_fade_delta_fn) -> List[Dict]:
         # Activate internal fade state directly
@@ -590,24 +577,21 @@ class ExpressionStrategy(MidiRenderStrategy):
     def get_note_velocity(self, state: 'Pass2State', adjusted_velocity: int) -> int:
         return self.constant_velocity  # Use constant velocity
 
-    def get_note_preamble_events(self, state: 'Pass2State', adjusted_velocity: int,
-                                  midi_channel: int) -> List[Dict]:
+    def get_note_preamble_events(self, state: 'Pass2State', adjusted_velocity: int) -> List[Dict]:
         # Emit CC11 before each note
         return [{
             'type': 'controller',
             'time': state.total_time,
-            'channel': midi_channel,
             'controller': self.CONTROLLER_NUM,
             'value': adjusted_velocity
         }]
 
     def handle_volume_event(self, state: 'Pass2State', value: int,
-                           scaled_value: int, midi_channel: int) -> List[Dict]:
+                           scaled_value: int) -> List[Dict]:
         # Emit CC11 immediately
         return [{
             'type': 'controller',
             'time': state.total_time,
-            'channel': midi_channel,
             'controller': self.CONTROLLER_NUM,
             'value': scaled_value
         }]
@@ -616,14 +600,13 @@ class ExpressionStrategy(MidiRenderStrategy):
                           start_volume: int, target_volume: int,
                           start_scaled: int, target_scaled: int,
                           fade_duration_midi: int, fade_duration_native: int,
-                          midi_channel: int,
                           generate_fade_events_fn,
                           calculate_fade_delta_fn) -> List[Dict]:
         # Generate CC11 fade events (ignore native duration and delta fn)
         return generate_fade_events_fn(
             'controller', start_scaled, target_scaled,
             fade_duration_midi, state.total_time,
-            midi_channel, self.CONTROLLER_NUM
+            self.CONTROLLER_NUM
         )
 
 
@@ -640,24 +623,21 @@ class CC7Strategy(MidiRenderStrategy):
     def get_note_velocity(self, state: 'Pass2State', adjusted_velocity: int) -> int:
         return self.constant_velocity  # Use constant velocity
 
-    def get_note_preamble_events(self, state: 'Pass2State', adjusted_velocity: int,
-                                  midi_channel: int) -> List[Dict]:
+    def get_note_preamble_events(self, state: 'Pass2State', adjusted_velocity: int) -> List[Dict]:
         # Emit CC7 before each note
         return [{
             'type': 'controller',
             'time': state.total_time,
-            'channel': midi_channel,
             'controller': self.CONTROLLER_NUM,
             'value': adjusted_velocity
         }]
 
     def handle_volume_event(self, state: 'Pass2State', value: int,
-                           scaled_value: int, midi_channel: int) -> List[Dict]:
+                           scaled_value: int) -> List[Dict]:
         # Emit CC7 immediately
         return [{
             'type': 'controller',
             'time': state.total_time,
-            'channel': midi_channel,
             'controller': self.CONTROLLER_NUM,
             'value': scaled_value
         }]
@@ -666,14 +646,13 @@ class CC7Strategy(MidiRenderStrategy):
                           start_volume: int, target_volume: int,
                           start_scaled: int, target_scaled: int,
                           fade_duration_midi: int, fade_duration_native: int,
-                          midi_channel: int,
                           generate_fade_events_fn,
                           calculate_fade_delta_fn) -> List[Dict]:
         # Generate CC7 fade events (ignore native duration and delta fn)
         return generate_fade_events_fn(
             'controller', start_scaled, target_scaled,
             fade_duration_midi, state.total_time,
-            midi_channel, self.CONTROLLER_NUM
+            self.CONTROLLER_NUM
         )
 
 
@@ -741,9 +720,9 @@ class Pass2State:
     velocity: int = 100
     tempo: float = 120.0  # BPM
     current_pan: int = 64
-    perc_key: int = 0
+    perc_key: int = 0  # Drum key of the current patch (0 = melodic)
+    percussion_mode: bool = False  # PSX drum kit mode: the note number selects a drum
     transpose_octaves: int = 0
-    current_channel: int = 0
 
     # Volume state (mutable) - NORMALIZED TO FLOAT (1.0 = normal)
     master_volume: float = 1.0
