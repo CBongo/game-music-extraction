@@ -24,9 +24,9 @@ from format_psx import AKAONewStyle, AKAOFF7, Raw2352FileWrapper
 from output_generators import (
     disassemble_to_text as disasm_to_text_func,
     dump_ir_to_text as dump_ir_func,
-    MidiGenerator,
-    MusicXmlGenerator
+    MidiGenerator
 )
+from musicxml_generator import MusicXmlGenerator
 
 
 class SequenceExtractor:

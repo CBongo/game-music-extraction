@@ -1,13 +1,11 @@
 """
 Output generation for AKAO music sequences.
 
-Generates MIDI files, MusicXML files, and text disassembly from parsed track data.
+Generates MIDI files and text disassembly from parsed track data.
 """
 
 import sys
 import json
-import xml.etree.ElementTree as ET
-from xml.dom import minidom
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 from midiutil import MIDIFile
@@ -156,6 +154,9 @@ def dump_ir_to_text(song, track_data: Dict, loop_analysis: Dict) -> str:
             elif event.type in (IREventType.VOLUME_FADE, IREventType.PAN_FADE, IREventType.TEMPO_FADE):
                 parts.append(f"dur={event.duration} target={event.value}")
 
+            elif event.type == IREventType.TIME_SIGNATURE:
+                parts.append(f"{event.metadata['beats']}/{event.metadata['beat_type']}")
+
             elif event.type == IREventType.LOOP_START:
                 parts.append(f"count={event.loop_count}")
 
@@ -267,6 +268,17 @@ class MidiGenerator:
                 # Use BPM directly from IR event (already calculated in Pass 1)
                 bpm = event['tempo']
                 midi.addTempo(0, time_beats, bpm)
+
+            # Voices repeat the song's time signatures; write each once
+            signatures = sorted({(e['time'], e['beats'], e['beat_type'])
+                                 for track in parsed_tracks for e in track['events']
+                                 if e['type'] == 'time_signature'})
+            current = None
+            for time, beats, beat_type in signatures:
+                if (beats, beat_type) != current:
+                    current = (beats, beat_type)
+                    # 24 MIDI clocks per quarter note; one metronome click per beat
+                    midi.addTimeSignature(0, time / 96.0, beats, beat_type.bit_length() - 1, 96 // beat_type)
 
             # Add tracks (now starting from 0 instead of 1)
             for track_idx, track_info in enumerate(tracks_to_write):
@@ -501,240 +513,3 @@ class MidiGenerator:
                                           event['controller'], event['value'])
 
                 # Tempo events are now handled on track 0, not per-track
-
-
-class MusicXmlGenerator:
-    """Generates MusicXML files from parsed track data."""
-
-    def __init__(self, format_handler, patch_mapper, patch_based_tracks: bool):
-        """Initialize MusicXML generator.
-
-        Args:
-            format_handler: Format handler instance (for Pass 2 parsing)
-            patch_mapper: PatchMapper instance for instrument info
-            patch_based_tracks: If True, organize tracks by patch; if False, by voice
-        """
-        self.format_handler = format_handler
-        self.patch_mapper = patch_mapper
-        self.patch_based_tracks = patch_based_tracks
-
-    def generate(self, song, track_data: Dict, loop_analysis: Dict, output_path: Path):
-        """Generate MusicXML from sequence data.
-
-        Args:
-            song: Song metadata (must have .id and .title attributes)
-            track_data: Output from parse_all_tracks()
-            loop_analysis: Output from analyze_song_structure()
-            output_path: Path to write MusicXML file
-        """
-        # Calculate target total time (same as MIDI generation)
-        longest_loop_time = 0
-        max_total_time = 0
-        for voice_num in track_data['tracks'].keys():
-            loop_info = loop_analysis['tracks'][voice_num]['loop_info']
-            if loop_info.get('has_backwards_goto', False):
-                intro_time = loop_info.get('intro_time', 0)
-                loop_time = loop_info.get('loop_time', 0)
-                total_time = intro_time + loop_time
-
-                if loop_time > longest_loop_time:
-                    longest_loop_time = loop_time
-                if total_time > max_total_time:
-                    max_total_time = total_time
-
-        target_total_time = max_total_time + longest_loop_time
-
-        # Embed loop_info in track_data for Pass 2
-        for voice_num in track_data['tracks'].keys():
-            track_data['tracks'][voice_num]['loop_info'] = \
-                loop_analysis['tracks'][voice_num]['loop_info']
-
-        # Parse all tracks (Pass 2)
-        parsed_tracks = []
-        for voice_num in sorted(track_data['tracks'].keys()):
-            # Pass 2 - expand IR events into MIDI events
-            midi_events = self.format_handler._parse_track_pass2(
-                track_data, voice_num, target_total_time
-            )
-            has_notes = any(e['type'] == 'note' for e in midi_events)
-            parsed_tracks.append({
-                'voice_num': voice_num,
-                'events': midi_events,
-                'has_notes': has_notes
-            })
-
-        # Organize tracks
-        if self.patch_based_tracks:
-            # Import the organize function from MidiGenerator
-            midi_gen = MidiGenerator(self.format_handler, self.patch_mapper, self.patch_based_tracks)
-            tracks_to_write, _ = midi_gen._organize_by_patch(parsed_tracks)
-        else:
-            tracks_to_write = [t for t in parsed_tracks if t['has_notes']]
-
-        # Create MusicXML document
-        root = ET.Element('score-partwise', version='3.1')
-
-        # Add work title
-        work = ET.SubElement(root, 'work')
-        work_title = ET.SubElement(work, 'work-title')
-        work_title.text = song.title if hasattr(song, 'title') and song.title else f"AKAO_{song.id:02X}"
-
-        # Create part list
-        part_list = ET.SubElement(root, 'part-list')
-
-        for track_idx, track_info in enumerate(tracks_to_write):
-            part_id = f"P{track_idx + 1}"
-            score_part = ET.SubElement(part_list, 'score-part', id=part_id)
-            part_name = ET.SubElement(score_part, 'part-name')
-
-            if track_info.get('is_patch_based'):
-                patch_num = track_info['patch']
-                instrument_name = self.patch_mapper.get_instrument_name(patch_num)
-                part_name.text = f"{patch_num:02X} {instrument_name}"
-            else:
-                part_name.text = f"Voice {track_info['voice_num'] + 1}"
-
-        # Create parts
-        for track_idx, track_info in enumerate(tracks_to_write):
-            part_id = f"P{track_idx + 1}"
-            part = ET.SubElement(root, 'part', id=part_id)
-
-            # Get sorted events
-            events = sorted([e for e in track_info['events'] if e['type'] == 'note'],
-                          key=lambda e: e.get('time', 0))
-
-            if not events:
-                # Empty part - add one empty measure
-                measure = ET.SubElement(part, 'measure', number='1')
-                attributes = ET.SubElement(measure, 'attributes')
-                divisions = ET.SubElement(attributes, 'divisions')
-                divisions.text = '96'
-                continue
-
-            # Calculate measure breaks (4/4 time, 96 ticks per quarter = 384 ticks per measure)
-            divisions_per_quarter = 96
-            divisions_per_measure = divisions_per_quarter * 4
-
-            # Find max time
-            max_time = max(e['time'] + e['duration'] for e in events)
-            num_measures = (max_time + divisions_per_measure - 1) // divisions_per_measure
-
-            # Create measures
-            for measure_num in range(1, int(num_measures) + 1):
-                measure = ET.SubElement(part, 'measure', number=str(measure_num))
-
-                # Add attributes to first measure
-                if measure_num == 1:
-                    attributes = ET.SubElement(measure, 'attributes')
-                    divisions = ET.SubElement(attributes, 'divisions')
-                    divisions.text = str(divisions_per_quarter)
-
-                    time_elem = ET.SubElement(attributes, 'time')
-                    beats = ET.SubElement(time_elem, 'beats')
-                    beats.text = '4'
-                    beat_type = ET.SubElement(time_elem, 'beat-type')
-                    beat_type.text = '4'
-
-                    clef = ET.SubElement(attributes, 'clef')
-                    sign = ET.SubElement(clef, 'sign')
-                    sign.text = 'G'
-                    line = ET.SubElement(clef, 'line')
-                    line.text = '2'
-
-                # Find events in this measure
-                measure_start = (measure_num - 1) * divisions_per_measure
-                measure_end = measure_num * divisions_per_measure
-                measure_events = [e for e in events
-                                if measure_start <= e['time'] < measure_end]
-
-                current_position = measure_start
-
-                for event in measure_events:
-                    # Add forward if needed to advance time
-                    if event['time'] > current_position:
-                        gap = event['time'] - current_position
-                        forward = ET.SubElement(measure, 'forward')
-                        duration_elem = ET.SubElement(forward, 'duration')
-                        duration_elem.text = str(gap)
-                        current_position = event['time']
-
-                    # Calculate note duration, clamping to measure boundary
-                    note_duration = event['duration']
-                    note_end_time = event['time'] + note_duration
-
-                    # If note extends past measure end, clamp it
-                    if note_end_time > measure_end:
-                        note_duration = measure_end - event['time']
-
-                    if note_duration <= 0:
-                        continue
-
-                    # Add note
-                    note_elem = ET.SubElement(measure, 'note')
-
-                    # Pitch
-                    pitch = ET.SubElement(note_elem, 'pitch')
-                    midi_note = event['note']
-
-                    # Apply transposition if patch-based
-                    if track_info.get('is_patch_based'):
-                        patch_num = track_info['patch']
-                        patch_info = self.patch_mapper.get_patch_info(patch_num)
-                        midi_note += patch_info.transpose
-
-                    # Convert MIDI note to pitch notation
-                    note_names = ['C', 'C', 'D', 'D', 'E', 'F', 'F', 'G', 'G', 'A', 'A', 'B']
-                    alterations = [0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0]
-                    octave = (midi_note // 12) - 1
-                    note_class = midi_note % 12
-
-                    step = ET.SubElement(pitch, 'step')
-                    step.text = note_names[note_class]
-
-                    if alterations[note_class] != 0:
-                        alter = ET.SubElement(pitch, 'alter')
-                        alter.text = str(alterations[note_class])
-
-                    octave_elem = ET.SubElement(pitch, 'octave')
-                    octave_elem.text = str(octave)
-
-                    # Duration (clamped to measure boundary)
-                    duration_elem = ET.SubElement(note_elem, 'duration')
-                    duration_elem.text = str(note_duration)
-
-                    # Type (approximate based on duration)
-                    if note_duration >= divisions_per_quarter * 4:
-                        note_type_text = 'whole'
-                    elif note_duration >= divisions_per_quarter * 2:
-                        note_type_text = 'half'
-                    elif note_duration >= divisions_per_quarter:
-                        note_type_text = 'quarter'
-                    elif note_duration >= divisions_per_quarter // 2:
-                        note_type_text = 'eighth'
-                    elif note_duration >= divisions_per_quarter // 4:
-                        note_type_text = '16th'
-                    else:
-                        note_type_text = '32nd'
-
-                    note_type = ET.SubElement(note_elem, 'type')
-                    note_type.text = note_type_text
-
-                    current_position += note_duration
-
-                # Fill remainder of measure with a forward/rest if needed
-                if current_position < measure_end:
-                    remaining = measure_end - current_position
-                    forward = ET.SubElement(measure, 'forward')
-                    duration_elem = ET.SubElement(forward, 'duration')
-                    duration_elem.text = str(remaining)
-
-        # Format and write XML
-        xml_str = ET.tostring(root, encoding='unicode')
-        dom = minidom.parseString(xml_str)
-        pretty_xml = dom.toprettyxml(indent='  ')
-
-        # Remove extra blank lines
-        lines = [line for line in pretty_xml.split('\n') if line.strip()]
-        pretty_xml = '\n'.join(lines)
-
-        output_path.write_text(pretty_xml, encoding='utf-8')

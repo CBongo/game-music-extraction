@@ -16,6 +16,7 @@ class IREventType(Enum):
     TIE = "tie"
     TEMPO = "tempo"
     TEMPO_FADE = "tempo_fade"
+    TIME_SIGNATURE = "time_signature"
     PATCH_CHANGE = "patch_change"
     OCTAVE_SET = "octave_set"
     OCTAVE_INC = "octave_inc"
@@ -215,6 +216,29 @@ def make_tempo_fade(offset: int, duration: int, target_bpm: float,
         duration=duration,
         value=target_bpm,
         operands=operands or []
+    )
+
+
+def make_time_signature(offset: int, ticks_per_beat: int, beats: int,
+                        operands: Optional[List[int]] = None) -> Optional[IREvent]:
+    """Create a time signature event.
+
+    Args:
+        offset: Byte offset in original data
+        ticks_per_beat: Native ticks per beat (0xC0 = whole note)
+        beats: Beats per measure
+        operands: Raw operand bytes from the original format
+
+    Returns:
+        The event, or None if the operands are not a metre (some songs use 0/0)
+    """
+    if beats == 0 or ticks_per_beat not in (0xC0, 0x60, 0x30, 0x18, 0x0C):
+        return None
+    return IREvent(
+        type=IREventType.TIME_SIGNATURE,
+        offset=offset,
+        operands=operands or [],
+        metadata={'beats': beats, 'beat_type': 0xC0 // ticks_per_beat}
     )
 
 

@@ -20,7 +20,7 @@ from ir_events import (
     make_note, make_rest, make_tie, make_tempo, make_tempo_fade,
     make_octave_set, make_octave_inc, make_octave_dec,
     make_volume, make_volume_fade, make_pan_fade,
-    make_patch_change, make_loop_start, make_loop_end, make_loop_branch, make_loop_break, make_goto,
+    make_patch_change, make_time_signature, make_loop_start, make_loop_end, make_loop_branch, make_loop_break, make_goto,
     make_vibrato_on, make_vibrato_off, make_tremolo_on, make_tremolo_off,
     make_slur_on, make_slur_off, make_roll_on, make_roll_off,
     make_staccato, make_utility_duration, make_master_volume, make_volume_multiplier,
@@ -433,6 +433,7 @@ class AKAOBase(SequenceFormat):
                     'type': 'note',
                     'time': state.total_time,
                     'duration': gate_adjusted_dur,  # Adjusted for articulation
+                    'written_duration': midi_dur,  # Full length, for notation
                     'note': midi_note,
                     'velocity': note_velocity,  # Uses strategy-determined state.velocity
                     'channel': state.current_channel
@@ -454,8 +455,12 @@ class AKAOBase(SequenceFormat):
                 # Scale native duration to MIDI ticks
                 assert event.duration is not None, "TIE event must have duration"
                 tie_dur = event.duration * state.tick_scale
-                if state.midi_events and state.midi_events[-1]['type'] == 'note':
-                    state.midi_events[-1]['duration'] += tie_dur
+                # Other events may lie between the note and the tie; a tie after a rest
+                # has nothing to extend
+                note = next((e for e in reversed(state.midi_events) if e['type'] == 'note'), None)
+                if note and note['time'] + note['written_duration'] == state.total_time:
+                    note['duration'] += tie_dur
+                    note['written_duration'] += tie_dur
                 state.total_time += tie_dur
                 state.i += 1
 
@@ -504,6 +509,15 @@ class AKAOBase(SequenceFormat):
 
                 # Update current state.tempo to target
                 state.tempo = target_tempo
+                state.i += 1
+
+            elif event.type == IREventType.TIME_SIGNATURE:
+                state.midi_events.append({
+                    'type': 'time_signature',
+                    'time': state.total_time,
+                    'beats': event.metadata['beats'],
+                    'beat_type': event.metadata['beat_type']
+                })
                 state.i += 1
 
             elif event.type == IREventType.OCTAVE_SET:
@@ -1253,10 +1267,10 @@ class AKAONewStyle(AKAOBase):
                             break
 
                     elif semantic == "time_signature":
-                        # Time signature (Chrono Cross specific)
                         denom_val = 0xC0 / operands[0] if operands[0] != 0 else 0
                         line += f" ({operands[1]}/{int(denom_val)})"
-                        # Note: No IR event generated (not yet implemented)
+                        event = make_time_signature(p_start, operands[0], operands[1], operands)
+                        ir_events.append(event or make_unknown(p_start, full_opcode, operands))
 
                     elif semantic == "expression_fade":
                         # Expression fade over time
@@ -1659,6 +1673,9 @@ class AKAOFF7(AKAOBase):
                 elif cmd == 0xFD and len(operands) >= 2:  # Time signature
                     denom = 0xC0 // operands[0] if operands[0] else 4
                     line += f" ({operands[1]}/{denom})"
+                    event = make_time_signature(p-oplen, operands[0], operands[1], operands)
+                    if event:
+                        ir_events.append(event)
                 elif cmd == 0xFE and len(operands) >= 2:  # Measure number
                     line += f" {operands[0] | (operands[1] << 8)}"
 

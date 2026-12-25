@@ -1,0 +1,244 @@
+{
+ "chrono_cross/18": {
+  "ir": [
+   "e51fffbddd3df6ee"
+  ],
+  "mid": [
+   "2dbba2c5e8468085"
+  ],
+  "musicxml": [
+   "23bceaad8f95b70e"
+  ],
+  "score": [
+   {
+    "measures": 19,
+    "notes": 554,
+    "rests": 234,
+    "ties": 36,
+    "tuplets": 172
+   }
+  ],
+  "txt": [
+   "d5656e560f8fe29e"
+  ],
+  "warnings": []
+ },
+ "ct/15": {
+  "ir": [
+   "e9502c058de854f4"
+  ],
+  "mid": [
+   "005e11ab3e3e8368"
+  ],
+  "musicxml": [
+   "0f635745a1de827e"
+  ],
+  "score": [
+   {
+    "measures": 60,
+    "notes": 3598,
+    "rests": 1645,
+    "ties": 499,
+    "tuplets": 1922
+   }
+  ],
+  "txt": [
+   "73b2232213e0def2"
+  ],
+  "warnings": []
+ },
+ "ff2/0D": {
+  "ir": [
+   "b4a328b866ee7382"
+  ],
+  "mid": [
+   "2dbb3117891474dc"
+  ],
+  "musicxml": [
+   "3fe85e0f875969bf"
+  ],
+  "score": [
+   {
+    "measures": 90,
+    "notes": 3464,
+    "rests": 528,
+    "ties": 116,
+    "tuplets": 0
+   }
+  ],
+  "txt": [
+   "4a758d61f32fe6ba"
+  ],
+  "warnings": []
+ },
+ "ff3/06": {
+  "ir": [
+   "d927118a187db967"
+  ],
+  "mid": [
+   "e896997e5121cec8"
+  ],
+  "musicxml": [
+   "7322dfb0181ad78b"
+  ],
+  "score": [
+   {
+    "measures": 75,
+    "notes": 4615,
+    "rests": 443,
+    "ties": 191,
+    "tuplets": 441
+   }
+  ],
+  "txt": [
+   "79dcdf75e01003fb"
+  ],
+  "warnings": [
+   "WARNING: MusicXML 06: 2 notes too short or duplicated, left out of the score"
+  ]
+ },
+ "ff5/2B": {
+  "ir": [
+   "39a41f753234a1f8"
+  ],
+  "mid": [
+   "09db79892fb172c9"
+  ],
+  "musicxml": [
+   "313f601701ea10f7"
+  ],
+  "score": [
+   {
+    "measures": 43,
+    "notes": 1581,
+    "rests": 269,
+    "ties": 150,
+    "tuplets": 24
+   }
+  ],
+  "txt": [
+   "f5a58a6b28dba91e"
+  ],
+  "warnings": []
+ },
+ "ff8/1B": {
+  "ir": [
+   "dada63d534f7f317"
+  ],
+  "mid": [
+   "100677ce4caa907a"
+  ],
+  "musicxml": [
+   "3dd79ad7c2213b85"
+  ],
+  "score": [
+   {
+    "measures": 70,
+    "notes": 958,
+    "rests": 1464,
+    "ties": 388,
+    "tuplets": 4
+   }
+  ],
+  "txt": [
+   "188fe62a0b3d64a4"
+  ],
+  "warnings": []
+ },
+ "ff9/01": {
+  "ir": [
+   "29c9c894765dab9d"
+  ],
+  "mid": [
+   "fd256ee4d4767deb"
+  ],
+  "musicxml": [
+   "aae8785db9a1de27"
+  ],
+  "score": [
+   {
+    "measures": 20,
+    "notes": 1006,
+    "rests": 392,
+    "ties": 98,
+    "tuplets": 27
+   }
+  ],
+  "txt": [
+   "06e853c2e12811bd"
+  ],
+  "warnings": []
+ },
+ "ff9/2E": {
+  "ir": [
+   "f6543f612a9b969d"
+  ],
+  "mid": [
+   "d05e317157ec3bab"
+  ],
+  "musicxml": [
+   "b666443138b16dfe"
+  ],
+  "score": [
+   {
+    "measures": 216,
+    "notes": 4366,
+    "rests": 3899,
+    "ties": 1470,
+    "tuplets": 758
+   }
+  ],
+  "txt": [
+   "8c19ed0e6f6dad7e"
+  ],
+  "warnings": []
+ },
+ "sd3/0C": {
+  "ir": [
+   "5cb8ed6b309b8f0c"
+  ],
+  "mid": [
+   "b58beb9c7a8fbd0a"
+  ],
+  "musicxml": [
+   "77f5fb12378397f7"
+  ],
+  "score": [
+   {
+    "measures": 114,
+    "notes": 3704,
+    "rests": 1452,
+    "ties": 189,
+    "tuplets": 8
+   }
+  ],
+  "txt": [
+   "28b127957afecabd"
+  ],
+  "warnings": []
+ },
+ "som/0D": {
+  "ir": [
+   "95db9bc9c5d05536"
+  ],
+  "mid": [
+   "0a8f8164f23101aa"
+  ],
+  "musicxml": [
+   "c8036677e50da564"
+  ],
+  "score": [
+   {
+    "measures": 81,
+    "notes": 2640,
+    "rests": 357,
+    "ties": 318,
+    "tuplets": 0
+   }
+  ],
+  "txt": [
+   "b595691f1c8ea714"
+  ],
+  "warnings": []
+ }
+}

@@ -102,7 +102,7 @@ There is no build step for the Python and Perl tools. Run tests from the reposit
 
 ```bash
 python -m unittest discover -s instrument_analysis/tests -p 'test_*.py' -v
-sh akao/tests/run_test_songs.sh   # extracts one song per AKAO game; needs the ROMs and disc images
+python akao/tests/regression.py   # AKAO sample songs against a baseline; needs the ROMs and disc images
 ```
 
-`run_test_songs.sh` does not stop on failure, and `extract_akao.py` exits 0 when a song fails, so read the output for `ERROR:` lines.
+`regression.py` reports games with a missing image as `SKIP`; set `GME_IMAGE_PATH` to a folder holding `psx/` or `snes/` to search there too. After an intended output change, review the `DIFF` lines and rerun with `--update`. `extract_akao.py` itself exits 0 when a song fails, so read its output for `ERROR:` lines.

@@ -730,6 +730,8 @@ class SNESUnified(SequenceFormat):
                     'type': 'note',
                     'time': state.total_time,
                     'duration': gate_adjusted_dur,  # Adjusted for articulation
+                    'written_duration': midi_dur,  # Full length, for notation
+                    'percussion': bool(state.perc_key),
                     'note': midi_note,
                     'velocity': note_velocity,
                     'channel': midi_channel
@@ -777,6 +779,7 @@ class SNESUnified(SequenceFormat):
                 for j in range(len(state.midi_events) - 1, -1, -1):
                     if state.midi_events[j]['type'] == 'note':
                         state.midi_events[j]['duration'] += tie_dur
+                        state.midi_events[j]['written_duration'] += tie_dur
                         break
                 state.total_time += tie_dur
 

@@ -1,0 +1,553 @@
+"""
+MusicXML score generation for AKAO music sequences.
+
+Turns Pass 2 events into readable notation: notes are snapped to a rhythmic grid,
+split at barlines and beats with ties, and gaps are written as rests. Clefs and key
+signatures are estimates from the notes, not facts from the song data.
+"""
+
+import sys
+import xml.etree.ElementTree as ET
+from bisect import bisect_right
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Dict, List, Optional, Tuple
+
+from output_generators import MidiGenerator
+
+QUARTER = 96  # MIDI ticks per quarter note; also the MusicXML divisions value
+
+# Plain note values in ticks, and the same values inside a 3:2 tuplet
+TYPES = {384: 'whole', 192: 'half', 96: 'quarter', 48: 'eighth', 24: '16th', 12: '32nd', 6: '64th', 3: '128th'}
+STRAIGHT = {ticks: (name, 0) for ticks, name in TYPES.items()}
+STRAIGHT.update({ticks * 3 // 2: (name, 1) for ticks, name in TYPES.items() if ticks > 3})
+TRIPLET = {ticks * 2 // 3: value for ticks, value in STRAIGHT.items() if ticks % 3 == 0 and ticks >= 6}
+
+# Major scale position of each pitch class on the line of fifths (C = 0)
+STEPS = 'FCGDAEB'
+
+# GM drum note -> (display step, display octave, x notehead)
+DRUM_DISPLAY = {
+    35: ('F', 4, False), 36: ('F', 4, False), 37: ('C', 5, True), 38: ('C', 5, False), 40: ('C', 5, False),
+    41: ('A', 4, False), 43: ('A', 4, False), 45: ('B', 4, False), 47: ('B', 4, False),
+    48: ('D', 5, False), 50: ('E', 5, False), 42: ('G', 5, True), 44: ('D', 4, True), 46: ('G', 5, True),
+    49: ('A', 5, True), 57: ('A', 5, True), 51: ('F', 5, True), 59: ('F', 5, True), 53: ('F', 5, True),
+}
+
+
+@dataclass
+class Measure:
+    """One bar: its position, length and the metre in force."""
+    start: int
+    length: int
+    beats: int
+    beat_type: int
+    new_metre: bool
+    cell: int = 0  # Unit that is either straight or a triplet
+    group: int = 0  # Beamed beat; short notes don't cross it
+
+    def __post_init__(self):
+        self.cell = QUARTER if self.beat_type <= 4 else QUARTER * 4 // self.beat_type
+        self.group = self.cell
+        if self.beat_type >= 8:
+            self.group *= 3 if self.beats % 3 == 0 else 2
+
+
+@dataclass
+class ScoreNote:
+    """A chord (or single note) with quantized absolute times."""
+    start: int
+    end: int
+    pitches: List[int]
+
+
+@dataclass
+class Part:
+    """One staff of the score."""
+    name: str
+    notes: List[Tuple[int, int, int]]  # (start, end, MIDI note), unquantized
+    percussion: bool = False
+    voices: List[List[ScoreNote]] = field(default_factory=list)
+    triplet_cells: Dict[int, int] = field(default_factory=dict)  # Absolute start -> length
+
+
+def build_measures(signatures: List[Tuple[int, int, int]], end: int) -> List[Measure]:
+    """Lay out bars from time signature events.
+
+    Args:
+        signatures: (time, beats, beat type) from all voices, in any order
+        end: Time the last note ends
+
+    Returns:
+        Measures covering the song; a bar is cut short where a new metre starts inside it
+    """
+    # Voices repeat the same signatures, sometimes delayed by a tick or two
+    votes: Dict[int, Counter] = defaultdict(Counter)
+    for time, beats, beat_type in signatures:
+        votes[round(time / 12) * 12][(beats, beat_type)] += 1
+    changes = [(t, votes[t].most_common(1)[0][0]) for t in sorted(votes)]
+
+    measures: List[Measure] = []
+    metre = (4, 4)
+    if changes and changes[0][0] == 0:
+        metre = changes.pop(0)[1]
+    time, is_new = 0, True
+    while time < end or not measures:
+        while changes and changes[0][0] <= time:
+            new = changes.pop(0)[1]
+            is_new = is_new or new != metre
+            metre = new
+        length = metre[0] * QUARTER * 4 // metre[1]
+        if changes and changes[0][0] < time + length and changes[0][1] != metre:
+            length = changes[0][0] - time
+        measures.append(Measure(time, length, metre[0], metre[1], is_new))
+        time += length
+        is_new = False
+    return measures
+
+
+def choose_grid(points: List[int], cell: int) -> Tuple[int, bool, int]:
+    """Pick the simplest grid that fits the note boundaries inside one cell.
+
+    Args:
+        points: Offsets within the cell
+        cell: Cell length in ticks
+
+    Returns:
+        Tuple of (grid step in ticks, True if it is a triplet grid, shift of the
+        notes against the grid). Echo voices and some loops run a few ticks late.
+    """
+    grids = [(1, 0), (2, 0), (3, 1), (4, 1), (6, 3), (8, 3), (12, 6), (16, 12)]
+    if cell not in (24, 48, 96):  # Remainder of a bar cut short by a new metre
+        grids = [(cell // 12, 3), (cell // 6, 12)]
+
+    best = None
+    for divisor, penalty in grids:
+        step = cell // divisor
+        if step < 6:
+            continue
+        for shift in range(-8, 9):
+            errors = (abs(p - shift - round((p - shift) / step) * step) for p in points)
+            cost = penalty + abs(shift) / 2 + sum(errors)
+            if best is None or cost < best[0]:
+                best = (cost, step, step not in STRAIGHT, shift)
+    assert best is not None
+    return best[1:]
+
+
+def quantize(part: Part, measures: List[Measure]) -> int:
+    """Snap a part's notes to the grid and group them into voices.
+
+    Returns:
+        Number of notes too short to notate
+    """
+    cells: Dict[int, List[int]] = {}
+    lengths: Dict[int, int] = {}
+    starts: List[int] = []
+    for measure in measures:
+        for start in range(measure.start, measure.start + measure.length, measure.cell):
+            lengths[start] = min(measure.cell, measure.start + measure.length - start)
+            cells[start] = []
+            starts.append(start)
+    final = measures[-1].start + measures[-1].length
+
+    def cell_of(time: int) -> int:
+        return starts[bisect_right(starts, time) - 1]
+
+    for start, end, _ in part.notes:
+        for time in (start, end):
+            if time < final:
+                cells[cell_of(time)].append(time - cell_of(time))
+    grids = {start: choose_grid(points, lengths[start]) for start, points in cells.items()}
+
+    def snap(time: int) -> int:
+        if time >= final:
+            return final
+        start = cell_of(time)
+        step, _, shift = grids[start]
+        return start + max(0, int((time - start - shift) / step + 0.5) * step)
+
+    chords: Dict[Tuple[int, int], List[int]] = defaultdict(list)
+    dropped = 0
+    used = set()
+    for start, end, pitch in part.notes:
+        first, last = snap(start), snap(end)
+        if last <= first:
+            dropped += 1
+            continue
+        used.update(t for t in (first, last) if t < final)
+        chords[(first, last)].append(pitch)
+
+    for time in used:
+        start = cell_of(time)
+        if not grids[start][1] or time == start:
+            continue
+        half = start + QUARTER // 2
+        if lengths[start] == QUARTER and half in used:
+            # The beat divides at its middle, so each half is straight or its own triplet
+            if time != half and (time - start) % 24:
+                part.triplet_cells[start if time < half else half] = QUARTER // 2
+        else:
+            part.triplet_cells[start] = lengths[start]
+
+    for (start, end), pitches in sorted(chords.items()):
+        note = ScoreNote(start, end, sorted(set(pitches)))
+        dropped += len(pitches) - len(note.pitches)
+        for voice in part.voices:
+            if voice[-1].end <= start:
+                voice.append(note)
+                break
+        else:
+            part.voices.append([note])
+    return dropped
+
+
+def split_duration(start: int, end: int, measure: Measure,
+                   triplet_cells: Dict[int, int]) -> List[Tuple[int, int, Optional[int]]]:
+    """Split a span inside one bar into writable note values.
+
+    Returns:
+        List of (start, ticks, start of the enclosing triplet or None), adding up to the span
+    """
+    def triplet_at(time: int) -> Optional[int]:
+        """Find the triplet that a time falls inside or starts."""
+        cell_start = time - (time - measure.start) % measure.cell
+        for candidate in (cell_start, cell_start + QUARTER // 2):
+            if candidate <= time < candidate + triplet_cells.get(candidate, 0):
+                return candidate
+        return None
+
+    pieces = []
+    pos = start
+    while pos < end:
+        rel = pos - measure.start
+        off = rel % measure.cell
+        in_group = rel % measure.group
+        triplet = triplet_at(pos)
+        if triplet == pos and end >= pos + triplet_cells[pos]:
+            triplet = None  # Fills the triplet's time, so it is a plain note
+        value = 0
+
+        if triplet is not None:
+            limit = min(end, triplet + triplet_cells[triplet]) - pos
+            value = max((v for v in TRIPLET if v <= limit), default=0)
+        else:
+            for ticks in sorted(STRAIGHT, reverse=True):
+                stop = pos + ticks
+                if stop > end or triplet_at(stop) not in (None, stop):
+                    continue  # Too long, or ends inside a triplet
+                base = ticks if STRAIGHT[ticks][1] == 0 else ticks * 2 // 3
+                if ticks > measure.group:
+                    # Longer than a beat: start on a beat and cover whole beats,
+                    # or be a dotted quarter
+                    if in_group or (ticks % measure.group and ticks != QUARTER * 3 // 2):
+                        continue
+                    if base == QUARTER * 4 and rel:
+                        continue
+                elif in_group + ticks > measure.group:
+                    continue  # Would hide the next beat
+                elif ticks == base and off % ticks and off % ticks != ticks // 2:
+                    continue
+                value = ticks
+                break
+        if value == 0:
+            raise ValueError(f"No note value for {pos}-{end} in measure at {measure.start}")
+        pieces.append((pos, value, triplet))
+        pos += value
+    return pieces
+
+
+def choose_clef(pitches: List[int]) -> Tuple[str, str]:
+    """Pick the clef (sign, line) that needs the fewest ledger lines."""
+    treble = sum(max(60 - p, p - 81, 0) for p in pitches)
+    bass = sum(max(40 - p, p - 60, 0) for p in pitches)
+    return ('F', '4') if bass < treble else ('G', '2')
+
+
+def estimate_key(parts: List[Part]) -> Optional[int]:
+    """Estimate one key signature for the song from the pitched notes.
+
+    Returns:
+        Number of sharps (negative for flats), or None if no key clearly fits
+    """
+    weights = [0] * 12
+    for part in parts:
+        if not part.percussion:
+            for start, end, pitch in part.notes:
+                weights[pitch % 12] += min(end - start, QUARTER * 4)
+    total = sum(weights)
+    if not total:
+        return None
+    # Pitch classes of the major scale with k sharps: fifths k-1 to k+5
+    scores = sorted(((sum(weights[f * 7 % 12] for f in range(k - 1, k + 6)) / total, -abs(k), k)
+                     for k in range(-5, 7)), reverse=True)
+    if scores[0][0] < 0.85 or scores[0][0] - scores[1][0] < 0.01:
+        return None
+    return scores[0][2]
+
+
+def spell(pitch: int, key: int) -> Tuple[str, int, int]:
+    """Spell a MIDI note for a key.
+
+    Returns:
+        Tuple of (step, alter, octave)
+    """
+    # Range of fifths holding the scale plus the usual accidentals (in C: Eb to G#)
+    fifths = next(f for f in range(key - 3, key + 9) if f * 7 % 12 == pitch % 12)
+    step = STEPS[(fifths + 1) % 7]
+    alter = (fifths + 1) // 7
+    return step, alter, (pitch - alter) // 12 - 1
+
+
+class MusicXmlGenerator:
+    """Generates MusicXML files from parsed track data."""
+
+    def __init__(self, format_handler, patch_mapper, patch_based_tracks: bool):
+        """Initialize MusicXML generator.
+
+        Args:
+            format_handler: Format handler instance (for Pass 2 parsing)
+            patch_mapper: PatchMapper instance for instrument info
+            patch_based_tracks: If True, organize tracks by patch; if False, by voice
+        """
+        self.format_handler = format_handler
+        self.patch_mapper = patch_mapper
+        self.patch_based_tracks = patch_based_tracks
+
+    def generate(self, song, track_data: Dict, loop_analysis: Dict, output_path: Path):
+        """Generate MusicXML from sequence data.
+
+        Args:
+            song: Song metadata (must have .id and .title attributes)
+            track_data: Output from parse_all_tracks()
+            loop_analysis: Output from analyze_song_structure()
+            output_path: Path to write MusicXML file
+        """
+        # Same target as MIDI generation: intro + 2 loops of the longest track
+        target_time = loop_analysis['longest_intro_time'] + 2 * loop_analysis['longest_loop_time']
+
+        parsed_tracks = []
+        for voice_num in sorted(track_data['tracks'].keys()):
+            track_data['tracks'][voice_num]['loop_info'] = \
+                loop_analysis['tracks'][voice_num]['loop_info']
+            events = self.format_handler._parse_track_pass2(track_data, voice_num, target_time)
+            parsed_tracks.append({'voice_num': voice_num, 'events': events})
+
+        parts = self._make_parts(parsed_tracks)
+        all_events = [e for t in parsed_tracks for e in t['events']]
+        end = max((note[1] for part in parts for note in part.notes), default=0)
+        measures = build_measures([(e['time'], e['beats'], e['beat_type'])
+                                   for e in all_events if e['type'] == 'time_signature'], end)
+        dropped = sum(quantize(part, measures) for part in parts)
+        parts = [part for part in parts if part.voices]
+        if dropped:
+            print(f"WARNING: MusicXML {song.id:02X}: {dropped} notes too short or duplicated, "
+                  f"left out of the score", file=sys.stderr)
+        key = estimate_key(parts)
+        tempos = self._tempo_marks([(e['time'], e['tempo']) for e in all_events if e['type'] == 'tempo'])
+
+        root = ET.Element('score-partwise', version='3.1')
+        title = song.title if getattr(song, 'title', None) else f"AKAO_{song.id:02X}"
+        ET.SubElement(ET.SubElement(root, 'work'), 'work-title').text = title
+        self._write_page_layout(root, len(parts))
+        part_list = ET.SubElement(root, 'part-list')
+
+        for idx, part in enumerate(parts, 1):
+            score_part = ET.SubElement(part_list, 'score-part', id=f"P{idx}")
+            ET.SubElement(score_part, 'part-name').text = part.name
+            if part.percussion:
+                drums = sorted({p for voice in part.voices for note in voice for p in note.pitches})
+                for drum in drums:
+                    inst = ET.SubElement(score_part, 'score-instrument', id=f"P{idx}-I{drum}")
+                    ET.SubElement(inst, 'instrument-name').text = f"Drum {drum}"
+                for drum in drums:
+                    inst = ET.SubElement(score_part, 'midi-instrument', id=f"P{idx}-I{drum}")
+                    ET.SubElement(inst, 'midi-channel').text = '10'
+                    ET.SubElement(inst, 'midi-unpitched').text = str(drum + 1)
+
+        for idx, part in enumerate(parts, 1):
+            part_elem = ET.SubElement(root, 'part', id=f"P{idx}")
+            self._write_part(part_elem, f"P{idx}", part, measures, key, tempos if idx == 1 else [])
+
+        ET.indent(root, '  ')
+        ET.ElementTree(root).write(output_path, encoding='utf-8', xml_declaration=True)
+
+    @staticmethod
+    def _write_page_layout(root: ET.Element, num_parts: int):
+        """Set letter paper and a staff size at which one system fits on a page."""
+        # 40 tenths = staff height; allow 125 tenths per part and 60 mm for title and margins
+        staff_mm = max(2.0, min(7.0, 40 * 220 / (125 * max(1, num_parts))))
+        defaults = ET.SubElement(root, 'defaults')
+        scaling = ET.SubElement(defaults, 'scaling')
+        ET.SubElement(scaling, 'millimeters').text = f"{staff_mm:.2f}"
+        ET.SubElement(scaling, 'tenths').text = '40'
+        layout = ET.SubElement(defaults, 'page-layout')
+        ET.SubElement(layout, 'page-height').text = f"{279.4 * 40 / staff_mm:.0f}"
+        ET.SubElement(layout, 'page-width').text = f"{215.9 * 40 / staff_mm:.0f}"
+        margins = ET.SubElement(layout, 'page-margins', type='both')
+        for side in ('left', 'right', 'top', 'bottom'):
+            ET.SubElement(margins, f"{side}-margin").text = f"{12 * 40 / staff_mm:.0f}"
+
+    def _make_parts(self, parsed_tracks: List[Dict]) -> List[Part]:
+        """Collect notes into parts, giving each voice's percussion its own staff."""
+        parts = []
+        if self.patch_based_tracks:
+            midi_gen = MidiGenerator(self.format_handler, self.patch_mapper, True)
+            for track in midi_gen._organize_by_patch(parsed_tracks)[0]:
+                patch = self.patch_mapper.get_patch_info(track['patch'])
+                parts.append(Part(
+                    f"{track['patch']:02X} {self.patch_mapper.get_instrument_name(track['patch'])}",
+                    [(e['time'], e['time'] + e['written_duration'],
+                      -patch.gm_patch if patch.is_percussion() else e['note'] + patch.transpose)
+                     for e in track['events']],
+                    patch.is_percussion()))
+        else:
+            for track in parsed_tracks:
+                for percussion in (False, True):
+                    notes = [(e['time'], e['time'] + e['written_duration'], e['note'])
+                             for e in track['events']
+                             if e['type'] == 'note' and e.get('percussion', False) == percussion]
+                    name = f"Voice {track['voice_num'] + 1}" + (" Drums" if percussion else "")
+                    parts.append(Part(name, notes, percussion))
+        return [part for part in parts if part.notes]
+
+    @staticmethod
+    def _tempo_marks(tempos: List[Tuple[int, float]]) -> List[Tuple[int, int]]:
+        """Reduce tempo events (including fades) to at most one mark per quarter note."""
+        marks: List[Tuple[int, int]] = []
+        for time, bpm in sorted(tempos):
+            time, bpm = round(time / QUARTER) * QUARTER, round(bpm)
+            if marks and marks[-1][0] == time:
+                marks.pop()
+            if bpm > 0 and (not marks or marks[-1][1] != bpm):
+                marks.append((time, bpm))
+        return marks
+
+    def _write_part(self, part_elem: ET.Element, part_id: str, part: Part, measures: List[Measure],
+                    key: Optional[int], tempos: List[Tuple[int, int]]):
+        """Write all measures of one part."""
+        sign, line = choose_clef([p for voice in part.voices for note in voice for p in note.pitches])
+        cursors = [0] * len(part.voices)
+
+        for number, measure in enumerate(measures, 1):
+            elem = ET.SubElement(part_elem, 'measure', number=str(number))
+            if number == 1 or measure.new_metre:
+                attributes = ET.SubElement(elem, 'attributes')
+                if number == 1:
+                    ET.SubElement(attributes, 'divisions').text = str(QUARTER)
+                    if key is not None and not part.percussion:
+                        ET.SubElement(ET.SubElement(attributes, 'key'), 'fifths').text = str(key)
+                time_elem = ET.SubElement(attributes, 'time')
+                ET.SubElement(time_elem, 'beats').text = str(measure.beats)
+                ET.SubElement(time_elem, 'beat-type').text = str(measure.beat_type)
+                if number == 1:
+                    clef = ET.SubElement(attributes, 'clef')
+                    ET.SubElement(clef, 'sign').text = 'percussion' if part.percussion else sign
+                    if not part.percussion:
+                        ET.SubElement(clef, 'line').text = line
+
+            stop = measure.start + measure.length
+            for time, bpm in tempos:
+                if measure.start <= time < stop:
+                    direction = ET.SubElement(elem, 'direction', placement='above')
+                    metronome = ET.SubElement(ET.SubElement(direction, 'direction-type'), 'metronome')
+                    ET.SubElement(metronome, 'beat-unit').text = 'quarter'
+                    ET.SubElement(metronome, 'per-minute').text = str(bpm)
+                    if time > measure.start:
+                        ET.SubElement(direction, 'offset').text = str(time - measure.start)
+                    ET.SubElement(direction, 'sound', tempo=str(bpm))
+
+            written = False
+            for voice_idx, voice in enumerate(part.voices):
+                while cursors[voice_idx] < len(voice) and voice[cursors[voice_idx]].end <= measure.start:
+                    cursors[voice_idx] += 1
+                spans: List[Tuple[int, int, Optional[ScoreNote]]] = []
+                pos = measure.start
+                for note in voice[cursors[voice_idx]:]:
+                    if note.start >= stop:
+                        break
+                    if note.start > pos:
+                        spans.append((pos, note.start, None))
+                    pos = min(note.end, stop)
+                    spans.append((max(note.start, measure.start), pos, note))
+                if voice_idx and not spans:
+                    continue
+                if pos < stop:
+                    spans.append((pos, stop, None))
+                if written:
+                    ET.SubElement(ET.SubElement(elem, 'backup'), 'duration').text = str(measure.length)
+                self._write_voice(elem, part_id, part, measure, spans, str(voice_idx + 1), key or 0)
+                written = True
+
+    def _write_voice(self, elem: ET.Element, part_id: str, part: Part, measure: Measure,
+                     spans: List[Tuple[int, int, Optional[ScoreNote]]], voice: str, key: int):
+        """Write one voice of one measure."""
+        if len(spans) == 1 and spans[0][2] is None:
+            note_elem = ET.SubElement(elem, 'note')
+            ET.SubElement(note_elem, 'rest', measure='yes')
+            ET.SubElement(note_elem, 'duration').text = str(measure.length)
+            ET.SubElement(note_elem, 'voice').text = voice
+            return
+
+        pieces = [(pos, ticks, triplet, note)
+                  for start, end, note in spans
+                  for pos, ticks, triplet in split_duration(start, end, measure, part.triplet_cells)]
+
+        for i, (pos, ticks, triplet, note) in enumerate(pieces):
+            for chord_idx, pitch in enumerate(note.pitches if note else [None]):
+                note_elem = ET.SubElement(elem, 'note')
+                if chord_idx:
+                    ET.SubElement(note_elem, 'chord')
+                notehead_x = False
+                if pitch is None:
+                    ET.SubElement(note_elem, 'rest')
+                elif part.percussion:
+                    step, octave, notehead_x = DRUM_DISPLAY.get(pitch, ('E', 4, False))
+                    unpitched = ET.SubElement(note_elem, 'unpitched')
+                    ET.SubElement(unpitched, 'display-step').text = step
+                    ET.SubElement(unpitched, 'display-octave').text = str(octave)
+                else:
+                    step, alter, octave = spell(pitch, key)
+                    pitch_elem = ET.SubElement(note_elem, 'pitch')
+                    ET.SubElement(pitch_elem, 'step').text = step
+                    if alter:
+                        ET.SubElement(pitch_elem, 'alter').text = str(alter)
+                    ET.SubElement(pitch_elem, 'octave').text = str(octave)
+                ET.SubElement(note_elem, 'duration').text = str(ticks)
+
+                ties = []
+                if note:
+                    if pos > note.start:
+                        ties.append('stop')
+                    if pos + ticks < note.end:
+                        ties.append('start')
+                for tie in ties:
+                    ET.SubElement(note_elem, 'tie', type=tie)
+                if pitch is not None and part.percussion:
+                    ET.SubElement(note_elem, 'instrument', id=f"{part_id}-I{pitch}")
+                ET.SubElement(note_elem, 'voice').text = voice
+
+                name, dots = (STRAIGHT if triplet is None else TRIPLET)[ticks]
+                ET.SubElement(note_elem, 'type').text = name
+                for _ in range(dots):
+                    ET.SubElement(note_elem, 'dot')
+                if triplet is not None:
+                    modification = ET.SubElement(note_elem, 'time-modification')
+                    ET.SubElement(modification, 'actual-notes').text = '3'
+                    ET.SubElement(modification, 'normal-notes').text = '2'
+                if notehead_x:
+                    ET.SubElement(note_elem, 'notehead').text = 'x'
+
+                tuplet = []
+                if triplet is not None and not chord_idx:
+                    if i == 0 or pieces[i - 1][2] != triplet:
+                        tuplet.append('start')
+                    if i == len(pieces) - 1 or pieces[i + 1][2] != triplet:
+                        tuplet.append('stop')
+                if ties or tuplet:
+                    notations = ET.SubElement(note_elem, 'notations')
+                    for tie in ties:
+                        ET.SubElement(notations, 'tied', type=tie)
+                    for kind in tuplet:
+                        ET.SubElement(notations, 'tuplet', type=kind)
