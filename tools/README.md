@@ -7,6 +7,7 @@ root. Paths come from arguments; the usage is at the top of each file.
 |---|---|
 | Which songs does a vgmtrans change affect? | `vgmtrans_compare.py` |
 | What does this driver routine do, or where does this opcode's handler start (PSX)? | `psx_dis.py` |
+| What does a PSX song sound like with the game's own samples (MIDI, SF2, WAV)? | `akao_soundfonts.py` |
 | Do the operand counts in a PSX config match the game? | `akao_opcode_lengths.py` |
 | Put a drafted issue, pull request or comment on the clipboard; which drafts does the to-do list miss? | `upstream-draft.py <bead>`, `--audit` |
 | Which git worktrees are finished and can go? | `worktree-sweep.sh` |

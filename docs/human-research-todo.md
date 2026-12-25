@@ -41,6 +41,10 @@ Paths below that are gitignored exist only on the owner's machine.
      (Secret of Mana): are they in the same key as in the game? The driver's transpose command used to
      be ignored. In `0C Oracle` only some passages of two voices moved, so listen for clashes.
   - PSX melodic voices play as piano until someone names their instruments (next item).
+  - `akao/mid/review/own-instruments/` has WAV files of the three songs in number 3, and of FF9 "Ruins of
+    Madain Sari", with the game's own samples (made with vgmtrans and FluidSynth, 90 seconds each). Do they sound like
+    the game? In "Madain Sari" some voices are muted in the song data: is anything missing? (`gme-9rr.16`)
+  - On number 4: FluidSynth is one player that ignores the ports.
 
 - [ ] **What instruments are these?** (`gme-9rr.10` P2, asked 2026-12-25; ~5 minutes per page.) Open
   `instruments_ff9.html`, `instruments_ff8.html` and `instruments_chrono_cross.html` in
@@ -48,6 +52,7 @@ Paths below that are gitignored exist only on the owner's machine.
   Chrono Cross "Fates - Gods of Destiny". Pick the closest General MIDI instrument for each clip, leave
   "?" where unsure, press Save, and tell an agent where each `labels.json` is.
   - **Which songs next?** Name the ones you want to play. An agent can make a page for any of them.
+  - **Hear them in context:** the WAV files in `own-instruments/` (previous item) play these songs with the same samples.
   - **Why it matters:** the games don't name their samples, and automatic guessing was wrong most of the
     time (`docs/akao-psx-instruments.md`). Named voices get the right sound and a name in the score.
 
@@ -119,7 +124,7 @@ holds the master copy, so ask an agent for changes, or edit it there. Tell an ag
   1. `python -I tools/upstream-draft.py gme-8lo.10`
   2. Paste into a [new vgmtrans issue](https://github.com/vgmtrans/vgmtrans/issues/new).
 
-- [ ] **Open six small pull requests to vgmtrans** (`gme-8lo.6.2` P2, asked 2026-12-25; ~10 minutes.) The branches
+- [ ] **Open eight small pull requests to vgmtrans** (`gme-8lo.6.2` P2, asked 2026-12-25; ~10 minutes.) The branches
   are pushed to your fork, one change each, on current upstream (checked 2026-12-25). For each row, run
   `python -I tools/upstream-draft.py` with its bead, open the link and paste.
 
@@ -131,8 +136,12 @@ holds the master copy, so ask an agent for changes, or edit it there. Tell an ag
   | 4 | `gme-8lo.6.2.4` | [akao-header-track-masks](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-header-track-masks?expand=1) |  |
   | 5 | `gme-8lo.6.2.5` | [akao-fe0b-operands](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-fe0b-operands?expand=1) |  |
   | 6 | `gme-8lo.6.2.6` | [akao-opcode-operands](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-opcode-operands?expand=1) | 5 is merged |
+  | 7 | `gme-1in` | [akao-signed-expression](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-signed-expression?expand=1) | 4 has a number |
+  | 8 | `gme-8lo.6.2.7` | [akao-sample-set-regions](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-sample-set-regions?expand=1) |  |
 
   - Numbers 3 and 6 are built on 1 and 5. Give an agent the number of the first one: it goes into the text of the third.
+    Number 7 mentions number 4 the same way.
+  - Number 8 is the most useful one, so consider opening it first: most FF8 songs lose instruments in current vgmtrans.
 
 - [ ] **Decide what to do with vgmtrans PR #914** (`gme-4tn` P2; <https://github.com/vgmtrans/vgmtrans/pull/914>).
   A maintainer (sykhro) asked on 2026-07-05 whether sequences can't already be exported without a

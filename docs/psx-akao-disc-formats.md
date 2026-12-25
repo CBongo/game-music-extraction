@@ -45,6 +45,11 @@ Found by scanning for big-endian magic `"AKAO"` (0x414B414F):
 | +4 | 2 | id (pairs sequence ↔ instrument set ↔ sample collection) |
 | +6 | 2 | sequence length; **0 ⇒ block is a sample collection**, ≠0 ⇒ sequence |
 
+Blocks need no memory addresses: vgmtrans makes a full collection (MIDI and SF2) from one file that holds the
+common sample sets (IDs below 10), the set named at `+0x14` of the sequence, and the sequence, joined as they
+are. The common sets are easy to forget, because no song names them. `tools/akao_soundfonts.py` does this for
+FF8, FF9 and Chrono Cross (`gme-hbt`).
+
 In FF7 field files the stored length **excludes the 0x10-byte header** — total block
 size = len + 0x10 (`psx/ff7/extract_akao.pl:40`). All internal pointers are relative
 to the block start, so a block extracted as contiguous bytes parses standalone.

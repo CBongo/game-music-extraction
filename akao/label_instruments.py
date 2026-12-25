@@ -37,14 +37,13 @@ CLIP_SECONDS = 1.5
 COMMON_SETS = 10  # Sample sets below this number stay loaded for all songs
 
 
-def read_sample_sets(image: Path) -> Dict[int, Dict[int, Dict]]:
+def read_sample_blocks(image: Path) -> Dict[int, Tuple[int, int, bytes]]:
     """Find the AKAO sample sets on a raw (2352 bytes per sector) disc image.
 
     Returns:
-        Set number -> sample number -> dict with 'data' (ADPCM), 'loop' (byte offset), 'unity'
-        (key), 'tune' (frequency factor) and 'hash'
+        Set number -> first sample number, number of samples, AKAO block
     """
-    sets: Dict[int, Dict[int, Dict]] = {}
+    sets: Dict[int, Tuple[int, int, bytes]] = {}
     with open(image, 'rb') as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as raw:
         pos = raw.find(b'AKAO')
         while pos >= 0:
@@ -60,9 +59,20 @@ def read_sample_sets(image: Path) -> Dict[int, Dict[int, Dict]]:
                 number, length = struct.unpack_from('<HH', header, 4)
                 size, first, count = struct.unpack_from('<3I', header, 0x14)
                 if not length and header[0x40:] == bytes(4) and 0 < count <= 256 > first and size < 0x80000:
-                    sets.setdefault(number, _parse_sample_set(read(0x40 + 16 * count + size), first, count))
+                    sets.setdefault(number, (first, count, read(0x40 + 16 * count + size)))
             pos = raw.find(b'AKAO', pos + 4)
     return sets
+
+
+def read_sample_sets(image: Path) -> Dict[int, Dict[int, Dict]]:
+    """Read the samples of all sample sets on a disc image.
+
+    Returns:
+        Set number -> sample number -> dict with 'data' (ADPCM), 'loop' (byte offset), 'unity'
+        (key), 'tune' (frequency factor) and 'hash'
+    """
+    return {number: _parse_sample_set(data, first, count)
+            for number, (first, count, data) in read_sample_blocks(image).items()}
 
 
 def _parse_sample_set(data: bytes, first: int, count: int) -> Dict[int, Dict]:
@@ -83,8 +93,11 @@ def _parse_sample_set(data: bytes, first: int, count: int) -> Dict[int, Dict]:
 
 
 def find_sample(sets: Dict[int, Dict[int, Dict]], sample_set: int, sample: int) -> Dict:
-    """Look a sample up in the song's set, then in the common sets."""
-    for number in [sample_set, *sorted(n for n in sets if n < COMMON_SETS)]:
+    """Look a sample up in the song's set, then in the common sets.
+
+    Set 0 fills every number it covers with a placeholder, which the other common sets replace.
+    """
+    for number in [sample_set, *sorted((n for n in sets if n < COMMON_SETS), reverse=True)]:
         if sample in sets.get(number, {}):
             return sets[number][sample]
     return {}

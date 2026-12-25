@@ -6,6 +6,9 @@ Applies to Final Fantasy VIII, Final Fantasy IX and Chrono Cross (CC).
 
 - The song header gives a sample set at `+0x14`. Samples are numbered within the set; numbers it
   doesn't cover come from common sets that stay loaded (IDs below 10). Every song's set is on disc 1.
+- Set 0 fills every number it covers with one tiny placeholder sample. The other common sets replace parts of it
+  (FF8: set 5, samples 32-63), so look in set 0 last. Until this was fixed on 2026-12-25, those FF8 samples were
+  looked up wrongly. The FF8 figures below are older than that.
 - `A1 nn` selects sample `nn` directly.
 - `FE14 nn` selects a key split instrument from the table at `+0x30` (offset relative to that field):
   16 pointers, relative to `+0x20` of the table, to 8-byte regions `sample, lowest key, highest key, ...`,
