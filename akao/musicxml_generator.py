@@ -14,7 +14,8 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
-from output_generators import MidiGenerator
+from format_base import GM_DRUMS, GM_INSTRUMENTS
+from output_generators import organize_by_patch, time_signatures
 
 QUARTER = 96  # MIDI ticks per quarter note; also the MusicXML divisions value
 
@@ -72,6 +73,7 @@ class Part:
     name: str
     notes: List[Tuple[int, int, int]]  # (start, end, MIDI note), unquantized
     percussion: bool = False
+    program: int = 0  # GM program used most
     voices: List[List[ScoreNote]] = field(default_factory=list)
     triplet_cells: Dict[int, int] = field(default_factory=dict)  # Absolute start -> length
 
@@ -208,7 +210,7 @@ def quantize(part: Part, measures: List[Measure]) -> int:
         return starts[bisect_right(starts, time) - 1]
 
     for start, end, _ in part.notes:
-        for time in (start, end):
+        for time in (start,) if part.percussion else (start, end):
             if time < final:
                 cells[cell_of(time)].append(time - cell_of(time))
     grids = {start: choose_grid(points, lengths[start]) for start, points in cells.items()}
@@ -223,7 +225,17 @@ def quantize(part: Part, measures: List[Measure]) -> int:
     chords: Dict[Tuple[int, int], List[int]] = defaultdict(list)
     dropped = 0
     used = set()
-    for start, end, pitch in part.notes:
+    if part.percussion:
+        # One voice: a drum lasts to the next hit or beat, however long the game holds it
+        hits = sorted({snap(start) for start, _, _ in part.notes} | {final})
+        for start, _, pitch in part.notes:
+            first = snap(start)
+            if first < final:
+                cell = cell_of(first)
+                last = min(hits[bisect_right(hits, first)], cell + lengths[cell])
+                used.update(t for t in (first, last) if t < final)
+                chords[(first, last)].append(pitch)
+    for start, end, pitch in [] if part.percussion else part.notes:
         first, last = snap(start), snap(end)
         if first == final:
             continue  # Early first note of the next loop, already written at the repeat
@@ -357,16 +369,14 @@ def spell(pitch: int, key: int) -> Tuple[str, int, int]:
 class MusicXmlGenerator:
     """Generates MusicXML files from parsed track data."""
 
-    def __init__(self, format_handler, patch_mapper, patch_based_tracks: bool):
+    def __init__(self, format_handler, patch_based_tracks: bool):
         """Initialize MusicXML generator.
 
         Args:
             format_handler: Format handler instance (for Pass 2 parsing)
-            patch_mapper: PatchMapper instance for instrument info
             patch_based_tracks: If True, organize tracks by patch; if False, by voice
         """
         self.format_handler = format_handler
-        self.patch_mapper = patch_mapper
         self.patch_based_tracks = patch_based_tracks
 
     def generate(self, song, track_data: Dict, loop_analysis: Dict, output_path: Path):
@@ -390,7 +400,7 @@ class MusicXmlGenerator:
         parts = self._make_parts(parsed_tracks)
         all_events = [e for t in parsed_tracks for e in t['events']]
         end = max((note[1] for part in parts for note in part.notes), default=0)
-        signatures = [(e['time'], e['beats'], e['beat_type']) for e in all_events if e['type'] == 'time_signature']
+        signatures = time_signatures(song, parsed_tracks)
         tempos = self._tempo_marks([(e['time'], e['tempo']) for e in all_events if e['type'] == 'tempo'])
         measures = build_measures(signatures, end)
 
@@ -422,11 +432,16 @@ class MusicXmlGenerator:
                 drums = sorted({p for voice in part.voices for note in voice for p in note.pitches})
                 for drum in drums:
                     inst = ET.SubElement(score_part, 'score-instrument', id=f"P{idx}-I{drum}")
-                    ET.SubElement(inst, 'instrument-name').text = f"Drum {drum}"
+                    ET.SubElement(inst, 'instrument-name').text = GM_DRUMS.get(drum, f"Drum {drum}")
                 for drum in drums:
                     inst = ET.SubElement(score_part, 'midi-instrument', id=f"P{idx}-I{drum}")
                     ET.SubElement(inst, 'midi-channel').text = '10'
                     ET.SubElement(inst, 'midi-unpitched').text = str(drum + 1)
+            else:
+                inst = ET.SubElement(score_part, 'score-instrument', id=f"P{idx}-I1")
+                ET.SubElement(inst, 'instrument-name').text = GM_INSTRUMENTS[part.program]
+                inst = ET.SubElement(score_part, 'midi-instrument', id=f"P{idx}-I1")
+                ET.SubElement(inst, 'midi-program').text = str(part.program + 1)
 
         for idx, part in enumerate(parts, 1):
             part_elem = ET.SubElement(root, 'part', id=f"P{idx}")
@@ -483,27 +498,32 @@ class MusicXmlGenerator:
             ET.SubElement(margins, f"{side}-margin").text = f"{12 * 40 / staff_mm:.0f}"
 
     def _make_parts(self, parsed_tracks: List[Dict]) -> List[Part]:
-        """Collect notes into parts, giving each voice's percussion its own staff."""
-        parts = []
+        """Collect notes into parts: one per voice (or GM program), and one for all drums."""
+        def spans(events: List[Dict]) -> List[Tuple[int, int, int]]:
+            return [(e['time'], e['time'] + e['written_duration'], e['note']) for e in events]
+
         if self.patch_based_tracks:
-            midi_gen = MidiGenerator(self.format_handler, self.patch_mapper, True)
-            for track in midi_gen._organize_by_patch(parsed_tracks)[0]:
-                patch = self.patch_mapper.get_patch_info(track['patch'])
-                parts.append(Part(
-                    f"{track['patch']:02X} {self.patch_mapper.get_instrument_name(track['patch'])}",
-                    [(e['time'], e['time'] + e['written_duration'],
-                      -patch.gm_patch if patch.is_percussion() else e['note'] + patch.transpose)
-                     for e in track['events']],
-                    patch.is_percussion()))
-        else:
-            for track in parsed_tracks:
-                for percussion in (False, True):
-                    notes = [(e['time'], e['time'] + e['written_duration'], e['note'])
-                             for e in track['events']
-                             if e['type'] == 'note' and e['percussion'] == percussion]
-                    name = f"Voice {track['voice_num'] + 1}" + (" Drums" if percussion else "")
-                    parts.append(Part(name, notes, percussion))
-        return [part for part in parts if part.notes]
+            return [Part(track['name'], spans(track['events']), track['program'] is None, track['program'] or 0)
+                    for track in organize_by_patch(parsed_tracks)[0]]
+
+        parts = []
+        drums: Set[Tuple[int, int, int]] = set()
+        for track in parsed_tracks:
+            notes = [e for e in track['events'] if e['type'] == 'note']
+            # A hit is just its start: drums ring as long as they like
+            drums.update((e['time'], e['time'] + 1, e['note']) for e in notes if e['percussion'])
+            melodic = [e for e in notes if not e['percussion']]
+            if melodic:
+                counts = Counter(e['program'] for e in melodic)
+                name = f"Voice {track['voice_num'] + 1}"
+                # Program 0 can also mean that the instrument is not known
+                known = [GM_INSTRUMENTS[p] for p, n in counts.most_common(2) if p and n * 5 >= len(melodic)]
+                if known:
+                    name += f" ({', '.join(known)})"
+                parts.append(Part(name, spans(melodic), program=counts.most_common(1)[0][0]))
+        if drums:
+            parts.append(Part("Drums", sorted(drums), True))
+        return parts
 
     @staticmethod
     def _tempo_marks(tempos: List[Tuple[int, float]]) -> List[Tuple[int, int]]:
@@ -594,7 +614,8 @@ class MusicXmlGenerator:
             ET.SubElement(note_elem, 'voice').text = voice
             return
 
-        pieces = [(pos, ticks, triplet, note)
+        # A drum hit is one note, with rests for any time left over
+        pieces = [(pos, ticks, triplet, None if note and part.percussion and pos > note.start else note)
                   for start, end, note in spans
                   for pos, ticks, triplet in split_duration(start, end, measure, part.triplet_cells)]
 
@@ -621,7 +642,7 @@ class MusicXmlGenerator:
                 ET.SubElement(note_elem, 'duration').text = str(ticks)
 
                 ties = []
-                if note:
+                if note and not part.percussion:
                     if pos > note.start:
                         ties.append('stop')
                     if pos + ticks < note.end:

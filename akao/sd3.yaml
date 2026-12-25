@@ -227,13 +227,15 @@ patch_map:
   0x33: {gm_patch: 0, transpose: 0, name: "Piano"}
 
 # Songs list
+# time_signature: the data has none, so 4/4 is assumed. The ones given here are estimates from
+# accents and repetition, not yet checked by ear.
 songs:
   - {id: 0x00, title: "00"}
   - {id: 0x01, title: "Whiz Kid"}
   - {id: 0x02, title: "Left-Handed Wolf"}
   - {id: 0x03, title: "Raven"}
   - {id: 0x04, title: "Witchmakers"}
-  - {id: 0x05, title: "Evening Star"}
+  - {id: 0x05, title: "Evening Star", time_signature: "3/4"}
   - {id: 0x06, title: "Female Turbulence"}
   - {id: 0x07, title: "Three of Darkside"}
   - {id: 0x08, title: "Ordinary People"}
@@ -291,7 +293,7 @@ songs:
   - {id: 0x3C, title: "Sacrifice, Part 2"}
   - {id: 0x3D, title: "(fx) Sleeping"}
   - {id: 0x3E, title: "3e"}
-  - {id: 0x3F, title: "Legend"}
+  - {id: 0x3F, title: "Legend", time_signature: "6/8"}
   - {id: 0x40, title: "Decision Bell"}
   - {id: 0x41, title: "(fx) Level Up"}
   - {id: 0x42, title: "Not Awaken"}

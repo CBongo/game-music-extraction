@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+"""
+Name the instruments of PSX songs by listening to them.
+
+The games don't say what their samples are, so the General MIDI instruments in the
+instrument_file of a configuration come from people. First write a page with a clip of each
+instrument in some songs, and pick a name for each in a browser:
+
+    python label_instruments.py ff9.yaml ff9_disc1.bin --song 0x07 --song 0x10
+
+Then save the names. They apply to every song that uses the same samples:
+
+    python label_instruments.py ff9.yaml ff9_disc1.bin --apply labels.json
+"""
+
+import argparse
+import base64
+import hashlib
+import html
+import io
+import json
+import math
+import mmap
+import struct
+import wave
+from array import array
+from collections import Counter, defaultdict
+from pathlib import Path
+from typing import Dict, List, Tuple
+
+import yaml
+
+from extractor import SequenceExtractor
+from format_base import GM_DRUMS, GM_INSTRUMENTS, SongMetadata
+
+CLIP_RATE = 22050
+CLIP_SECONDS = 1.5
+COMMON_SETS = 10  # Sample sets below this number stay loaded for all songs
+
+
+def read_sample_sets(image: Path) -> Dict[int, Dict[int, Dict]]:
+    """Find the AKAO sample sets on a raw (2352 bytes per sector) disc image.
+
+    Returns:
+        Set number -> sample number -> dict with 'data' (ADPCM), 'loop' (byte offset), 'unity'
+        (key), 'tune' (frequency factor) and 'hash'
+    """
+    sets: Dict[int, Dict[int, Dict]] = {}
+    with open(image, 'rb') as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as raw:
+        pos = raw.find(b'AKAO')
+        while pos >= 0:
+            sector, start = divmod(pos, 2352)
+
+            def read(size: int) -> bytes:
+                count = (start - 24 + size) // 2048 + 1
+                data = b''.join(raw[(sector + i) * 2352 + 24:(sector + i) * 2352 + 2072] for i in range(count))
+                return data[start - 24:start - 24 + size]
+
+            header = read(0x44) if 24 <= start < 2072 else b''
+            if len(header) == 0x44:
+                number, length = struct.unpack_from('<HH', header, 4)
+                size, first, count = struct.unpack_from('<3I', header, 0x14)
+                if not length and header[0x40:] == bytes(4) and 0 < count <= 256 > first and size < 0x80000:
+                    sets.setdefault(number, _parse_sample_set(read(0x40 + 16 * count + size), first, count))
+            pos = raw.find(b'AKAO', pos + 4)
+    return sets
+
+
+def _parse_sample_set(data: bytes, first: int, count: int) -> Dict[int, Dict]:
+    samples = {}
+    for i in range(count):
+        start, loop, tune, unity = struct.unpack_from('<IIhH', data, 0x40 + 16 * i)
+        end = begin = 0x40 + 16 * count + start
+        while end + 16 <= len(data):
+            end += 16
+            if data[end - 15] & 1:  # End flag
+                break
+        if end > begin:
+            samples[first + i] = {
+                'data': data[begin:end], 'loop': loop - start, 'unity': unity,
+                'tune': 1 + tune / 0x8000 if tune >= 0 else (tune + 0x10000) / 0x10000,
+                'hash': hashlib.md5(data[begin:end]).hexdigest()}
+    return samples
+
+
+def find_sample(sets: Dict[int, Dict[int, Dict]], sample_set: int, sample: int) -> Dict:
+    """Look a sample up in the song's set, then in the common sets."""
+    for number in [sample_set, *sorted(n for n in sets if n < COMMON_SETS)]:
+        if sample in sets.get(number, {}):
+            return sets[number][sample]
+    return {}
+
+
+def decode_adpcm(data: bytes) -> List[float]:
+    """Decode PSX ADPCM."""
+    filters = [(0, 0), (60, 0), (115, -52), (98, -55), (122, -60)]
+    out: List[float] = []
+    old = older = 0.0
+    for block in range(0, len(data) - 15, 16):
+        shift = data[block] & 15
+        a, b = filters[min(data[block] >> 4, 4)]
+        for byte in data[block + 2:block + 16]:
+            for nibble in (byte & 15, byte >> 4):
+                value = ((nibble ^ 8) - 8) * 4096 / (1 << (shift if shift < 13 else 9))
+                value = max(-32768, min(32767, value + (old * a + older * b) / 64))
+                old, older = value, old
+                out.append(value)
+    return out
+
+
+def make_clip(sample: Dict, pitch: float) -> bytes:
+    """Play a sample as a WAV file.
+
+    Args:
+        sample: Sample from read_sample_sets()
+        pitch: Playing speed relative to 44100 Hz
+    """
+    pcm = decode_adpcm(sample['data'])
+    looped = sample['data'][-15] & 2 and 0 <= sample['loop'] < len(sample['data'])
+    loop = sample['loop'] // 16 * 28 if looped else len(pcm)
+    step = pitch * 44100 / CLIP_RATE
+    out = []
+    total = int(CLIP_RATE * CLIP_SECONDS)
+    for i in range(total):
+        pos = i * step
+        if pos >= len(pcm) - 1:
+            if not looped:
+                break
+            pos = loop + (pos - loop) % (len(pcm) - loop)
+        whole = int(pos)
+        following = pcm[whole + 1] if whole + 1 < len(pcm) else pcm[min(loop, len(pcm) - 1)]
+        value = pcm[whole] + (following - pcm[whole]) * (pos - whole)
+        out.append(value * min(1, (total - i) / 2000))
+    peak = max(map(abs, out), default=0) or 1
+    file = io.BytesIO()
+    with wave.open(file, 'wb') as w:
+        w.setparams((1, 2, CLIP_RATE, 0, 'NONE', ''))
+        w.writeframes(array('h', (int(v / peak * 22000) for v in out)).tobytes())
+    return file.getvalue()
+
+
+def used_samples(extractor: SequenceExtractor, song: SongMetadata) -> Tuple[int, Dict[Tuple, Counter]]:
+    """Play a song through Pass 2 and note which samples it uses.
+
+    Returns:
+        Tuple of (sample set, dict of (is drum, instrument) -> Counter of (sample, key))
+    """
+    handler = extractor.format_handler
+    data = extractor.extract_sequence_data(song)
+    track_data = extractor.parse_all_tracks(song, data)
+    assert track_data is not None
+    structure = extractor.analyze_song_structure(track_data)
+    length = structure['longest_intro_time'] + structure['longest_loop_time']
+    used: Dict[Tuple, Counter] = defaultdict(Counter)
+    find = handler._find_sample  # type: ignore[attr-defined]
+
+    def record(header, state, key):
+        sample = find(header, state, key)
+        if sample is not None:
+            used[state.percussion_mode, key if state.percussion_mode else state.instrument][sample, key] += 1
+        return sample
+
+    handler._find_sample = record  # type: ignore[attr-defined]
+    try:
+        for voice in track_data['tracks']:
+            handler._parse_track_pass2(track_data, voice, length)
+    finally:
+        handler._find_sample = find  # type: ignore[attr-defined]
+    return track_data['header'], used
+
+
+def write_page(extractor: SequenceExtractor, sets: Dict[int, Dict[int, Dict]], songs: List[SongMetadata],
+               path: Path) -> int:
+    """Write the page for picking names. Returns the number of clips."""
+    options = '<option value="">?</option><optgroup label="Drums">' + ''.join(
+        f'<option value="{-key}">{key} {name}</option>' for key, name in GM_DRUMS.items()) + '</optgroup>' + ''.join(
+        f'<optgroup label="{first + 1}-{first + 8}">' + ''.join(
+            f'<option value="{p}">{p + 1} {GM_INSTRUMENTS[p]}</option>' for p in range(first, first + 8)) + '</optgroup>'
+        for first in range(0, 128, 8))
+    known = extractor.format_handler.gm_instruments  # type: ignore[attr-defined]
+    rows = []
+    seen = set()
+    for song in songs:
+        header, used = used_samples(extractor, song)
+        sample_set = header['sample_set']
+        rows.append(f'<h2>{song.id:02X} {html.escape(song.title or "")}</h2>')
+        for (drum, number), counts in sorted(used.items(), key=lambda item: (item[0][0], -item[1].total())):
+            # A key split instrument is several samples of one instrument: play the commonest
+            found = [(n, key, sample, find_sample(sets, sample_set, sample)) for (sample, key), n in counts.most_common()]
+            found = [entry for entry in found if entry[3]]
+            hashes = sorted({entry[3]['hash'] for entry in found})
+            if not hashes or tuple(hashes) in seen:
+                continue
+            seen.add(tuple(hashes))
+            _, key, sample, info = found[0]
+            # Drum kits give the key at which each drum plays its sample
+            pitch = info['tune'] * 2 ** ((header['drum_pitches'].get(key, key) if drum else key) / 12 - info['unity'] / 12)
+            clip = base64.b64encode(make_clip(info, pitch)).decode()
+            label = f'drum key {key}' if drum else f'instrument {number[1]}' if number[0] else f'sample {number[1]}'
+            current = known.get(sample_set, {}).get(sample, '')
+            rows.append(f'<p data-samples="{" ".join(hashes)}" data-value="{current}"><audio controls preload="none" '
+                        f'src="data:audio/wav;base64,{clip}"></audio> <select>{options}</select> {label}, '
+                        f'{counts.total()} notes</p>')
+    path.write_text(f'''<!DOCTYPE html><meta charset="utf-8"><title>Name the instruments</title>
+<style>body{{font:16px system-ui;margin:2em auto;max-width:50em}}p{{display:flex;gap:1em;align-items:center}}
+button{{position:sticky;top:1em;font-size:1em;padding:.5em 1em}}</style>
+<h1>Name the instruments</h1>
+<p>Pick the closest General MIDI instrument for each clip. Leave "?" if you are not sure.</p>
+<button id="save">Save labels.json</button>
+{chr(10).join(rows)}
+<script>
+const rows = [...document.querySelectorAll('p[data-samples]')];
+for (const row of rows) row.querySelector('select').value = row.dataset.value;
+document.getElementById('save').onclick = () => {{
+  const labels = {{}};
+  for (const row of rows) {{
+    const value = row.querySelector('select').value;
+    if (value !== '') for (const sample of row.dataset.samples.split(' ')) labels[sample] = +value;
+  }}
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(labels, null, 1)], {{type: 'application/json'}}));
+  link.download = 'labels.json';
+  link.click();
+}};
+</script>
+''', encoding='utf-8')
+    return len(seen)
+
+
+def apply_labels(labels: Dict[str, int], sets: Dict[int, Dict[int, Dict]], path: Path) -> int:
+    """Add names to an instrument file, wherever the samples occur. Returns the number of entries set."""
+    text = path.read_text(encoding='utf-8')
+    comments = ''.join(line for line in text.splitlines(True) if line.startswith('#'))
+    known = yaml.safe_load(text) or {}
+    changed = 0
+    for number, samples in sets.items():
+        for sample, info in samples.items():
+            if info['hash'] in labels:
+                known.setdefault(number, {})[sample] = int(labels[info['hash']])
+                changed += 1
+    lines = [f"0x{number:02X}: {{{', '.join(f'0x{s:02X}: {gm}' for s, gm in sorted(known[number].items()))}}}\n"
+             for number in sorted(known)]
+    path.write_text(comments + (''.join(lines) or '{}\n'), encoding='utf-8')
+    return changed
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('config', type=Path)
+    parser.add_argument('image', type=Path)
+    parser.add_argument('--song', action='append', type=lambda s: int(s, 0), default=[], help='song ID; repeatable')
+    parser.add_argument('--output', type=Path, default=Path('instruments.html'))
+    parser.add_argument('--apply', type=Path, metavar='LABELS', help='labels.json saved from the page')
+    args = parser.parse_args()
+    if not args.apply and not args.song:
+        parser.error('give --song or --apply')
+
+    sets = read_sample_sets(args.image)
+    if args.apply:
+        config = yaml.safe_load(args.config.read_text(encoding='utf-8'))
+        path = args.config.with_name(config['instrument_file'])
+        print(f"{apply_labels(json.loads(args.apply.read_text()), sets, path)} samples named in {path}")
+        return
+    extractor = SequenceExtractor(str(args.config), str(args.image))
+    songs = [SongMetadata(**s) for s in extractor.config['songs'] if s['id'] in args.song]
+    print(f"{write_page(extractor, sets, songs, args.output)} clips in {args.output}")
+
+
+if __name__ == '__main__':
+    main()

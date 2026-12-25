@@ -6,7 +6,10 @@ Supports FF7, FF8, FF9, Chrono Cross via config-driven architecture.
 import io
 import struct
 import sys
+from pathlib import Path
 from typing import List, Tuple, Dict, Optional, TYPE_CHECKING
+
+import yaml
 
 if TYPE_CHECKING:
     from extractor import SequenceExtractor
@@ -128,7 +131,6 @@ class AKAOBase(SequenceFormat):
     config: Dict
     rom_data: bytes
     exe_iso_reader: Optional['SequenceExtractor'] = None
-    patch_map: Dict[int, Dict]  # Optional patch mapping
 
     def _new_loop_state(self) -> List[List[int]]:
         """Create an empty stack of [start index, completed plays]."""
@@ -240,30 +242,18 @@ class AKAOBase(SequenceFormat):
             return 0.0
         return float(target_value - start_value) / float(duration_ticks)
 
-    def _resolve_patch_info(self, inst_id: int) -> Tuple[int, int, str]:
-        """Look up GM patch, transpose, and annotation for instrument.
+    def _gm_instrument(self, header: Dict, state: Pass2State, key: int) -> int:
+        """Find the General MIDI instrument for a note.
 
         Args:
-            inst_id: Instrument ID from opcode
+            header: Song header from parse_header()
+            state: Playback state
+            key: The game's key number, transposed
 
         Returns:
-            Tuple of (gm_patch, transpose_octaves, disasm_annotation)
+            GM program, or a negative GM drum key
         """
-        if hasattr(self, 'patch_map') and inst_id in self.patch_map:
-            patch_info = self.patch_map[inst_id]
-            gm_patch = patch_info['gm_patch']
-            transpose_octaves = patch_info.get('transpose', 0)
-
-            if gm_patch < 0:
-                annotation = f" -> PERC key={abs(gm_patch)}"
-            else:
-                annotation = f" -> GM patch {gm_patch}"
-        else:
-            gm_patch = 0
-            transpose_octaves = 0
-            annotation = ""
-
-        return gm_patch, transpose_octaves, annotation
+        return -max(1, key) if state.percussion_mode else 0
 
     def _parse_track_pass2(self, all_track_data: Dict, start_voice_num: int,
                           target_loop_time: int = 0) -> List[Dict]:
@@ -349,15 +339,22 @@ class AKAOBase(SequenceFormat):
                 note_num = event.note_num
                 dur = event.duration  # Native duration from Pass 1
 
-                # Apply state.octave and transposition
+                # Apply octave and transposition
                 if state.percussion_mode:
                     # The game's drum key, which selects an entry in the song's drum table
-                    midi_note = (state.octave if self.DRUM_OCTAVE is None else self.DRUM_OCTAVE) * 12 + note_num
-                elif state.perc_key:
-                    midi_note = state.perc_key
+                    key = (state.octave if self.DRUM_OCTAVE is None else self.DRUM_OCTAVE) * 12 + note_num
                 else:
-                    midi_note = (state.octave + state.transpose_octaves) * 12 + note_num + state.transpose_notes
-                midi_note = max(0, min(127, midi_note))
+                    key = state.octave * 12 + note_num + state.transpose_notes
+                key = max(0, min(127, key))
+
+                gm_instrument = self._gm_instrument(all_track_data['header'], state, key)
+                if gm_instrument >= 0 and gm_instrument != state.program:
+                    state.program = gm_instrument
+                    state.midi_events.append({
+                        'type': 'program_change',
+                        'time': state.total_time,
+                        'patch': gm_instrument
+                    })
 
                 # Get state.velocity from event metadata or current state
                 base_velocity = event.metadata.get('velocity', state.velocity)
@@ -398,8 +395,9 @@ class AKAOBase(SequenceFormat):
                     'time': state.total_time,
                     'duration': gate_adjusted_dur,  # Adjusted for articulation
                     'written_duration': midi_dur,  # Full length, for notation
-                    'percussion': state.percussion_mode or bool(state.perc_key),
-                    'note': midi_note,
+                    'percussion': gm_instrument < 0,
+                    'program': state.program,
+                    'note': -gm_instrument if gm_instrument < 0 else key,
                     'velocity': note_velocity,  # Uses strategy-determined state.velocity
                 })
 
@@ -429,22 +427,8 @@ class AKAOBase(SequenceFormat):
                 state.i += 1
 
             elif event.type == IREventType.PATCH_CHANGE:
-                # Extract from IR event
-                assert event.gm_patch is not None, "PATCH_CHANGE event must have gm_patch"
-                gm_patch = event.gm_patch
-                state.transpose_octaves = event.transpose
-
-                # Percussion mode check
-                if gm_patch < 0:
-                    state.perc_key = abs(gm_patch)
-                else:
-                    state.perc_key = 0
-                    state.midi_events.append({
-                        'type': 'program_change',
-                        'time': state.total_time,
-                        'patch': gm_patch
-                    })
-
+                assert event.inst_id is not None, "PATCH_CHANGE event must have inst_id"
+                state.instrument = (event.metadata['split'], event.inst_id)
                 state.i += 1
 
             elif event.type == IREventType.TEMPO:
@@ -773,8 +757,11 @@ class AKAONewStyle(AKAOBase):
         tempo_resolution = config.get('tempo_resolution', 65536)
         self.tempo_factor = timer_period_us * timer_count * tempo_resolution
 
-        # Initialize patch map (populated from config if provided)
-        self.patch_map = {}
+        # Sample set -> sample -> GM program, or negative GM drum key
+        self.gm_instruments: Dict[int, Dict[int, int]] = {}
+        if 'instrument_file' in config:
+            with open(Path(__file__).with_name(config['instrument_file']), encoding='utf-8') as f:
+                self.gm_instruments = yaml.safe_load(f)
 
         # Build opcode dispatch table from config
         self.opcode_dispatch = self._build_opcode_dispatch()
@@ -816,33 +803,60 @@ class AKAONewStyle(AKAOBase):
 
         return dispatch
 
-    def _resolve_patch_info(self, inst_id: int) -> Tuple[int, int, str]:
-        """Resolve instrument ID to GM patch, transpose, and annotation.
+    def _gm_instrument(self, header: Dict, state: Pass2State, key: int) -> int:
+        """Find the General MIDI instrument for a note (see AKAOBase)."""
+        gm = self.gm_instruments.get(header['sample_set'], {}).get(self._find_sample(header, state, key))
+        if state.percussion_mode and (gm is None or gm >= 0):
+            return -max(1, key)  # FF8 and FF9 drum keys mostly follow GM
+        return gm or 0
 
-        Args:
-            inst_id: Raw instrument ID from AKAO data
+    def _find_sample(self, header: Dict, state: Pass2State, key: int) -> Optional[int]:
+        """Find the sample that plays a note, numbered within the song's sample set."""
+        split, number = state.instrument
+        if state.percussion_mode:
+            return header['drum_samples'].get(key)
+        if split:
+            regions = header['split_instruments'].get(number, [])
+            return next((sample for sample, low, high in regions if low <= key <= high), None)
+        return number
+
+    @staticmethod
+    def _parse_instrument_tables(data: bytes) -> Dict:
+        """Read the song's sample set number, key split instruments and drum kit.
 
         Returns:
-            Tuple of (gm_patch, transpose_octaves, annotation)
-            - gm_patch: GM patch number (negative for percussion)
-            - transpose_octaves: Octave transpose value
-            - annotation: Human-readable description for disassembly
+            Dict with keys:
+                'sample_set': int - ID of the sample set loaded with the song
+                'split_instruments': instrument -> list of (sample, lowest key, highest key)
+                'drum_samples': drum key -> sample
+                'drum_pitches': drum key -> key at which the sample is played
         """
-        if hasattr(self, 'patch_map') and inst_id in self.patch_map:
-            patch_info = self.patch_map[inst_id]
-            gm_patch = patch_info['gm_patch']
-            transpose_octaves = patch_info.get('transpose', 0)
+        sample_set, = struct.unpack_from('<H', data, 0x14)
+        splits: Dict[int, List[Tuple[int, int, int]]] = {}
+        drums: Dict[int, int] = {}
+        pitches: Dict[int, int] = {}
 
-            # Generate annotation
-            if gm_patch < 0:
-                annotation = f"PERC key={abs(gm_patch)}"
-            else:
-                annotation = f"GM patch {gm_patch}"
+        offset, = struct.unpack_from('<I', data, 0x30)
+        if offset:
+            table = 0x30 + offset
+            for number, pointer in enumerate(struct.unpack_from('<16H', data, table)):
+                if pointer == 0xFFFF or (pointer == 0 and number):
+                    continue
+                regions = splits.setdefault(number, [])
+                pos = table + 0x20 + pointer
+                while pos + 8 <= len(data) and any(data[pos:pos + 4]):
+                    regions.append((data[pos], data[pos + 1], data[pos + 2]))
+                    pos += 8
 
-            return gm_patch, transpose_octaves, annotation
-        else:
-            # No patch mapping configured - default to Grand Piano
-            return 0, 0, "GM patch 0"
+        offset, = struct.unpack_from('<I', data, 0x34)
+        if offset:
+            for key in range(128):
+                entry = data[0x34 + offset + key * 8:][:8]
+                if len(entry) == 8 and any(entry):
+                    drums[key], pitches[key] = entry[0], entry[1]
+
+        return {'sample_set': sample_set, 'split_instruments': splits, 'drum_samples': drums,
+                'drum_pitches': pitches}
 
     def _read_rom_table(self, address: int, size: int, data_type: str) -> List[int]:
         """Read a table from the ROM image."""
@@ -912,14 +926,12 @@ class AKAONewStyle(AKAOBase):
         magic = data[0:4].decode('ascii', errors='ignore')
         seq_id = struct.unpack('<H', data[4:6])[0]
         length = struct.unpack('<H', data[6:8])[0]
+        if seq_id != song_id:
+            raise ValueError(f"Found song {seq_id:02X} instead of {song_id:02X}; check its location in the configuration")
 
         # Voice mask (channel usage) at 0x20
         voice_mask = struct.unpack('<I', data[0x20:0x24])[0]
         voice_count = bin(voice_mask).count('1')
-
-        # Patch/perc data offsets at 0x30 and 0x34 (relative to file start)
-        patch_offset = struct.unpack('<I', data[0x30:0x34])[0]
-        perc_offset = struct.unpack('<I', data[0x34:0x38])[0]
 
         # Compute track offsets from voice mask
         track_offsets = []
@@ -939,9 +951,8 @@ class AKAONewStyle(AKAOBase):
             'length': length,
             'voice_mask': voice_mask,
             'voice_count': voice_count,
-            'patch_offset': patch_offset,
-            'perc_offset': perc_offset,
-            'track_offsets': track_offsets
+            'track_offsets': track_offsets,
+            **self._parse_instrument_tables(data)
         }
 
     def get_track_offsets(self, data: bytes, header: Dict) -> List[int]:
@@ -988,9 +999,7 @@ class AKAONewStyle(AKAOBase):
         octave = self.default_octave
         velocity = self.default_velocity
         tempo = self.default_tempo
-        current_patch = 0  # Current GM patch
         inst_id = 0  # Raw instrument ID
-        transpose_octaves = 0
         furthest_target = 0  # Highest jump target seen; data up to here is reachable
 
         # Find end of track (next track start or end of data)
@@ -1040,7 +1049,6 @@ class AKAONewStyle(AKAOBase):
                     event = make_note(p - 1, notenum, note_duration)
                     event.metadata = {
                         'velocity': velocity,
-                        'patch': current_patch,
                         'track_num': track_num,
                         'inst_id': inst_id,
                         'octave': octave  # Store current octave for debugging
@@ -1146,17 +1154,10 @@ class AKAONewStyle(AKAOBase):
                             disasm.append(line)
                             break
 
-                    elif semantic == "patch_change":
+                    elif semantic in ("patch_change", "split_patch_change"):
                         inst_id = operands[0]
-                        gm_patch, transpose_octaves, annotation = self._resolve_patch_info(inst_id)
-
-                        # Add annotation to disasm line
-                        if annotation:
-                            line += f" -> {annotation}"
-
-                        current_patch = gm_patch
-                        event = make_patch_change(p_start, inst_id, gm_patch, transpose_octaves, operands)
-                        ir_events.append(event)
+                        ir_events.append(make_patch_change(p_start, inst_id, operands=operands,
+                                                           split=semantic == "split_patch_change"))
 
                     elif semantic == "utility_duration":
                         event = make_utility_duration(p_start, operands[0], operands)
@@ -1562,7 +1563,7 @@ class AKAOFF7(AKAOBase):
                         disasm.append(line)
                         break
                 elif cmd in (0xA1, 0xF2) and operands:  # Program change
-                    ir_events.append(make_patch_change(p-oplen, operands[0], 0, 0))
+                    ir_events.append(make_patch_change(p-oplen, operands[0]))
                 elif cmd == 0xA2 and operands:  # Utility duration
                     ir_events.append(make_utility_duration(p-oplen, operands[0]))
                 elif cmd == 0xDC and operands:  # Fixed duration

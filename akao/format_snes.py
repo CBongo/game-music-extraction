@@ -827,6 +827,7 @@ class SNESUnified(SequenceFormat):
                     'duration': gate_adjusted_dur,  # Adjusted for articulation
                     'written_duration': midi_dur,  # Full length, for notation
                     'percussion': bool(state.perc_key),
+                    'program': event.metadata.get('program', state.program),
                     'note': midi_note,
                     'velocity': note_velocity
                 })
@@ -926,6 +927,7 @@ class SNESUnified(SequenceFormat):
                 else:
                     # Regular instrument
                     state.perc_key = 0
+                    state.program = event.gm_patch
                     state.transpose_octaves = event.transpose
                     state.midi_events.append({
                         'type': 'program_change',
@@ -1478,6 +1480,7 @@ class SNESUnified(SequenceFormat):
                             'transpose': perc_transpose + actual_octave_offset,  # Apply transpose + octave offset
                             'track_num': 9,  # MIDI percussion channel
                             'inst_id': perc_inst_id,
+                            'program': max(gm_patch, 0),
                             'percussion_mode': True
                         }
                         ir_events.append(event)

@@ -14,7 +14,7 @@ from io import BytesIO
 import pycdlib.pycdlib as pycdlib_module
 
 # Import base classes
-from format_base import PatchMapper, SequenceFormat, SongMetadata
+from format_base import SequenceFormat, SongMetadata
 
 # Import format handlers
 from format_snes import SNESUnified
@@ -41,10 +41,6 @@ class SequenceExtractor:
         self.console_type = self.config.get('console_type', 'psx')
         self.output_dir = Path(self.config.get('output_dir', 'output'))
         self.patch_based_tracks = patch_based_tracks  # Organize by patch instead of sequence track
-
-        # Initialize patch mapper
-        patch_map_config = self.config.get('patch_map', {})
-        self.patch_mapper = PatchMapper(patch_map_config)
 
         # Initialize file handle cache first
         self._exe_file_handle = None  # Will hold open file handle for executable
@@ -109,8 +105,8 @@ class SequenceExtractor:
             raise ValueError(f"Unknown format: {format_name}")
 
         # Initialize output generators
-        self.midi_generator = MidiGenerator(self.format_handler, self.patch_mapper, self.patch_based_tracks)
-        self.musicxml_generator = MusicXmlGenerator(self.format_handler, self.patch_mapper, self.patch_based_tracks)
+        self.midi_generator = MidiGenerator(self.format_handler, self.patch_based_tracks)
+        self.musicxml_generator = MusicXmlGenerator(self.format_handler, self.patch_based_tracks)
 
     def _load_executable(self) -> bytes:
         """Load the console executable from the disc image."""
@@ -483,8 +479,11 @@ class SequenceExtractor:
                 'loop_info': loop_info,
             }
 
-            # Track maximum target time for song length
-            intro_time = loop_info.get('intro_time', 0)
+            # Track maximum target time for song length. Silent voices don't count: some loop
+            # at a length of their own (FF8 4C).
+            if not loop_info['has_notes']:
+                continue
+            intro_time = loop_info['intro_time']
             loop_time = loop_info.get('loop_time', 0)
             target_time = intro_time + 2 * loop_time  # intro + 2 loops
 

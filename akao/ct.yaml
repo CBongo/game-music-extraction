@@ -239,6 +239,8 @@ patch_map_low:
   0x01: {gm_patch: 81, transpose: 0, name: "Saw Lead"}
 
 # Song list (from ctmus.pl lines 15-42)
+# time_signature: the data has none, so 4/4 is assumed. The ones given here are estimates from
+# accents and repetition, not yet checked by ear.
 songs:
   - id: 0x00
     title: "00"
@@ -254,6 +256,7 @@ songs:
     title: "Ruined World"
   - id: 0x06
     title: "Guardia Millenial Fair"
+    time_signature: "6/8"
   - id: 0x07
     title: "Far Off Promise"
   - id: 0x08
@@ -274,6 +277,7 @@ songs:
     title: "Morning Sunlight"
   - id: 0x10
     title: "Manoria Cathedral"
+    time_signature: "3/4"
   - id: 0x11
     title: "11"
   - id: 0x12
@@ -322,6 +326,7 @@ songs:
     title: "Robo Gang Johnny"
   - id: 0x28
     title: "Battle with Magus"
+    time_signature: "3/4"
   - id: 0x29
     title: "Boss Battle 1"
   - id: 0x2A
@@ -340,6 +345,7 @@ songs:
     title: "Presentiment"
   - id: 0x31
     title: "Undersea Palace"
+    time_signature: "3/4"
   - id: 0x32
     title: "Last Battle"
   - id: 0x33
@@ -362,10 +368,12 @@ songs:
     title: "Sealed Door"
   - id: 0x3C
     title: "Silent Light"
+    time_signature: "3/4"
   - id: 0x3D
     title: "Fanfare 3"
   - id: 0x3E
     title: "The Brink of Time"
+    time_signature: "3/4"
   - id: 0x3F
     title: "To Far Away Times"
   - id: 0x40

@@ -45,3 +45,5 @@ akao/test*.yaml
 # Local benchmark/render artifacts (may contain private source audio)
 /benchmarks/instruments/generated/
 /instrument-renders/
+akao/instruments*.html
+akao/labels*.json

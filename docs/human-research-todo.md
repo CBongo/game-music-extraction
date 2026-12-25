@@ -40,11 +40,21 @@ Paths below that are gitignored exist only on the owner's machine.
   5. `2A Kaeru's Theme`, `2C Bike Chase`, `0C Courage and Pride` (Chrono Trigger) and `0C Oracle`
      (Secret of Mana): are they in the same key as in the game? The driver's transpose command used to
      be ignored. In `0C Oracle` only some passages of two voices moved, so listen for clashes.
-  - All PSX melodic voices still play as piano; that is `gme-9rr.10`, not a fault to report.
+  - PSX melodic voices play as piano until someone names their instruments (next item).
+
+- [ ] **What instruments are these?** (`gme-9rr.10` P2, asked 2026-12-25; ~5 minutes per page.) Open
+  `instruments_ff9.html`, `instruments_ff8.html` and `instruments_chrono_cross.html` in
+  `akao/mid/review/` (gitignored). They hold the samples of FF9 "Battle 1", FF8 "Force Your Way" and
+  Chrono Cross "Fates - Gods of Destiny". Pick the closest General MIDI instrument for each clip, leave
+  "?" where unsure, press Save, and tell an agent where each `labels.json` is.
+  - **Which songs next?** Name the ones you want to play. An agent can make a page for any of them.
+  - **Why it matters:** the games don't name their samples, and automatic guessing was wrong most of the
+    time (`docs/akao-psx-instruments.md`). Named voices get the right sound and a name in the score.
 
 - [ ] **Are these scores something you could put on a music stand?** (`gme-9rr`, asked 2026-12-24;
-  ~15 minutes.) Four PDFs in `akao/xml/review/` (gitignored): `06 Terra`, `0C Little Sweet Cafe`,
-  `0D Tell a Strange Tale`, `01 119 Fanfare`.
+  ~15 minutes.) Five PDFs in `akao/xml/review/` (gitignored, remade 2026-12-25): `06 Terra`,
+  `0C Little Sweet Cafe`, `0D Tell a Strange Tale`, `01 119 Fanfare`, `14 2.09 Waltz Suomi`. All drums
+  are now on one staff.
   1. Is the rhythm spelled the way you would write it (triplets, ties, rests)?
   2. Are the keys and clefs right?
   3. Are the repeat signs where you expect them?
@@ -59,12 +69,26 @@ Paths below that are gitignored exist only on the owner's machine.
 
 ## 2. Things you know and the data doesn't
 
-- [ ] **Which SNES songs are not in 4/4?** (`gme-9rr.4` P2, asked 2026-12-25.) SNES song data has no
-  time signatures, so every SNES score is written in 4/4. For FF4, FF5, FF6, Chrono Trigger, Secret of
-  Mana and SD3, list the songs you know are in 3/4, 6/8 or something else, and any that start with a
-  pickup. A partial list is useful: an agent can test a guessing method against it.
+- [ ] **Are these SNES songs really in three?** (`gme-9rr.4` P2, asked 2026-12-25.) SNES song data has
+  no time signatures. An estimate set these to 3/4, or 6/8 where marked; all others are written in 4/4.
+  On PSX songs, which state their metre, it made no wrong call but missed 3 of 22. Choosing between 3/4
+  and 6/8 is much less certain.
+  - **Chrono Trigger:** Guardia Millenial Fair (6/8), Manoria Cathedral, Battle with Magus, Undersea
+    Palace, Silent Light, The Brink of Time
+  - **FF4:** Illusionary World (6/8), Calbrena, Into the Darkness, Cecil becomes a Paladin, Toroian Beauty
+  - **FF5:** Nostalgia, Waltz Suomi, Music Box (6/8), Beyond the Deep Blue Sea
+  - **FF6:** Shadow, Phantom Forest, Wedding 1, Kids Run Through The City Corner
+  - **Secret of Mana:** Secret of the Arid Sands, Dancing Beasts, A Wish, Kind Memories (6/8), One of Them
+    Is Hope
+  - **SD3:** Evening Star, Legend (6/8)
+  - Which are wrong, which songs are missing (5/4 and 7/8 were not looked for), and which start with a pickup?
 
 ## 3. Files only you have
+
+- [ ] **Do you have FF9 discs 2-4?** (`gme-9rr.13` P2, asked 2026-12-25.) Disc 1 holds only 57 of the 111
+  songs that were listed. The other 54, including "Terra", "You're Not Alone!" and "Dark Messenger",
+  were set up to extract a different song under their title, so they have been taken out. Put the images in
+  `Z:/psx/ff9/`. Any file you got for those 54 from this extractor holds the wrong song.
 
 - [ ] **Is there an FF7 disc image?** (Asked 2026-12-24.) None was found on this machine, so FF7 is the
   one AKAO game with no checks at all, and changes to shared code go into it untested. Put it at

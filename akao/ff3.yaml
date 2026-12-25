@@ -241,6 +241,8 @@ patch_map_low:
   0x07: {gm_patch: 122, transpose: 0, name: "Seashore"}
 
 # Songs list
+# time_signature: the data has none, so 4/4 is assumed. The ones given here are estimates from
+# accents and repetition, not yet checked by ear.
 songs:
   - {id: 0x00, title: "00"}
   - {id: 0x01, title: "Prelude"}
@@ -249,7 +251,7 @@ songs:
   - {id: 0x04, title: "Opening Theme 3"}
   - {id: 0x05, title: "Awakening"}
   - {id: 0x06, title: "Terra"}
-  - {id: 0x07, title: "Shadow"}
+  - {id: 0x07, title: "Shadow", time_signature: "3/4"}
   - {id: 0x08, title: "Strago"}
   - {id: 0x09, title: "Gau"}
   - {id: 0x0A, title: "Edgar and Sabin"}
@@ -266,7 +268,7 @@ songs:
   - {id: 0x15, title: "Johnny C Bad"}
   - {id: 0x16, title: "Kefka"}
   - {id: 0x17, title: "Narshe"}
-  - {id: 0x18, title: "Phantom Forest"}
+  - {id: 0x18, title: "Phantom Forest", time_signature: "3/4"}
   - {id: 0x19, title: "Wild West"}
   - {id: 0x1A, title: "Save Them"}
   - {id: 0x1B, title: "Emperor Gestahl"}
@@ -280,11 +282,11 @@ songs:
   - {id: 0x23, title: "Mt Koltz"}
   - {id: 0x24, title: "Battle"}
   - {id: 0x25, title: "Short Fanfare"}
-  - {id: 0x26, title: "Wedding 1"}
+  - {id: 0x26, title: "Wedding 1", time_signature: "3/4"}
   - {id: 0x27, title: "Aria de Mezzo Carattere"}
   - {id: 0x28, title: "Serpent Trench"}
   - {id: 0x29, title: "Slam Shuffle (Zozo)"}
-  - {id: 0x2A, title: "Kids Run Through The City Corner"}
+  - {id: 0x2A, title: "Kids Run Through The City Corner", time_signature: "3/4"}
   - {id: 0x2B, title: "Double Question Marks"}
   - {id: 0x2C, title: "2C"}
   - {id: 0x2D, title: "Gogo"}

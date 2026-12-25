@@ -1,6 +1,7 @@
 game: "Chrono Cross"
 format: "akao_newstyle"
 console_type: "psx"
+instrument_file: "chrono_cross_instruments.yaml"  # See label_instruments.py
 
 # ROM table locations (PSX RAM addresses)
 # The script will automatically convert these to file offsets
@@ -42,7 +43,7 @@ opcodes:
   0xFE11: {semantic: "clear_next_avail_pv", params: 0}  # CC: 0 params (not 4 like FF8)
   0xFE12: {semantic: "track_volume_fade", params: 2}    # CC-specific
   0xFE13: {semantic: "unknown", params: 0}
-  0xFE14: {semantic: "patch_change", params: 1}
+  0xFE14: {semantic: "split_patch_change", params: 1}
   0xFE15: {semantic: "time_signature", params: 2}       # CC-specific
   0xFE16: {semantic: "measure_number", params: 2}       # CC-specific
   0xFE17: {semantic: "halt", params: 0}  # Unused; ends the track

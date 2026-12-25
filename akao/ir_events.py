@@ -245,16 +245,26 @@ def make_time_signature(offset: int, ticks_per_beat: int, beats: int,
     )
 
 
-def make_patch_change(offset: int, inst_id: int, gm_patch: int,
-                     transpose: int = 0, operands: Optional[List[int]] = None) -> IREvent:
-    """Create a patch change event."""
+def make_patch_change(offset: int, inst_id: int, gm_patch: Optional[int] = None,
+                     transpose: int = 0, operands: Optional[List[int]] = None, split: bool = False) -> IREvent:
+    """Create a patch change event.
+
+    Args:
+        offset: Byte offset of the opcode
+        inst_id: The game's instrument number
+        gm_patch: GM program or negative drum key; None if it depends on the notes (PSX)
+        transpose: Octaves to transpose
+        operands: Raw operand bytes
+        split: True if inst_id is a key split instrument rather than a sample (PSX)
+    """
     return IREvent(
         type=IREventType.PATCH_CHANGE,
         offset=offset,
         inst_id=inst_id,
         gm_patch=gm_patch,
         transpose=transpose,
-        operands=operands or []
+        operands=operands or [],
+        metadata={'split': split}
     )
 
 

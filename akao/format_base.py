@@ -71,54 +71,19 @@ GM_INSTRUMENTS = [
 ]
 
 
-@dataclass
-class PatchInfo:
-    """Information about an instrument patch."""
-    gm_patch: int  # General MIDI patch number (0-127, or negative for percussion)
-    transpose: int = 0  # Semitones to transpose
-    name: Optional[str] = None  # Human-readable instrument name
-
-    def is_percussion(self) -> bool:
-        """Check if this patch represents percussion."""
-        return self.gm_patch < 0
-
-
-class PatchMapper:
-    """Maps game-specific patch numbers to General MIDI patches."""
-
-    def __init__(self, patch_map: Optional[Dict] = None):
-        """Initialize with optional patch mapping configuration."""
-        self.patch_map: Dict[int, PatchInfo] = {}
-
-        if patch_map:
-            for patch_num, info in patch_map.items():
-                if isinstance(info, dict):
-                    self.patch_map[patch_num] = PatchInfo(
-                        gm_patch=info.get('gm_patch', 0),
-                        transpose=info.get('transpose', 0),
-                        name=info.get('name')
-                    )
-                elif isinstance(info, int):
-                    # Simple mapping: just GM patch number
-                    self.patch_map[patch_num] = PatchInfo(gm_patch=info)
-
-    def get_patch_info(self, patch_num: int) -> PatchInfo:
-        """Get patch info for a given patch number, with default fallback."""
-        if patch_num in self.patch_map:
-            return self.patch_map[patch_num]
-        # Default: use piano (patch 0) with no transposition
-        return PatchInfo(gm_patch=0, name="Acoustic Grand Piano")
-
-    def get_instrument_name(self, patch_num: int) -> str:
-        """Get human-readable instrument name for a patch."""
-        info = self.get_patch_info(patch_num)
-        if info.name:
-            return info.name
-        if info.is_percussion():
-            return f"Percussion (GM {-info.gm_patch})"
-        if 0 <= info.gm_patch < len(GM_INSTRUMENTS):
-            return GM_INSTRUMENTS[info.gm_patch]
-        return f"Unknown Instrument ({info.gm_patch})"
+# General MIDI drum names by key
+GM_DRUMS = {
+    35: "Acoustic Bass Drum", 36: "Bass Drum", 37: "Side Stick", 38: "Snare Drum", 39: "Hand Clap",
+    40: "Electric Snare", 41: "Low Floor Tom", 42: "Closed Hi-Hat", 43: "High Floor Tom", 44: "Pedal Hi-Hat",
+    45: "Low Tom", 46: "Open Hi-Hat", 47: "Low-Mid Tom", 48: "Hi-Mid Tom", 49: "Crash Cymbal 1",
+    50: "High Tom", 51: "Ride Cymbal 1", 52: "Chinese Cymbal", 53: "Ride Bell", 54: "Tambourine",
+    55: "Splash Cymbal", 56: "Cowbell", 57: "Crash Cymbal 2", 58: "Vibraslap", 59: "Ride Cymbal 2",
+    60: "High Bongo", 61: "Low Bongo", 62: "Mute High Conga", 63: "Open High Conga", 64: "Low Conga",
+    65: "High Timbale", 66: "Low Timbale", 67: "High Agogo", 68: "Low Agogo", 69: "Cabasa", 70: "Maracas",
+    71: "Short Whistle", 72: "Long Whistle", 73: "Short Guiro", 74: "Long Guiro", 75: "Claves",
+    76: "High Wood Block", 77: "Low Wood Block", 78: "Mute Cuica", 79: "Open Cuica", 80: "Mute Triangle",
+    81: "Open Triangle"
+}
 
 
 class SequenceFormat(ABC):
@@ -264,9 +229,11 @@ class SequenceFormat(ABC):
                 'loop_time': int - Time units for one loop iteration (0 if no loop)
                 'goto_target_idx': int - Index of the first event of the loop (None if no loop)
                 'target_time': int - intro_time + 2 * loop_time
+                'has_notes': bool - False if the voice stays silent
         """
         tracks = all_track_data['tracks']
         time_now = 0
+        has_notes = False
         lengths = NoteLengths()
         arrival: Dict[Tuple[int, int], int] = {}  # Time each event was first reached
         loops = self._new_loop_state()
@@ -283,6 +250,7 @@ class SequenceFormat(ABC):
                 if event.is_note_event():
                     assert event.duration is not None
                     time_now += lengths.take(event.duration)
+                    has_notes = has_notes or event.type == IREventType.NOTE
                 else:
                     lengths.update(event)
                 pos = (voice, i + 1)
@@ -301,7 +269,8 @@ class SequenceFormat(ABC):
                     'intro_time': intro_time,
                     'loop_time': loop_time,
                     'goto_target_idx': target[1],
-                    'target_time': intro_time + 2 * loop_time
+                    'target_time': intro_time + 2 * loop_time,
+                    'has_notes': has_notes
                 }
             pos = target
 
@@ -310,7 +279,8 @@ class SequenceFormat(ABC):
             'intro_time': 0,
             'loop_time': 0,
             'goto_target_idx': None,
-            'target_time': 0
+            'target_time': 0,
+            'has_notes': has_notes
         }
 
     def _validate_track_address(self, track_num: int, target_spc_addr: int,
@@ -691,6 +661,7 @@ class SongMetadata:
     length: int = 0
     offset: Optional[int] = None
     file_path: Optional[str] = None  # ISO path or default_source_file path
+    time_signature: Optional[str] = None  # Such as "3/4", for songs whose data doesn't have it
 
 
 @dataclass
@@ -742,7 +713,9 @@ class Pass2State:
     velocity: int = 100
     tempo: float = 120.0  # BPM
     current_pan: int = 64
-    perc_key: int = 0  # Drum key of the current patch (0 = melodic)
+    program: int = 0  # GM program last selected
+    perc_key: int = 0  # Drum key of the current patch (0 = melodic; SNES)
+    instrument: Tuple[bool, int] = (False, 0)  # PSX: (True if a key split instrument, number)
     percussion_mode: bool = False  # PSX drum kit mode: the note number selects a drum
     transpose_octaves: int = 0  # From the patch map
     transpose_semitones: float = 0.0  # From the sequence

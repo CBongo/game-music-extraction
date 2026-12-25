@@ -170,6 +170,8 @@ patch_map:
   0x16: {gm_patch: -72, transpose: 0, name: "Long Whistle"}      # Percussion
 
 # Song list
+# time_signature: the data has none, so 4/4 is assumed. The ones given here are estimates from
+# accents and repetition, not yet checked by ear.
 songs:
   - id: 0x00
     title: "(dummy)"
@@ -229,6 +231,7 @@ songs:
     title: "42 Giant of Babil"
   - id: 0x1C
     title: "Illusionary World"
+    time_signature: "6/8"
   - id: 0x1D
     title: "14 Ring of Bombs"
   - id: 0x1E
@@ -241,12 +244,14 @@ songs:
     title: "27 Palom and Porom"
   - id: 0x22
     title: "Calbrena"
+    time_signature: "3/4"
   - id: 0x23
     title: "21 Run!!"
   - id: 0x24
     title: "24 Cid's Theme"
   - id: 0x25
     title: "12 Into the Darkness"
+    time_signature: "3/4"
   - id: 0x26
     title: "Dance"
   - id: 0x27
@@ -267,12 +272,14 @@ songs:
     title: "20 Fabul"
   - id: 0x2F
     title: "Cecil becomes a Paladin"
+    time_signature: "3/4"
   - id: 0x30
     title: "10 Enter Big Chocobo"
   - id: 0x31
     title: "Moon"
   - id: 0x32
     title: "30 Toroian Beauty"
+    time_signature: "3/4"
   - id: 0x33
     title: "25 Mysidia"
   - id: 0x34

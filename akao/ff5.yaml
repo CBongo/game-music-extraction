@@ -205,6 +205,8 @@ patch_map_low:
   # 0x07: {gm_patch: 122, transpose: 0, name: "Seashore"}
 
 # Songs list
+# time_signature: the data has none, so 4/4 is assumed. The ones given here are estimates from
+# accents and repetition, not yet checked by ear.
 songs:
   - {id: 0x00, title: "1.01 Ahead on Our Way"}
   - {id: 0x01, title: "1.19 The Fierce Battle"}
@@ -217,7 +219,7 @@ songs:
   - {id: 0x08, title: "2.22 The Prelude"}
   - {id: 0x09, title: "2.17 The Last Battle"}
   - {id: 0x0A, title: "1.09 Requiem"}
-  - {id: 0x0B, title: "1.24 Nostalgia"}
+  - {id: 0x0B, title: "1.24 Nostalgia", time_signature: "3/4"}
   - {id: 0x0C, title: "1.14 Cursed Earth"}
   - {id: 0x0D, title: "1.05 Lenna's Theme"}
   - {id: 0x0E, title: "1.08 Victory's Fanfare"}
@@ -226,17 +228,17 @@ songs:
   - {id: 0x11, title: "Unknown"}
   - {id: 0x12, title: "2.01 Exdeath's Castle"}
   - {id: 0x13, title: "1.31 My Home Sweet Home"}
-  - {id: 0x14, title: "2.09 Waltz Suomi"}
+  - {id: 0x14, title: "2.09 Waltz Suomi", time_signature: "3/4"}
   - {id: 0x15, title: "1.13 Sealed Away"}
   - {id: 0x16, title: "2.02 The Four Warriors of Dawn"}
   - {id: 0x17, title: "1.18 Danger!"}
   - {id: 0x18, title: "1.22 The Fire Powered Ship"}
   - {id: 0x19, title: "2.08 As I Feel, You Feel"}
   - {id: 0x1A, title: "1.30 Mambo de Chocobo"}
-  - {id: 0x1B, title: "1.32 Music Box"}
+  - {id: 0x1B, title: "1.32 Music Box", time_signature: "6/8"}
   - {id: 0x1C, title: "2.13 Intention of the Earth"}
   - {id: 0x1D, title: "1.20 The Dragon Spreads Its Wings"}
-  - {id: 0x1E, title: "2.07 Beyond the Deep Blue Sea"}
+  - {id: 0x1E, title: "2.07 Beyond the Deep Blue Sea", time_signature: "3/4"}
   - {id: 0x1F, title: "2.14 Prelude of the Empty Skies"}
   - {id: 0x20, title: "2.15 Searching the Light"}
   - {id: 0x21, title: "1.16 Harvest"}

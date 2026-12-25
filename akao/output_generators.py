@@ -11,6 +11,7 @@ from typing import Dict, List, Optional, Tuple
 from midiutil import MIDIFile
 from midiutil.MidiFile import GenericEvent, writeVarLength
 
+from format_base import GM_INSTRUMENTS
 from ir_events import IREventType
 
 
@@ -160,7 +161,11 @@ def dump_ir_to_text(song, track_data: Dict, loop_analysis: Dict) -> str:
                 parts.append(f"dur={event.duration}")
 
             elif event.type == IREventType.PATCH_CHANGE:
-                parts.append(f"inst_id=0x{event.inst_id:02X} gm_patch={event.gm_patch} transpose={event.transpose}")
+                parts.append(f"inst_id=0x{event.inst_id:02X}")
+                if event.gm_patch is None:
+                    parts.append(f" split={event.metadata['split']}")
+                else:
+                    parts.append(f" gm_patch={event.gm_patch} transpose={event.transpose}")
 
             elif event.type == IREventType.TEMPO:
                 parts.append(f"value={event.value}")
@@ -212,19 +217,72 @@ def dump_ir_to_text(song, track_data: Dict, loop_analysis: Dict) -> str:
     return '\n'.join(output)
 
 
+def time_signatures(song, parsed_tracks: List[Dict]) -> List[Tuple[int, int, int]]:
+    """Collect the (time, beats, beat type) of all time signatures.
+
+    A signature in the song's configuration replaces those in the sequence.
+    """
+    if song.time_signature:
+        beats, beat_type = song.time_signature.split('/')
+        return [(0, int(beats), int(beat_type))]
+    return [(e['time'], e['beats'], e['beat_type']) for track in parsed_tracks for e in track['events']
+            if e['type'] == 'time_signature']
+
+
+def organize_by_patch(parsed_tracks: List[Dict]) -> Tuple[List[Dict], List[Dict]]:
+    """Regroup the notes of all voices into one track per GM program, plus one for drums.
+
+    Notes keep their pitch: Pass 2 has already applied the patch's transposition. Where voices
+    double a note, the longest one is kept; a note that is struck again is cut there.
+
+    Returns:
+        Tuple of (patch tracks, tempo events)
+    """
+    notes: Dict[Optional[int], List[Dict]] = {}  # GM program, or None for drums -> notes
+    conductor_events = []
+    for track in parsed_tracks:
+        for event in track['events']:
+            if event['type'] == 'note':
+                notes.setdefault(None if event['percussion'] else event['program'], []).append(dict(event))
+            elif event['type'] == 'tempo':
+                conductor_events.append(event)
+
+    result = []
+    for program in sorted(notes, key=lambda p: (p is None, p)):
+        kept: List[Dict] = []
+        sounding: Dict[int, Dict] = {}  # Latest note of each pitch
+        for event in sorted(notes[program], key=lambda e: (e['time'], e['note'], -e['written_duration'])):
+            last = sounding.get(event['note'])
+            if last and last['time'] == event['time']:
+                last['velocity'] = max(last['velocity'], event['velocity'])
+                continue
+            if last:
+                gap = event['time'] - last['time']
+                last['duration'] = min(last['duration'], gap)
+                last['written_duration'] = min(last['written_duration'], gap)
+            sounding[event['note']] = event
+            kept.append(event)
+        result.append({
+            'program': program,
+            'name': 'Drums' if program is None else GM_INSTRUMENTS[program],
+            'events': kept,
+            'has_notes': True,
+            'is_patch_based': True
+        })
+    return result, conductor_events
+
+
 class MidiGenerator:
     """Generates MIDI files from parsed track data."""
 
-    def __init__(self, format_handler, patch_mapper, patch_based_tracks: bool):
+    def __init__(self, format_handler, patch_based_tracks: bool):
         """Initialize MIDI generator.
 
         Args:
             format_handler: Format handler instance (for Pass 2 parsing)
-            patch_mapper: PatchMapper instance for instrument info
             patch_based_tracks: If True, organize tracks by patch; if False, by voice
         """
         self.format_handler = format_handler
-        self.patch_mapper = patch_mapper
         self.patch_based_tracks = patch_based_tracks
 
     def generate(self, song, track_data: Dict, loop_analysis: Dict, output_path: Path):
@@ -263,7 +321,7 @@ class MidiGenerator:
 
             if self.patch_based_tracks:
                 # Organize by patch
-                tracks_to_write, conductor_events = self._organize_by_patch(parsed_tracks)
+                tracks_to_write, conductor_events = organize_by_patch(parsed_tracks)
             else:
                 # Organize by sequence voice
                 tracks_to_write = [t for t in parsed_tracks if t['has_notes']]
@@ -288,9 +346,7 @@ class MidiGenerator:
                 midi.addTempo(0, time_beats, bpm)
 
             # Voices repeat the song's time signatures; write each once
-            signatures = sorted({(e['time'], e['beats'], e['beat_type'])
-                                 for track in parsed_tracks for e in track['events']
-                                 if e['type'] == 'time_signature'})
+            signatures = sorted(set(time_signatures(song, parsed_tracks)))
             current = None
             for time, beats, beat_type in signatures:
                 if (beats, beat_type) != current:
@@ -330,49 +386,13 @@ class MidiGenerator:
         """
         melodic = 0
         for track in tracks:
-            if track.get('is_patch_based'):
-                track['drums_only'] = self.patch_mapper.get_patch_info(track['patch']).is_percussion()
-            else:
-                track['drums_only'] = all(e['percussion'] for e in track['events'] if e['type'] == 'note')
+            track['drums_only'] = all(e['percussion'] for e in track['events'] if e['type'] == 'note')
             if track['drums_only']:
                 track['port'], track['channel'] = 0, DRUM_CHANNEL
             else:
                 track['port'] = melodic // len(MELODIC_CHANNELS)
                 track['channel'] = MELODIC_CHANNELS[melodic % len(MELODIC_CHANNELS)]
                 melodic += 1
-
-    def _organize_by_patch(self, parsed_tracks: List[Dict]) -> Tuple[List[Dict], List[Dict]]:
-        """Reorganize events by patch instead of voice.
-
-        Returns:
-            Tuple of (patch_tracks, tempo_events) where tempo_events are placed on track 0
-        """
-        # Collect all events across all voices
-        patch_events: Dict[int, List] = {}
-        conductor_events = []
-
-        for track in parsed_tracks:
-            for event in track['events']:
-                if event['type'] == 'note':
-                    patch = event.get('patch', 0)
-                    if patch not in patch_events:
-                        patch_events[patch] = []
-                    patch_events[patch].append(event)
-                elif event['type'] == 'tempo':
-                    # Collect tempo events separately - they go on track 0
-                    conductor_events.append(event)
-
-        # Create track info for each patch
-        result = []
-        for patch_num in sorted(patch_events.keys()):
-            result.append({
-                'patch': patch_num,
-                'events': patch_events[patch_num],
-                'has_notes': True,
-                'is_patch_based': True
-            })
-
-        return result, conductor_events
 
     def _write_debug_events(self, output_path: Path, tracks_to_write: List[Dict], conductor_events: List[Dict]):
         """Write debug output of raw MIDI events structure to help diagnose issues."""
@@ -388,15 +408,7 @@ class MidiGenerator:
             }
 
             if track_info.get('is_patch_based'):
-                patch_num = track_info['patch']
-                patch_info = self.patch_mapper.get_patch_info(patch_num)
-                instrument_name = self.patch_mapper.get_instrument_name(patch_num)
-
-                track_data['patch'] = patch_num
-                track_data['instrument_name'] = instrument_name
-                track_data['gm_patch'] = patch_info.gm_patch
-                track_data['is_percussion'] = patch_info.is_percussion()
-                track_data['transpose'] = patch_info.transpose
+                track_data['name'] = track_info['name']
             else:
                 track_data['voice_num'] = track_info['voice_num']
             track_data['port'] = track_info['port']
@@ -434,62 +446,13 @@ class MidiGenerator:
         channel = track_info['channel']
 
         if is_patch_based:
-            # Patch-based track
-            patch_num = track_info['patch']
-            patch_info = self.patch_mapper.get_patch_info(patch_num)
-            instrument_name = self.patch_mapper.get_instrument_name(patch_num)
-
-            midi.addTrackName(track_num, 0, f"{patch_num:02X} {instrument_name}")
-
-            # Set program
-            if not patch_info.is_percussion():
-                midi.addProgramChange(track_num, channel, 0, patch_info.gm_patch)
-
-            # Add notes - need to handle overlapping notes on same pitch
-            # Sort by time and collect only note events
-            note_events = [e for e in track_info['events'] if e['type'] == 'note']
-            note_events.sort(key=lambda e: (e['time'], e['note']))
-
-            # Track active notes to prevent overlaps
-            # Key: (note_number), Value: end_time
-            active_notes = {}
-
-            for event in note_events:
-                time_beats = event['time'] / 96.0
-                duration_beats = event['duration'] / 96.0
-
-                if duration_beats <= 0:
-                    continue
-
-                # Apply transposition
-                note = event['note'] + patch_info.transpose
-
-                # For percussion, use GM percussion note if specified
-                if patch_info.is_percussion():
-                    note = -patch_info.gm_patch  # Use the percussion note number
-
-                note = max(0, min(127, note))  # Clamp to valid range
-
-                # Check if there's already an active note at this pitch
-                current_time = event['time']
-                note_end = current_time + event['duration']
-
-                if note in active_notes:
-                    # There's already a note playing - we need to end it before starting new one
-                    active_end = active_notes[note]
-                    if current_time < active_end:
-                        # Notes would overlap - shorten the current note to end before the overlap
-                        # Leave at least a small gap
-                        max_duration = max(1, active_end - current_time - 1)  # At least 1 tick gap
-                        note_end = current_time + max_duration
-                        duration_beats = max_duration / 96.0
-
-                # Add the note
-                if duration_beats > 0:
-                    midi.addNote(track_num, channel, note,
-                               time_beats, duration_beats, event['velocity'])
-                    # Track this note as active
-                    active_notes[note] = note_end
+            midi.addTrackName(track_num, 0, track_info['name'])
+            if not track_info['drums_only']:
+                midi.addProgramChange(track_num, channel, 0, track_info['program'])
+            for event in track_info['events']:
+                if event['duration'] > 0:
+                    midi.addNote(track_num, channel, max(0, min(127, event['note'])),
+                                 event['time'] / 96.0, event['duration'] / 96.0, event['velocity'])
         else:
             # Voice-based track
             voice_num = track_info['voice_num']

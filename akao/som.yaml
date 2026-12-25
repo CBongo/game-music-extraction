@@ -183,8 +183,10 @@ patch_map:
   0x21: {gm_patch: 8, transpose: 0, name: "Celesta"}
 
 # Song titles (per sommus.pl lines 17-39)
+# time_signature: the data has none, so 4/4 is assumed. The ones given here are estimates from
+# accents and repetition, not yet checked by ear.
 songs:
-  - {id: 0x00, title: "Secret of the Arid Sands"}
+  - {id: 0x00, title: "Secret of the Arid Sands", time_signature: "3/4"}
   - {id: 0x01, title: "Flight Bound for the Unknown"}
   - {id: 0x02, title: "Star of Darkness"}
   - {id: 0x03, title: "Prophecy"}
@@ -206,7 +208,7 @@ songs:
   - {id: 0x13, title: "The Legend"}
   - {id: 0x14, title: "Orphan of the Storm"}
   - {id: 0x15, title: "Eight Ringing Bells"}
-  - {id: 0x16, title: "Dancing Beasts"}
+  - {id: 0x16, title: "Dancing Beasts", time_signature: "3/4"}
   - {id: 0x17, title: "Boss Beaten"}
   - {id: 0x18, title: "18"}
   - {id: 0x19, title: "19"}
@@ -220,12 +222,12 @@ songs:
   - {id: 0x21, title: "Got an Item"}
   - {id: 0x22, title: "Midge Mallet"}
   - {id: 0x23, title: "23"}
-  - {id: 0x24, title: "A Wish"}
+  - {id: 0x24, title: "A Wish", time_signature: "3/4"}
   - {id: 0x25, title: "Monarch on the Shore"}
   - {id: 0x26, title: "Steel and Traps"}
   - {id: 0x27, title: "Pure Night"}
   - {id: 0x28, title: "28"}
-  - {id: 0x29, title: "Kind Memories"}
+  - {id: 0x29, title: "Kind Memories", time_signature: "6/8"}
   - {id: 0x2A, title: "The Holy Intruder"}
   - {id: 0x2B, title: "In the Darkness Depths"}
   - {id: 0x2C, title: "Angels Fear"}
@@ -239,7 +241,7 @@ songs:
   - {id: 0x34, title: "I Wont Forget"}
   - {id: 0x35, title: "Ally Joins"}
   - {id: 0x36, title: "To Reach Tomorrow"}
-  - {id: 0x37, title: "One of Them Is Hope"}
+  - {id: 0x37, title: "One of Them Is Hope", time_signature: "3/4"}
   - {id: 0x38, title: "A Conclusion"}
   - {id: 0x39, title: "Meridian Dance"}
   - {id: 0x3A, title: "3A"}
