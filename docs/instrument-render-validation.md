@@ -7,8 +7,8 @@ soundfonts, game data, or firmware. See [renderer usage](instrument-rendering.md
 
 ## GM reference bank
 
-FluidSynth 2.4.7 (`C:/tools/fluidsynth/bin/fluidsynth.exe`) rendered GeneralUser GS
-2.0.3 BETA (`D:/GeneralUser-GS/GeneralUser-GS.sf2`). The actual engine executable
+FluidSynth 2.4.7 (native Windows build) rendered GeneralUser GS
+2.0.3 BETA. The actual engine executable
 SHA-256 is `12dd94bde278491385efd6cd2546f12ad77f3f186635517361031e97949562a0`;
 the bank SHA-256 is
 `9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe`.

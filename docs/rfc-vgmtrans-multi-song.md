@@ -6,7 +6,7 @@ Companion docs: `vgmtrans-disc-loader-design.md` (pipeline + loader contract),
 `psx-akao-disc-formats.md` (byte-level formats), `rfc-vgmtrans-disc-codec-seam.md`
 (the orthogonal decode-seam RFC).
 
-Validated against the fork at `D:/git/vgmtrans`, branch
+Validated against the CBongo/vgmtrans fork, branch
 `akao-optional-sample-collection` @ `96840ecb` (upstream-synced; post PSFMetadataHints
 #907).
 

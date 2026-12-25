@@ -14,6 +14,7 @@ the song patterns with an isolated sample trigger, explicit tempo and note cut.
 It is not whole-song replay and does not preserve original song effect commands.
 
 ```python
+import os
 from instrument_analysis.tracker_rendering import render_tracker_sample_probes
 
 probes = render_tracker_sample_probes(
@@ -24,7 +25,7 @@ probes = render_tracker_sample_probes(
               {'trigger_midi_note': 64, 'period': 339}],
     output_dir='instrument-renders/my-tracker-probes',
     source_record_id='sample-001',
-    openmpt123_path='D:/libopenmpt/openmpt123/amd64/openmpt123.exe',
+    openmpt123_path=os.environ['GME_OPENMPT123'],
 )
 ```
 

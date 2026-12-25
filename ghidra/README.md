@@ -4,7 +4,7 @@ The Ghidra extension that incubated in this directory (prior-art survey, descrip
 schema, C64 machine descriptor) graduated to its own repository at repo-birth on
 2026-07-03:
 
-**https://github.com/CBongo/ghidra-retro-machines** (local dev clone: `D:/git/ghidra-retro-machines`)
+**https://github.com/CBongo/ghidra-retro-machines**
 
 - `SURVEY.md` → `docs/SURVEY.md`
 - `SCHEMA.md` → `docs/SCHEMA.md`

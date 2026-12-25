@@ -1,0 +1,10 @@
+# ruff is a bug finder here, not a formatter (gme-x4v). `ruff check .` must report nothing.
+# F = pyflakes, E9 = syntax errors, B = bugbear. No style rules.
+line-length = 120
+
+[lint]
+select = ["F", "E9", "B"]
+ignore = ["B905"]  # zip() without strict=: pairing a list with its own tail is a common idiom here
+
+[lint.per-file-ignores]
+"**/tests/*" = ["B023"]  # mocks defined and used inside one subTest iteration

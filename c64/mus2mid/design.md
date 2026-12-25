@@ -2,7 +2,7 @@ The goal of this subproject of game music extraction is to take Sidplayer .mus f
 
 The file format is documented here:  https://github.com/MyDeveloperThoughts/ComputeSidPlayerC64Source/blob/main/notes/musFileFormat.md  That repo also contains the reverse-engineered source code of the Sidplayer program itself and would be a  good source of specific information.
 
-The Compute's Gazette Sidplayer Collection is available locally in M:\Music\c64\CGSC which provides lots of sample input files for testing.  The particular song I am most interested in is M:\Music\c64\CGSC\Harry_Bratt\For_the_Times.mus
+The Compute's Gazette Sidplayer Collection is available locally (folder in `$GME_CGSC`), which provides lots of sample input files for testing.  The particular song I am most interested in is $GME_CGSC\Harry_Bratt\For_the_Times.mus
 
 If I were to do this myself, I would probably do something similar to my other game extraction programs in this repo, using a perl script from the command line to walk through the input file and generate a MIDI file based on the events in the input.  In this case, the file format is already pretty well documented, so reverse engineering the format is not important.  So the text disassembly is not really needed here.  Using perl is not required either, though I have a slight preference for perl or python.  Use language provided modules wherever appropriate, in particular for reading and writing MIDI date (e.g. perl-midi).
 

@@ -8,15 +8,15 @@ engine version, render settings, MIDI hashes, canonical routes, and WAV properti
 It needs a runnable FluidSynth executable and an unpacked SoundFont `.sf2`/`.sf3`.
 Live validation on 2026-10-25 used these installed tools:
 
-- Native FluidSynth 2.4.7: `C:/tools/fluidsynth/bin/fluidsynth.exe`.
+- Native FluidSynth 2.4.7 (`$GME_FLUIDSYNTH`).
   `fluidsynth` on PATH resolves to a Chocolatey shim; passing the native executable
   records the actual engine binary hash. This Windows build lacks `getopt` and
   rejects long CLI options, so the harness uses supported short options, including
   separate `-C 0` / `-R 0` arguments.
-- `D:/GeneralUser-GS/GeneralUser-GS.sf2`, whose embedded name is
+- `GeneralUser-GS.sf2` (`$GME_SOUNDFONT`), whose embedded name is
   **GeneralUser GS 2.0.3 BETA**. All bank-0 programs and the standard drum preset
   were present; hashes identify this exact bank rather than its filename alone.
-- MAME 0.285: `H:/emulators/Arcade/mame0285b_x64/mame.exe`, with the installed
+- MAME 0.285 (`$GME_MAME`), with the installed
   `roms/gradius3.zip`. Its audio ROM matches the repository's private audio ROM.
 
 For another machine, official sources are [FluidSynth](https://www.fluidsynth.org/download/),
@@ -29,8 +29,8 @@ is added to Git.
 
 A two-probe smoke run after providing real paths:
 
-```powershell
-python -m instrument_analysis.rendering --fluidsynth C:/tools/fluidsynth/bin/fluidsynth.exe --soundfont D:/GeneralUser-GS/GeneralUser-GS.sf2 --output instrument-renders/gm-smoke --programs 0 --notes 60 --percussion 38
+```bash
+python -m instrument_analysis.rendering --fluidsynth "$GME_FLUIDSYNTH" --soundfont "$GME_SOUNDFONT" --output instrument-renders/gm-smoke --programs 0 --notes 60 --percussion 38
 ```
 
 Omit the subset flags for all 128 programs at notes 48/60/72 plus all 47 standard
@@ -66,11 +66,12 @@ pitch alignment. Source record IDs link back to the canonical observation bundle
 `arcade/gradius3/g3_probe.lua` through MAME:
 
 ```python
+import os
 from instrument_analysis.native_rendering import render_gradius3_probe
 
 manifest = render_gradius3_probe(
-    mame_path='H:/emulators/Arcade/mame0285b_x64/mame.exe',
-    rompath='H:/emulators/Arcade/mame0285b_x64/roms',
+    mame_path=os.environ['GME_MAME'],
+    rompath=os.environ['GME_MAME_ROMS'],
     audio_rom_path='arcade/gradius3/rom/945_r05.d9',
     output_dir='instrument-renders/gradius3',
     source_record_id='gradius3-fm-3', patch_id=3, keycode=66,
@@ -146,21 +147,22 @@ It does not apply unprovided instrument-region tuning or ADSR overrides.
 Example calls with the installed assets (choose new output folders for each run):
 
 ```python
+import os
 from instrument_analysis.snes_rendering import render_snes_spc_probe
 from instrument_analysis.psx_rendering import render_akao_spu_probe
 
 snes_manifest = render_snes_spc_probe(
     'snes/ff2/spcs/Airship.spc',
-    mame_path='H:/emulators/Arcade/mame0285b_x64/mame.exe',
+    mame_path=os.environ['GME_MAME'],
     output_dir='instrument-renders/snes-example',
     source_record_id='ff2-airship-voice0', voice=0, pitch_register=0x1000,
-    ipl_source_path='H:/emulators/snes/snes9x/snes9xw128/snes9xw.exe',
+    ipl_source_path=os.environ['GME_SNES9X'],
     ipl_source_offset=0x89878,
 )
 spu_manifest = render_akao_spu_probe(
     'psx/ff8/ff8img_1e_1.bin', format_version='3.1',
-    mame_path='H:/emulators/Arcade/mame0285b_x64/mame.exe',
-    rom_path='H:/emulators/Arcade/mame0285b_x64/roms',
+    mame_path=os.environ['GME_MAME'],
+    rom_path=os.environ['GME_MAME_ROMS'],
     output_dir='instrument-renders/spu-example',
     source_record_id='ff8-set10-art76', articulation_id=76,
     pitch_register=0x1000,

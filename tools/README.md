@@ -1,0 +1,18 @@
+# tools/ index
+
+Look here before writing a script, and add a line for each script you keep. Run them from the repository
+root. Paths come from arguments; the usage is at the top of each file.
+
+| Question | Tool |
+|---|---|
+| Which songs does a vgmtrans change affect? | `vgmtrans_compare.py` |
+| What does this driver routine do, or where does this opcode's handler start (PSX)? | `psx_dis.py` |
+| Do the operand counts in a PSX config match the game? | `akao_opcode_lengths.py` |
+
+Useful scripts that live elsewhere:
+
+| Question | Tool |
+|---|---|
+| Did an extractor change alter any sample song, or break a score? | `akao/tests/regression.py` |
+| Which General MIDI instrument is this PSX sample? | `akao/label_instruments.py` |
+| Merge interleaved arcade ROM pairs | `arcade/gradius3/zippermerge.py` |

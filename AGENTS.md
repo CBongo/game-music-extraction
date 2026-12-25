@@ -1,113 +1,179 @@
 # Agent Instructions
 
-This project uses **bd** (beads) for issue tracking. Run `bd prime` for full workflow context.
+These rules apply to every agent here: Claude Code, Codex or any other. `CLAUDE.md` imports this file, so
+edit the rules here. Some folders have their own guide; read it before working there:
 
-> **Architecture in one line:** Issues live in a local Dolt database
-> (`.beads/embeddeddolt/`); cross-machine sync uses `bd dolt push/pull` (a
-> git-compatible protocol), stored under `refs/dolt/data` on your git
-> remote — separate from `refs/heads/*` where your code lives.
-> `.beads/issues.jsonl` is a passive export, not the wire protocol.
->
-> See [SYNC_CONCEPTS.md](https://github.com/gastownhall/beads/blob/main/docs/core-concepts/sync-concepts.md)
-> for the one-screen overview and anti-patterns (don't treat JSONL as the
-> source of truth; don't `bd import` during normal operation; don't
-> reach for third-party Dolt hosting before trying the default).
+- `akao/CLAUDE.md`: the AKAO extractor (Square's sound driver on SNES and PlayStation)
+- `instrument_analysis/CLAUDE.md`: General MIDI matching and pitch analysis
+- `arcade/gradius3/CLAUDE.md`: the Gradius III arcade tools
+- `tools/README.md`: scripts for checking drivers and comparing with vgmtrans
 
-## Quick Reference
+## Purpose
 
-```bash
-bd ready              # Find available work
-bd show <id>          # View issue details
-bd update <id> --claim  # Claim work atomically
-bd close <id>         # Complete work
-bd dolt push          # Push beads data to remote
-```
+GME (game-music-extraction) extracts and converts video game music from many platforms (NES, SNES, PSX, C64,
+arcade) into MIDI, MusicXML and human-readable disassembly. The goal is to automate the production of **sheet
+music scores**, so that people can play the songs together.
 
-## Non-Interactive Shell Commands
+## Relationship to vgmtrans
 
-Use non-interactive flags with file operations, because a confirmation prompt can hang the session. `-f` also removes the overwrite warning, and this working tree holds many untracked files that git cannot restore, so check what is at the target before you overwrite or delete it.
+[vgmtrans](https://github.com/vgmtrans/vgmtrans) is a mature C++/Qt tool that parses game music formats
+(including AKAO) and exports MIDI/SF2/DLS. GME's relationship with it is **complementary, not competing**:
 
-Shell commands like `cp`, `mv`, and `rm` may be aliased to include `-i` (interactive) mode on some systems, causing the agent to hang indefinitely waiting for y/n input.
+- **GME is a fallible second implementation, not gospel and not code to be migrated.** The Perl and Python
+  extractors here hold decades of reverse-engineering notes, with their own bugs and gaps. Their value is as an
+  independent second reading of how the game code works. When GME and vgmtrans disagree on an opcode, or one
+  handles a case the other misses, that **discrepancy is the signal**: at least one is wrong or incomplete.
+  Reconcile both against the real authority, the game's own code and runtime behaviour. The deliverable is
+  reconciled parity and better format documentation, not a winner.
+- **Three integration paths:**
+  - **A: upstream the generally useful pieces** (disc-image loaders, optional sample collections, AKAO parser
+    fixes, data-driven scanner constants) as pull requests. The `8lo` epic is scoped this way.
+  - **B: use vgmtrans as a library.** vgmtrans targets playback and preservation, not notation, so the score
+    layer lives as a separate consumer on top of it.
+  - **C: hard fork.** Only if the maintainers reject the *broadly useful* pieces of path A. Their rejecting
+    score generation is not a trigger. High solo maintenance cost.
+- **Default: pursue A and B; hold C as a fallback.** Asking the maintainers (bead `gme-8lo.10`) comes before
+  sinking large effort.
+- vgmtrans work happens in the fork clone (`$GME_VGMTRANS`; `origin` = CBongo/vgmtrans, `upstream` =
+  vgmtrans/vgmtrans). Beads for it **stay in this repo**, which keeps the fork's PR branches clean; only a
+  committed hard fork would move them. Record each PR link on its bead.
 
-**After checking the target, use these forms:**
-```bash
-# Force overwrite without prompting
-cp -f source dest           # NOT: cp source dest
-mv -f source dest           # NOT: mv source dest
-rm -f file                  # NOT: rm file
+## Stop and ask when the owner would be quicker
 
-# For recursive operations
-rm -rf directory            # NOT: rm -r directory
-cp -rf source dest          # NOT: cp -r source dest
-```
+Some questions take the owner a minute and an agent an hour, with a worse answer. For those, stop before
+starting: say what you would do, roughly what it would cost, and what the owner could do instead, and let them
+choose. Don't grind through it silently, and don't skip it silently. This covers:
 
-**Other commands that may prompt:**
-- `scp` - use `-o BatchMode=yes` for non-interactive
-- `ssh` - use `-o BatchMode=yes` to fail instead of prompting
-- `apt-get` - use `-y` flag
-- `brew` - use `HOMEBREW_NO_AUTO_UPDATE=1` env var
+- whether something sounds right, or which instrument a sample is
+- metre, key, spelling or layout that the song data doesn't settle
+- a missing ROM, disc image or other file
+- one emulator breakpoint that would settle what static reading can't
+- anything posted under the owner's name: issues, pull requests, comments
+- a measurement that is still unclear after two rounds
 
-<!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:7510c1e2 -->
-## Beads Issue Tracker
+If other work can go on without the answer, add the question to
+[`docs/human-research-todo.md`](docs/human-research-todo.md) and continue. Writing and refactoring code, tests,
+disassembly and tracing driver code are agent work: do them.
 
-This project uses **bd (beads)** for issue tracking. Run `bd prime` to see full workflow context and commands.
+## Issue tracking
 
-### Quick Reference
+Use `bd` (beads) for all task tracking, not TodoWrite, TaskCreate or markdown lists, even when a skill suggests
+one of those. `bd prime` prints the command reference. Look for work with
+`bd ready --exclude-label blocked-on-human`.
 
-```bash
-bd ready              # Find available work
-bd show <id>          # View issue details
-bd update <id> --claim  # Claim work
-bd close <id>         # Complete work
-```
+Issues live in a local Dolt database and sync through `refs/dolt/data` on the git remote.
+`.beads/issues.jsonl` is a passive export: don't treat it as the source of truth, and don't `bd import` during
+normal work. See [the sync overview](https://github.com/gastownhall/beads/blob/main/docs/core-concepts/sync-concepts.md).
 
-### Rules
+### Memories
 
-- Use `bd` for all task tracking, not TodoWrite, TaskCreate, or markdown TODO lists, even when a skill suggests one of those
-- Run `bd prime` for detailed command reference and session close protocol
-- Keep project knowledge in `bd remember`, not in harness memory files (`MEMORY.md` and similar). Personal, per-operator preferences may go in the harness's own memory
+**Run `bd memories` at the start of a session and again after a compaction.** The startup hook leaves them out,
+because hosts cut long hook output to a short preview. The list shows only the start of each memory, so run
+`bd recall <key>` for any that touch your task before acting on it. Keep `--no-memories` in the hooks.
 
-**Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; `.beads/issues.jsonl` is a passive export. See https://github.com/gastownhall/beads/blob/main/docs/core-concepts/sync-concepts.md for details and anti-patterns.
+Save project knowledge with `bd remember`, not in harness memory files (`MEMORY.md` and similar). Personal
+preferences may go in the harness's own memory.
 
-## Session Completion
+### A bead that waits says so in bd
 
-Finish a work session by getting your work onto the remote, because unpushed work is stranded on this machine:
+`bd ready` can't read "do this only after ..." in a description. Record what the bead waits for:
+
+| Waits for | Record it with |
+|---|---|
+| Another bead | `bd dep add <id> <blocker>` |
+| Something we may observe later | `bd defer <id> --reason="TRIGGER: <condition>. Check: <where to look>"` |
+| An outside event, such as a vgmtrans release or review | the same, plus `--until=<date>` to look again |
+| The owner | `bd label add <id> blocked-on-human` **and** an item in `docs/human-research-todo.md` |
+
+- The label and the to-do item go in together. If only part of a bead waits on the owner, add the item but not
+  the label, so the rest stays visible as agent work. When it is answered, follow that file's retiring steps.
+- When a condition is met, release the bead in the same session (`bd undefer`, close the blocker, or remove
+  the label) and comment on what met it.
+
+## Commit and push
+
+This repository uses the beads **team-maintainer** profile: commit your own work, `git push` and `bd dolt push`
+without asking, at session end and whenever a finished piece is ready. A current instruction from the owner not
+to commit or push still wins. Subagents leave commits, pushes and `bd` changes to the orchestrator.
+
+Unpushed work is stranded on one machine, so finish a session like this:
 
 1. File issues for anything that needs follow-up.
-2. If code changed, run the tests, linters and builds that cover it.
+2. If code changed, run the checks under "Checks".
 3. Close finished issues and update in-progress ones.
-4. Commit the changes you made this session, then run `git pull --rebase --autostash` and `git push`. The working tree holds long-standing unrelated modified and untracked files, so stage your own files by name and leave the rest, including stashes and branches you did not create. Plain `git pull --rebase` refuses to run with those modified files present; `--autostash` stashes them and restores them afterwards. If restoring conflicts, git keeps the stash: leave it in place and report it.
-5. If the pull or push fails, fix the cause and retry. If the fix would discard or overwrite work you did not create, stop and report the exact error.
+4. Commit, then run `git pull --rebase --autostash`, `git push` and `bd dolt push`. The working tree holds
+   long-standing unrelated modified and untracked files, so stage your own files by name and leave the rest,
+   including stashes and branches you did not create. If restoring the autostash conflicts, git keeps the
+   stash: leave it in place and report it.
+5. If the pull or push fails, fix the cause and retry. If the fix would discard or overwrite work you did not
+   create, stop and report the exact error.
 6. Hand off with a summary of what changed, what was pushed and what is left.
-<!-- END BEADS INTEGRATION -->
 
-## Commit & Push Policy
+## Checks
 
-This repository opts in to the beads **team-maintainer** profile. That is standing
-authority to commit your own work, `git push`, and `bd dolt push` without asking first,
-both at session end and whenever a finished piece of work is ready. It overrides the
-conservative default that `bd prime` prints. A current instruction from the user not to
-commit or push still wins, and subagents leave commits, pushes and `bd` state changes to
-the orchestrator.
-
-<!-- BEGIN BEADS CODEX SETUP: generated by bd setup codex -->
-## Beads Issue Tracker
-
-Use Beads (`bd`) for durable task tracking in repositories that include it. Use the `beads` skill at `.agents/skills/beads/SKILL.md` (project install) or `~/.agents/skills/beads/SKILL.md` (global install) for Beads workflow guidance, then use the `bd` CLI for issue operations.
-
-### Quick Reference
+There is no build step. From the repository root:
 
 ```bash
-bd ready                # Find available work
-bd show <id>            # View issue details
-bd update <id> --claim  # Claim work
-bd close <id>           # Complete work
-bd prime                # Refresh Beads context
+python -m unittest discover -s instrument_analysis/tests -p 'test_*.py'   # about 45 seconds
+python akao/tests/regression.py                                           # about 30 seconds
+ruff check .
 ```
 
-### Rules
+- `regression.py` compares AKAO sample songs with a baseline. It needs the ROMs and disc images, which it looks
+  for in this repo and in the folders in `GME_IMAGE_PATH`; a game without an image is a `SKIP`. After an
+  intended output change, review the `DIFF` lines and rerun with `--update`.
+- `extract_akao.py` exits 0 even when a song fails, so read its output for `ERROR:` lines.
+- **ruff** must report nothing. It is a bug finder here (rules in `ruff.toml`): never run `ruff format`. Fix a
+  new finding, or silence that line with `# noqa: XXXX` and a reason.
 
-- Use `bd` for all task tracking; do not create markdown TODO lists.
-- Run `bd prime` when Beads context is missing or stale.
-- Keep persistent project memory in Beads via `bd remember`; do not create ad hoc memory files for it.
-<!-- END BEADS CODEX SETUP -->
+**Long runs:** start anything over a couple of minutes in the background and wait for the completion notice;
+don't poll its output in a loop. Never report a result you haven't seen. The times above were measured on
+2026-12-25 with both suites running at once. Measure again before calling a check too slow to run, because a
+guessed cost leads agents to skip the run that would have settled the question.
+
+## Files
+
+- **No absolute paths in tracked files.** Other machines have other folders. Write paths relative to the
+  repository, take them as arguments, or use one of the variables below. If you find one, fix it.
+  To check: `git grep -nIP '(?<![A-Za-z0-9$%])[A-Za-z]:[\\/](?!/)' -- ':!.beads'`
+- **Keep scripts that could be useful again.** Look in [`tools/README.md`](tools/README.md) before writing one,
+  and extend what is there. Put a new one in `tools/`, with its usage and bead at the top, paths as arguments,
+  and a line in that index. Only throwaway glue stays in a scratch folder.
+- **Never commit game data**: ROMs, disc images, samples or sequences cut from them.
+- Many files here are untracked and can't be restored by git. Look at what is at the target before you
+  overwrite or delete it, then use `cp -f`, `mv -f` and `rm -f`, because a confirmation prompt can hang the session.
+
+Machine-specific values go in the environment. Claude Code reads them from `env` in
+`.claude/settings.local.json`, which is ignored by git.
+
+| Variable | Holds |
+|---|---|
+| `GME_IMAGE_PATH` | folders with `psx/` and `snes/` image trees, separated like `PATH` |
+| `GME_VGMTRANS` | the vgmtrans fork clone |
+| `GME_FLUIDSYNTH`, `GME_SOUNDFONT` | FluidSynth executable, General MIDI SoundFont |
+| `GME_OPENMPT123` | openmpt123 executable |
+| `GME_MAME`, `GME_MAME_ROMS` | MAME executable, its ROM folder |
+| `GME_SNES9X` | Snes9x executable, the source of the SPC700 boot ROM |
+| `GME_CGSC` | Compute's Gazette Sidplayer Collection |
+
+Only `regression.py` reads its variable itself. The others are for commands and examples in the docs.
+
+## Code
+
+- Change what was asked or is clearly necessary, and suggest other improvements instead of making them.
+- Match the style and structure that is already there.
+- Delete unused code. Backwards compatibility doesn't matter: all output can be made again from the config files
+  and the game data.
+
+## Text for GitHub
+
+This covers pull requests, issues and comments, for vgmtrans or anywhere else.
+
+- **Agents draft; the owner posts.** Keep the draft in a tracked file under `docs/` or on its bead, never only
+  in a scratch folder.
+- **One line per paragraph.** GitHub shows every line break in these texts, so prose wrapped at a fixed width
+  comes out ragged. Put the text in a fenced block, not a `>` quote, so it can be copied as it is.
+- A pull request draft is ready only when its branch is pushed to the fork, sits on a freshly fetched upstream
+  base, and holds only that change. If it builds on another draft, say which must be merged first.
+- In the same session, add an item to `docs/human-research-todo.md` with the link and anything the owner must
+  do first. When it is posted, record the link on the bead.

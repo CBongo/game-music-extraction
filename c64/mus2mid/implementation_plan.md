@@ -6,7 +6,7 @@ The `c64/mus2mid/` directory has a [design.md](c64/mus2mid/design.md) specifying
 - [CBongo fork](https://github.com/CBongo/ComputeSidPlayerC64Source/blob/74c961b0395a5de87fa307346154b7ae3605d16d/notes/musFileFormat.md) (updated with utility duration, triplets)
 - [Modland doc](https://modland.com/pub/documents/format_documentation/Sidplayer%20type%20B%20%28.mus%29.txt) (detailed TPS/RTP encoding, dual CAL/DEF patterns)
 
-Primary test file: `M:\Music\c64\CGSC\Harry_Bratt\For_the_Times.mus`
+Primary test file: `$GME_CGSC/Harry_Bratt/For_the_Times.mus`
 
 ## Approach
 
@@ -222,7 +222,7 @@ WAV, ATK, DCY, SUS, REL, PNT, HLD, PW, P-S, PVD, PVR, SNC, RNG, POR, VDP, VRT, D
 
 ## Verification
 
-1. `perl mus2mid.pl "M:\Music\c64\CGSC\Harry_Bratt\For_the_Times.mus"`
+1. `perl mus2mid.pl "$GME_CGSC/Harry_Bratt/For_the_Times.mus"`
 2. Verbose output: header parsed, description displayed, all 3 voices processed, HLT reached for each
 3. `.mid` file created, non-empty, opens in MIDI player
 4. Correct tempo (~128 BPM if default tempo is $70)

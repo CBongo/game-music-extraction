@@ -1,0 +1,161 @@
+# AKAO Sound Format
+
+The AKAO extractor in this folder extracts music from PlayStation games (Final Fantasy VII, VIII, IX, Chrono Cross) and Super NES games that share a common sound driver (AKAO).
+
+## Specific goals for the AKAO subproject
+- Move from perl scripts to Python to enable more collaboration with other developers
+- Use the existing extraction programs as a basis for interpreting the song data
+- Create a program that can extract from any AKAO game on several platforms
+- Use an intermediate representation (IR) to help separate the specifics of reading
+  and decoding AKAO sequences on various platforms from rendering into the output formats
+- The IR should be comprehensive and able to represent all events from all of the games
+  using the AKAO driver
+- Use a configuration file to encapsulate as much game-specific metadata as possible
+- Eliminate as much game-specific code from the main script as possible, using high-level
+  flags or data in the configuration files where needed to handle idiosyncracies
+- Leverage object orientation and idiomatic Python where it makes sense to minimize
+  code duplication 
+- Suggest aggressive refactoring as needed to achieve these goals 
+
+## Key Files and Directories
+
+### AKAO Extractor (Python - Current Development)
+
+The extractor is organized into focused modules for maintainability:
+
+- **akao/extract_akao.py** - CLI entry point
+- **akao/extractor.py** - Main orchestrator: ROM/ISO loading, format detection, batch processing
+- **akao/format_base.py** - Base classes: SequenceFormat ABC, GM name tables, MIDI render strategies, shared utilities
+- **akao/format_snes.py** - SNES format handler: SNESUnified class for FF2/3/5, CT, SD3, SoM
+- **akao/format_psx.py** - PSX format handlers: AKAONewStyle for FF8/9 and Chrono Cross, AKAOFF7 for FF7 (both extend AKAOBase)
+- **akao/ir_events.py** - Intermediate representation event definitions
+- **akao/output_generators.py** - MIDI and text output generators
+- **akao/musicxml_generator.py** - MusicXML scores: quantizing, ties, rests, tuplets, clefs, estimated keys
+- **akao/*.yaml** - Song configuration files (ff2.yaml, ff3.yaml, ff9.yaml, etc.)
+- **akao/label_instruments.py** - Names PSX samples by ear and fills `akao/*_instruments.yaml`; see docs/akao-psx-instruments.md
+- **akao/tests/** - Test scripts for validation; `regression.py` is the main check
+
+### Legacy Extractors (Perl - Reference)
+
+- **{PLATFORM}/{GAME}/{GAME}mus.pl** - Perl source to extract MIDI files (and sometimes text disassembly)
+- **{PLATFORM}/{GAME}/{GAME}txt.pl** - Perl source to disassemble music sequence if separate from above
+
+{PLATFORM} can be "snes" or "psx" and {GAME} will typically match the YAML file.
+
+## Architecture Overview
+
+The AKAO extractor uses a two-pass architecture:
+
+1. **Pass 1**: Parse raw AKAO opcodes → Generate IR (Intermediate Representation) events in native ticks
+   - Native tick resolution: Game specific, typically 48 ticks per quarter note
+   - Handles opcodes (note on/off, tempo, volume, pan, pitch bend, loops, etc.)
+   - Outputs `.ir` files for debugging
+
+2. **Pass 2**: Process IR events → Generate MIDI/MusicXML in MIDI ticks
+   - MIDI tick resolution: 96 ticks per quarter note (tick_scale = 2 when native resolution is 48)
+   - Expands loops to play intro + 2 full loops
+   - Outputs `.mid` and `.musicxml` files, and `.events` files for debugging
+
+## Critical Timing Concepts
+
+- **Native ticks**: usually 48 ticks/quarter note (used in Pass 1 and IR files)
+- **MIDI ticks**: 96 ticks/quarter note (used in Pass 2 and output files)
+- **Tick scale**: Always 2 when native ticks are 48 (MIDI ticks = native ticks × 2)
+- **MusicXML divisions**: 96, matching the MIDI tick resolution
+- **Time signatures**: PSX songs carry them (FE15, or FD in FF7) and they set the barlines. SNES
+  songs have none, so they are written in 4/4 unless the song's `time_signature` in the YAML file says otherwise
+- **Note length**: Pass 2 note events have `duration` (sounding, shortened by the gate) and
+  `written_duration` (full length, used for notation)
+- **Loop playback**: Target time = intro_time + 2 × loop_time (in native ticks)
+- **Loop rules**: The drivers count and leave loops differently; `loop_rules` in the SNES YAML files
+  describes each one. `_next_event()` runs loops and jumps for both the loop analyzer and Pass 2
+- **Channels**: Pass 2 marks drum notes with `percussion`; `MidiGenerator._assign_channels()` picks channels.
+  Each melodic voice gets its own, 15 to a MIDI port (over half the PSX songs need two ports); drums use channel 10
+- **Repeats in scores**: MusicXML writes intro + one loop with repeat barlines when all voices repeat
+  together (`find_repeat()`), otherwise intro + 2 loops. MIDI always has intro + 2 loops
+
+## Loop Analysis
+
+The loop analyzer (`analyze_song_structure()`) identifies:
+- Loop start/end points for each track
+- Intro time (before first loop)
+- Loop time (duration of one loop iteration)
+- **Longest track**: Stores `longest_intro_time` and `longest_loop_time` for the track with the maximum total playthrough time
+- Song length calculation: MIDI and MusicXML generation both use the longest track's times: `target_time = intro_time + 2 × loop_time`
+
+## Emergency Brakes
+
+Pass 2 stops a track at any of these limits, to prevent infinite loops:
+- Wall-clock time: 5 seconds (PSX), 2 seconds (SNES)
+- MIDI events: 100,000 (PSX), 50,000 (SNES)
+- An iteration cap scaled to the number of IR events
+- The time and event limits stop silently, so a long song can be truncated without a warning
+
+## File Count
+
+It is OK to split a script to make it easier to understand (some of the IR code is in its own file), but keep
+`akao/` to about 10 source files.
+
+## Common Operations
+
+### Extract a single song
+```bash
+cd akao
+python3 extract_akao.py ff9.yaml /path/to/ff9_disc1.bin --song 0x22
+```
+
+### Extract all songs in a YAML config
+```bash
+cd akao
+python3 extract_akao.py ff9.yaml /path/to/ff9_disc1.bin
+```
+
+### Run with timing debug output
+Stderr shows the intro, loop and target times for each song (from `MidiGenerator.generate()`),
+plus warnings for unknown PSX opcodes and for PSX tracks that hit the iteration cap. For Pass 1 detail, read
+the `.ir` file.
+
+## Known Issues and Gotchas
+
+1. **MIDI tick scale must be 2**: Hardcoded throughout the codebase
+2. **MusicXML divisions must be 96**: Must match MIDI tick resolution
+3. **Loop times come from the loop analyzer**: MIDI and MusicXML generation both use its longest-track values
+4. **IR files are Pass 1 output**: Generated before Pass 2 runs, contain native tick times
+5. **Tempo changes affect measure boundaries**: Quarter note duration varies with tempo
+6. **Some opcodes are game-specific**: FF7, FF8, FF9 may use different opcode sets
+
+## File Naming Conventions
+
+- Each song generates five files, named `{id} {title}` (id in hex), in subdirectories of the working directory:
+  - `txt/*.txt` - Disassembly
+  - `txt/*.ir` - IR event dump from Pass 1 (debug)
+  - `mid/*.events` - MIDI event dump from Pass 2, as JSON (debug)
+  - `mid/*.mid` - MIDI file
+  - `xml/*.musicxml` - MusicXML file
+- YAML configs specify output titles
+
+## Testing Workflow
+
+1. Make code changes
+2. Extract a single test song (e.g., FF9 song 0x22)
+3. Check MIDI event count and measure count
+4. Verify loop playback duration matches expected (intro + 2 loops)
+5. Tell the user which MIDI files to listen to; do not play them yourself unless asked
+6. Check MusicXML in notation software if needed
+
+## Dependencies
+
+- Python 3.x
+- PyYAML (for config parsing)
+- pycdlib (for reading PSX disc images)
+- Standard library: struct, io, dataclasses, enum, typing
+- MIDIUtil (imported as `midiutil`)
+
+## Related Formats
+
+The repository has multiple extraction programs that have been developed over decades.
+They cover several games across many different platforms.  The AKAO extractor is intended
+to be a generalization of all of the AKAO-driver (Square/ENIX) SNES and PSX programs.
+Since they were deleveoped over time, and each game represents a different level of effort
+in handling all of the possible nuances of the game code, it may be helpful to refer
+to the old specific game handlers to get insight on how to approach various features.

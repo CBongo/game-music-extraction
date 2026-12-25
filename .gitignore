@@ -4,7 +4,9 @@
 **/*_txt
 **/xml
 **/*_txt
-**/.claude
+# Claude Code: share the hooks, keep the rest local
+**/.claude/*
+!/.claude/settings.json
 **/__pycache__/
 **/*.pyc
 **/.not-git

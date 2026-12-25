@@ -88,11 +88,11 @@ Paths below that are gitignored exist only on the owner's machine.
 - [ ] **Do you have FF9 discs 2-4?** (`gme-9rr.13` P2, asked 2026-12-25.) Disc 1 holds only 57 of the 111
   songs that were listed. The other 54, including "Terra", "You're Not Alone!" and "Dark Messenger",
   were set up to extract a different song under their title, so they have been taken out. Put the images in
-  `Z:/psx/ff9/`. Any file you got for those 54 from this extractor holds the wrong song.
+  `psx/ff9/` in your image folder (`GME_IMAGE_PATH`). Any file you got for those 54 from this extractor holds the wrong song.
 
 - [ ] **Is there an FF7 disc image?** (Asked 2026-12-24.) None was found on this machine, so FF7 is the
   one AKAO game with no checks at all, and changes to shared code go into it untested. Put it at
-  `psx/ff7/ff7us-disc1.bin` here or under `Z:/`, or name its path. It is also needed to finish
+  `psx/ff7/ff7us-disc1.bin` here or in your image folder, or name its path. It is also needed to finish
   `gme-8lo.4` (reading songs straight from the FF7 disc).
 
 - [ ] **What should happen to the uncommitted files in this repo?** (Asked 2026-12-25.) About 200 entries
@@ -107,21 +107,17 @@ Paths below that are gitignored exist only on the owner's machine.
   [compression](rfc-vgmtrans-disc-codec-seam.md). Before posting, check that this repo is public, or
   paste the RFCs in, because the links must work for the maintainers. Draft:
 
-  > **Title:** Reading PS1 disc images directly: is there interest?
-  >
-  > I'd like to add loading of raw PS1 disc images, starting with the AKAO games (FF7, FF8, FF9, Chrono
-  > Cross), so songs can be exported without a PSF rip. Before writing much C++ I'd like to know whether
-  > you want this upstream, and settle a few design points that are costly to change later:
-  >
-  > 1. **Many songs from one file.** The existing scanner and matcher should already produce one
-  >    collection per song. What's missing is names. I'd supply titles through `IndexedMetadataHintProvider`,
-  >    as `NDSScanner` does. Is a flat, well-named list acceptable to start with?
-  > 2. **Game-specific compression.** FF7 and FF8 compress their music data. I'd decode it in the loader,
-  >    driven by a small per-game data file, so format scanners stay unchanged. Would you prefer to extend
-  >    the MAME-style JSON or use something separate?
-  > 3. **Scope.** Would you take a generic PS1 disc-image loader as its own PR first?
-  >
-  > Longer write-ups: [link to multi-song RFC], [link to compression RFC].
+  ```markdown
+  **Title:** Reading PS1 disc images directly: is there interest?
+
+  I'd like to add loading of raw PS1 disc images, starting with the AKAO games (FF7, FF8, FF9, Chrono Cross), so songs can be exported without a PSF rip. Before writing much C++ I'd like to know whether you want this upstream, and settle a few design points that are costly to change later:
+
+  1. **Many songs from one file.** The existing scanner and matcher should already produce one collection per song. What's missing is names. I'd supply titles through `IndexedMetadataHintProvider`, as `NDSScanner` does. Is a flat, well-named list acceptable to start with?
+  2. **Game-specific compression.** FF7 and FF8 compress their music data. I'd decode it in the loader, driven by a small per-game data file, so format scanners stay unchanged. Would you prefer to extend the MAME-style JSON or use something separate?
+  3. **Scope.** Would you take a generic PS1 disc-image loader as its own PR first?
+
+  Longer write-ups: [link to multi-song RFC], [link to compression RFC].
+  ```
 
 - [ ] **Open six small pull requests to vgmtrans** (`gme-8lo.6.2` P2, asked 2026-12-25; ~10 minutes.) The branches
   are pushed to your fork. [vgmtrans-akao-prs.md](vgmtrans-akao-prs.md) has a link, title and text for each, in order.
@@ -134,8 +130,9 @@ Paths below that are gitignored exist only on the owner's machine.
   removed upstream in May 2026. The PR now only adds the option to export through a collection, so I
   suggest closing it. Draft:
 
-  > You're right, thanks. I was working from `vgmtrans-cli`, which only exported collections. With the
-  > shell's `sequence export`, a standalone AKAO sequence exports fine, so I don't need this change. Closing.
+  ```markdown
+  You're right, thanks. I was working from `vgmtrans-cli`, which only exported collections. With the shell's `sequence export`, a standalone AKAO sequence exports fine, so I don't need this change. Closing.
+  ```
 
 
 ---

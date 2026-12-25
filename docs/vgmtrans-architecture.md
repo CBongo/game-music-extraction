@@ -2,7 +2,7 @@
 
 > **Purpose & status.** This document maps how [vgmtrans](https://github.com/vgmtrans/vgmtrans)
 > turns a raw game file into a Standard MIDI File, for the slice of the codebase GME cares
-> about as an *oracle/spec*. It is written against the fork at `D:/git/vgmtrans/src/main/`
+> about as an *oracle/spec*. It is written against `src/main/` in the fork clone (`$GME_VGMTRANS`)
 > and lives GME-side on purpose, to keep the fork clean for upstream PRs.
 >
 > **Scope (bounded).** Only the **sequence → MIDI** spine is documented:
@@ -172,7 +172,7 @@ sequence exceed 16 channels by routing groups to multiple MIDI "ports" (`MidiPor
 
 ### 2.1 Key classes → `file:Symbol` → responsibility
 
-All paths are under `D:/git/vgmtrans/src/main/`.
+All paths are under `$GME_VGMTRANS/src/main/`.
 
 | Class / symbol | Anchor | Responsibility |
 |---|---|---|

@@ -6,7 +6,7 @@ collections today, the minimal contract a PS1 disc-image loader must satisfy so 
 target game's disc. Feeds 8lo.3 (disc loader), 8lo.5 (per-game config), 8lo.8
 (multi-song RFC), 8lo.9 (compression-seam RFC).
 
-Validated against the fork at `D:/git/vgmtrans`, branch `akao-optional-sample-collection`
+Validated against the CBongo/vgmtrans fork, branch `akao-optional-sample-collection`
 @ `96840ecb` (upstream-synced; post `vgmtrans-shell` transition, post PSFMetadataHints #907).
 
 ## 1. The pipeline as it exists today
