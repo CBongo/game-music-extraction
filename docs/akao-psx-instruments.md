@@ -8,7 +8,7 @@ Applies to Final Fantasy VIII, Final Fantasy IX and Chrono Cross (CC).
   doesn't cover come from common sets that stay loaded (IDs below 10). Every song's set is on disc 1.
 - Set 0 fills every number it covers with one tiny placeholder sample. The other common sets replace parts of it
   (FF8: set 5, samples 32-63), so look in set 0 last. Until this was fixed on 2026-12-25, those FF8 samples were
-  looked up wrongly. The FF8 figures below are older than that.
+  looked up wrongly.
 - `A1 nn` selects sample `nn` directly.
 - `FE14 nn` selects a key split instrument from the table at `+0x30` (offset relative to that field):
   16 pointers, relative to `+0x20` of the table, to 8-byte regions `sample, lowest key, highest key, ...`,
@@ -39,10 +39,21 @@ Tried on 2026-12-25 and rejected, because wrong names are worse than none:
 
 ## Octaves
 
-Measured pitch against the written note, for the 350 most used melodic samples of each game, by notes
-played: it sounds as written for 79% (FF8), 86% (FF9) and 53% (CC), and an octave lower for 6%, 12% and
-32%. Scores and MIDI files show the game's key, so many CC parts are written an octave above
-what sounds. This is not corrected yet.
+Measured pitch against the written note, for all melodic samples, as a share of the notes played
+(`tools/akao_octaves.py`, 2026-12-25):
+
+| Sounds | FF8 | FF9 | CC |
+|---|---|---|---|
+| as written | 77% | 87% | 54% |
+| an octave lower | 9% | 9% | 30% |
+| an octave higher | 3% | 0.5% | 6% |
+| something else | 6% | 3% | 7% |
+| no clear pitch | 5% | 0.4% | 3% |
+
+Measuring other parts of the sound moves the octave-low share by up to 2 points. "Something else" is
+two octaves off, or an odd interval that may be a wrong measurement. Scores and MIDI files show the game's
+key, so many CC parts are written an octave above what sounds. This is not corrected yet. `--list -12` lists the
+samples that sound an octave low, with the songs that use them.
 
 ## Muted voices
 
