@@ -28,15 +28,18 @@ Paths below that are gitignored exist only on the owner's machine.
 
 ## 1. Listen and look
 
-- [ ] **Do these five MIDI files sound right?** (`gme-9rr`, asked 2026-12-25; ~15 minutes.) They are in
+- [ ] **Do these nine MIDI files sound right?** (`gme-9rr`, asked 2026-12-25; ~20 minutes.) They are in
   `akao/mid/review/` (gitignored). Nothing here has been checked by ear.
-  1. `0C ...` (SD3): do the voices stay in step through both loops? They used to drift apart.
+  1. `0C Little Sweet Cafe` (SD3): do the voices stay in step through both loops? They used to drift apart.
   2. `53 ...` (FF6 "Ending 1"): most of the song used to be missing. Is the order of sections right?
   3. `0E 110 Force Your Way` (FF8), `07 118 Battle 1` (FF9), `49 303 Fates - Gods of Destiny`
      (Chrono Cross): do you hear a sensible drum kit? FF8 and FF9 drum keys look like General MIDI;
      Chrono Cross often doesn't, so expect odd drums there and say how bad it is.
   4. Those three use more than 15 voices, split over two MIDI ports. Does your player or notation
      program keep the ports apart? If it ignores them, voices 16 and up share channels with 1-15.
+  5. `2A Kaeru's Theme`, `2C Bike Chase`, `0C Courage and Pride` (Chrono Trigger) and `0C Oracle`
+     (Secret of Mana): are they in the same key as in the game? The driver's transpose command used to
+     be ignored. In `0C Oracle` only some passages of two voices moved, so listen for clashes.
   - All PSX melodic voices still play as piano; that is `gme-9rr.10`, not a fault to report.
 
 - [ ] **Are these scores something you could put on a music stand?** (`gme-9rr`, asked 2026-12-24;
@@ -96,14 +99,16 @@ Paths below that are gitignored exist only on the owner's machine.
   >
   > Longer write-ups: [link to multi-song RFC], [link to compression RFC].
 
-- [ ] **Nudge vgmtrans PR #914** (`gme-4tn` P2; <https://github.com/vgmtrans/vgmtrans/pull/914>). A
-  maintainer (sykhro) asked on 2026-07-05 whether sequences can't already be exported without a
-  collection. You replied the same day and there has been no answer since (checked 2026-12-25). Draft:
+- [ ] **Decide what to do with vgmtrans PR #914** (`gme-4tn` P2; <https://github.com/vgmtrans/vgmtrans/pull/914>).
+  A maintainer (sykhro) asked on 2026-07-05 whether sequences can't already be exported without a
+  collection. They can: `vgmtrans-shell` loads a lone AKAO sequence and `sequence export <index> <path>`
+  writes the MIDI without needing a collection. The CLI that reported "not a recognized music file" was
+  removed upstream in May 2026. The PR now only adds the option to export through a collection, so I
+  suggest closing it. Draft:
 
-  > Following up on the question above: with a standalone AKAO sequence file, `vgmtrans-cli` on master
-  > reports "not a recognized music file", because it only exports collections and the matcher doesn't form
-  > one without samples. If you'd rather fix that where the CLI exports, instead of in `AkaoMatcher`, I'm
-  > happy to rework this PR. Which would you prefer?
+  > You're right, thanks. I was working from `vgmtrans-cli`, which only exported collections. With the
+  > shell's `sequence export`, a standalone AKAO sequence exports fine, so I don't need this change. Closing.
+
 
 ---
 

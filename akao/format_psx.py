@@ -23,7 +23,7 @@ from ir_events import (
     make_patch_change, make_time_signature, make_loop_start, make_loop_end, make_loop_branch, make_loop_break, make_goto,
     make_vibrato_on, make_vibrato_off, make_tremolo_on, make_tremolo_off,
     make_slur_on, make_slur_off, make_roll_on, make_roll_off,
-    make_staccato, make_utility_duration, make_master_volume, make_volume_multiplier,
+    make_staccato, make_utility_duration, make_fixed_duration, make_transpose, make_master_volume, make_volume_multiplier,
     make_percussion_mode_on, make_percussion_mode_off, make_halt, make_unknown
 )
 
@@ -341,7 +341,7 @@ class AKAOBase(SequenceFormat):
                 # Silently stop - MIDI event limit reached (normal for looping songs)
                 break
 
-            event = state.apply_duration_override(state.ir_events[state.i])
+            event = state.apply_lengths(state.ir_events[state.i])
 
             if event.type == IREventType.NOTE:
                 # Generate MIDI note
@@ -356,7 +356,7 @@ class AKAOBase(SequenceFormat):
                 elif state.perc_key:
                     midi_note = state.perc_key
                 else:
-                    midi_note = (state.octave * 12) + note_num + (state.transpose_octaves * 12)
+                    midi_note = (state.octave + state.transpose_octaves) * 12 + note_num + state.transpose_notes
                 midi_note = max(0, min(127, midi_note))
 
                 # Get state.velocity from event metadata or current state
@@ -614,8 +614,12 @@ class AKAOBase(SequenceFormat):
                 state.staccato_percentage = int(event.value)
                 state.i += 1
 
-            elif event.type == IREventType.UTILITY_DURATION:
-                state.duration_override = int(event.value or 0)
+            elif event.type in (IREventType.UTILITY_DURATION, IREventType.FIXED_DURATION):
+                state.lengths.update(event)
+                state.i += 1
+
+            elif event.type == IREventType.TRANSPOSE:
+                state.apply_transpose(event)
                 state.i += 1
 
             elif event.type == IREventType.MASTER_VOLUME:
@@ -682,7 +686,7 @@ class AKAONewStyle(AKAOBase):
         0xBB: 'Set Sustain Rate Mode',
         0xBC: 'Ping-pong On', 0xBD: 'Ping-pong Depth', 0xBE: 'Ping-pong Off',
         0xBF: 'Set Release Mode',
-        0xC0: 'trance(?) absolute', 0xC1: 'trance(?) relative',
+        0xC0: 'Set Transpose', 0xC1: 'Change Transpose',
         0xC2: 'Reverb On', 0xC3: 'Reverb Off',
         0xC4: 'Noise On', 0xC5: 'Noise Off',
         0xC6: 'FM On', 0xC7: 'FM Off',
@@ -691,8 +695,10 @@ class AKAONewStyle(AKAOBase):
         0xD4: 'Vibrato Active', 0xD5: 'Vibrato Inactive',
         0xD6: 'Tremolo Active', 0xD7: 'Tremolo Inactive',
         0xD8: 'Set Pitch Bend', 0xD9: 'Add Pitch Bend',
+        0xDC: 'Fixed Duration',
         0xDD: 'Vibrato Fade', 0xDE: 'Tremolo Fade',
         0xDF: 'Ping-pong Fade',
+        0xE4: 'Vibrato Rate Fade', 0xE5: 'Tremolo Rate Fade', 0xE6: 'Ping-pong Rate Fade',
         0xFF: 'Halt'
     }
 
@@ -754,25 +760,6 @@ class AKAONewStyle(AKAOBase):
                 0,4,1,1,2,1,1,0,  # 18-1F
             ]
         )
-
-        # Apply overrides
-        self.oplen[0xA0-0xA0] = 1  # halt
-        self.oplen[0xC9-0xA0] = 2  # end repeat
-        self.oplen[0xCA-0xA0] = 1  # repeat always
-        self.oplen[0xCB-0xA0] = 1
-        self.oplen[0xCD-0xA0] = 1  # nop
-        # E3-EF, FF all = 1
-        for i in range(0xE3, 0xF0):
-            if i - 0xA0 < len(self.oplen):
-                self.oplen[i-0xA0] = 1
-        if 0xFF-0xA0 < len(self.oplen):
-            self.oplen[0xFF-0xA0] = 1
-
-        # FE opcode overrides
-        self.fe_oplen[0x06] = 3
-        self.fe_oplen[0x07] = 4
-        self.fe_oplen[0x0e] = 3
-        self.fe_oplen[0x0f] = 1
 
         # Get state defaults from config
         self.default_tempo = config.get('default_tempo', 255)
@@ -1175,6 +1162,15 @@ class AKAONewStyle(AKAOBase):
                         event = make_utility_duration(p_start, operands[0], operands)
                         ir_events.append(event)
 
+                    elif semantic == "fixed_duration":
+                        event = make_fixed_duration(p_start, struct.unpack('b', bytes(operands))[0], operands)
+                        ir_events.append(event)
+
+                    elif semantic in ("transpose_set", "transpose_change"):
+                        event = make_transpose(p_start, struct.unpack('b', bytes(operands))[0],
+                                               semantic == "transpose_change", operands)
+                        ir_events.append(event)
+
                     elif semantic == "set_octave":
                         octave = operands[0]
                         event = make_octave_set(p_start, octave, operands)
@@ -1569,6 +1565,10 @@ class AKAOFF7(AKAOBase):
                     ir_events.append(make_patch_change(p-oplen, operands[0], 0, 0))
                 elif cmd == 0xA2 and operands:  # Utility duration
                     ir_events.append(make_utility_duration(p-oplen, operands[0]))
+                elif cmd == 0xDC and operands:  # Fixed duration
+                    ir_events.append(make_fixed_duration(p-oplen, struct.unpack('b', bytes(operands))[0], operands))
+                elif cmd in (0xC0, 0xC1) and operands:  # Set/change transpose
+                    ir_events.append(make_transpose(p-oplen, struct.unpack('b', bytes(operands))[0], cmd == 0xC1, operands))
                 elif cmd == 0xA3 and operands:  # Track vol (CC7)
                     ir_events.append(make_volume(p-oplen, operands[0] / 127.0, operands))
                 elif cmd == 0xA5 and operands:  # Set octave

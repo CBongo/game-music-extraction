@@ -280,7 +280,8 @@ class SNESUnified(SequenceFormat):
                 'params': op_config.get('params', 0),
                 'value_param': op_config.get('value_param', 0),
                 'handler': op_config.get('handler', None),
-                'restore_octave': op_config.get('restore_octave', False)
+                'restore_octave': op_config.get('restore_octave', False),
+                'steps_per_semitone': op_config.get('steps_per_semitone', 1)
             }
 
         return dispatch
@@ -773,7 +774,7 @@ class SNESUnified(SequenceFormat):
             if state.i < 0 or state.i >= len(state.ir_events):
                 print(f"WARNING: Track {start_voice_num} invalid event index {state.i}, stopping")
                 break
-            event = state.apply_duration_override(state.ir_events[state.i])
+            event = state.apply_lengths(state.ir_events[state.i])
 
             if event.type == IREventType.NOTE:
                 # Extract state from metadata (stored in pass 1)
@@ -785,7 +786,7 @@ class SNESUnified(SequenceFormat):
                 # Calculate MIDI note
                 assert event.note_num is not None, "NOTE event must have note_num"
                 assert event.duration is not None, "NOTE event must have duration"
-                midi_note = 12 * (state.octave + state.transpose_octaves) + event.note_num
+                midi_note = 12 * (state.octave + state.transpose_octaves) + event.note_num + state.transpose_notes
 
                 # Check if we're in percussion mode
                 if state.perc_key:
@@ -1057,8 +1058,12 @@ class SNESUnified(SequenceFormat):
                 state.staccato_percentage = int(event.value)
                 state.i += 1
 
-            elif event.type == IREventType.UTILITY_DURATION:
-                state.duration_override = int(event.value or 0)
+            elif event.type in (IREventType.UTILITY_DURATION, IREventType.FIXED_DURATION):
+                state.lengths.update(event)
+                state.i += 1
+
+            elif event.type == IREventType.TRANSPOSE:
+                state.apply_transpose(event)
                 state.i += 1
 
             elif event.type == IREventType.MASTER_VOLUME:
@@ -1631,6 +1636,11 @@ class SNESUnified(SequenceFormat):
                     # Decrement octave
                     octave -= 1
                     event = make_octave_dec(p)
+                    ir_events.append(event)
+
+                elif semantic in ("transpose_set", "transpose_change") and len(operands) >= 1:
+                    amount = struct.unpack('b', bytes(operands[:1]))[0] / op_info['steps_per_semitone']
+                    event = make_transpose(p, amount, semantic == "transpose_change", operands)
                     ir_events.append(event)
 
                 elif semantic == "volume" and len(operands) >= 1:

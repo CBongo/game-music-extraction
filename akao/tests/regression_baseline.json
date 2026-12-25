@@ -1,7 +1,34 @@
 {
+ "chrono_cross/14": {
+  "ir": [
+   "efc79ac4090570c2"
+  ],
+  "mid": [
+   "cdf433b0837cb88b"
+  ],
+  "musicxml": [
+   "8bf1253e14264579"
+  ],
+  "score": [
+   {
+    "measures": 53,
+    "notes": 172,
+    "repeats": 0,
+    "rests": 282,
+    "ties": 193,
+    "tuplets": 24
+   }
+  ],
+  "txt": [
+   "627d4c9b989627ab"
+  ],
+  "warnings": [
+   "WARNING: MusicXML 14: 1 notes too short or duplicated, left out of the score"
+  ]
+ },
  "chrono_cross/18": {
   "ir": [
-   "e51fffbddd3df6ee"
+   "2265ddbfc9a001d1"
   ],
   "mid": [
    "6f4884ef00c6ab31"
@@ -26,7 +53,7 @@
  },
  "ct/15": {
   "ir": [
-   "bf410ea78bc019b7"
+   "3741fb546cdeb619"
   ],
   "mid": [
    "0d591266204bca65"
@@ -46,6 +73,31 @@
   ],
   "txt": [
    "73b2232213e0def2"
+  ],
+  "warnings": []
+ },
+ "ct/2A": {
+  "ir": [
+   "2bc841c2ed5b53d0"
+  ],
+  "mid": [
+   "4c8a322cc49346ed"
+  ],
+  "musicxml": [
+   "2651aef0bb510527"
+  ],
+  "score": [
+   {
+    "measures": 17,
+    "notes": 757,
+    "repeats": 1,
+    "rests": 452,
+    "ties": 7,
+    "tuplets": 322
+   }
+  ],
+  "txt": [
+   "606920b3d5277047"
   ],
   "warnings": []
  },
@@ -76,7 +128,7 @@
  },
  "ff3/06": {
   "ir": [
-   "e82ddcce9fb1220f"
+   "3aa31aa47f21b5a3"
   ],
   "mid": [
    "888fdc27cfc3b7b1"
@@ -101,7 +153,7 @@
  },
  "ff3/53": {
   "ir": [
-   "5802fcd4d7b5b10b"
+   "7bc05ea5ed8fff3b"
   ],
   "mid": [
    "548e23e8c998b027"
@@ -176,7 +228,7 @@
  },
  "ff9/01": {
   "ir": [
-   "b1374504993099f8"
+   "677e990bb8573fbf"
   ],
   "mid": [
    "e46a0b81d670d13c"
@@ -199,9 +251,36 @@
   ],
   "warnings": []
  },
+ "ff9/03": {
+  "ir": [
+   "777ebdb89da5e15a"
+  ],
+  "mid": [
+   "1bec95482bdc3ac0"
+  ],
+  "musicxml": [
+   "78fe5c854f905dc0"
+  ],
+  "score": [
+   {
+    "measures": 43,
+    "notes": 793,
+    "repeats": 1,
+    "rests": 769,
+    "ties": 220,
+    "tuplets": 4
+   }
+  ],
+  "txt": [
+   "0c4518789b0d5c14"
+  ],
+  "warnings": [
+   "WARNING: MusicXML 03: 2 notes too short or duplicated, left out of the score"
+  ]
+ },
  "ff9/2E": {
   "ir": [
-   "0f2ab7b5c747832b"
+   "d8e807955b16f6d1"
   ],
   "mid": [
    "a969803ccd4513b6"
@@ -276,7 +355,7 @@
  },
  "som/10": {
   "ir": [
-   "9d1e54ff5b4f52ff"
+   "47f62d410b7c886b"
   ],
   "mid": [
    "2cfd68e5f343249d"

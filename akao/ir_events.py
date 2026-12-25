@@ -49,6 +49,8 @@ class IREventType(Enum):
     GAIN = "gain"
     STACCATO = "staccato"
     UTILITY_DURATION = "utility_duration"
+    FIXED_DURATION = "fixed_duration"  # Length for all following notes (PSX)
+    TRANSPOSE = "transpose"
     MASTER_VOLUME = "master_volume"
     VOLUME_MULTIPLIER = "volume_multiplier"
     ECHO_VOLUME = "echo_volume"
@@ -536,6 +538,32 @@ def make_utility_duration(offset: int, duration: int, operands: Optional[List[in
         offset=offset,
         value=duration,
         operands=operands or []
+    )
+
+
+def make_fixed_duration(offset: int, delta: int, operands: Optional[List[int]] = None) -> IREvent:
+    """Create a fixed duration event.
+
+    All following notes, ties and rests last as long as the previous one plus delta (in
+    native ticks). A delta of 0 goes back to the lengths in the sequence.
+    """
+    return IREvent(
+        type=IREventType.FIXED_DURATION,
+        offset=offset,
+        value=delta,
+        operands=operands or []
+    )
+
+
+def make_transpose(offset: int, semitones: float, relative: bool = False,
+                   operands: Optional[List[int]] = None) -> IREvent:
+    """Create a transpose event, which sets or (if relative) changes the track's transposition."""
+    return IREvent(
+        type=IREventType.TRANSPOSE,
+        offset=offset,
+        value=semitones,
+        operands=operands or [],
+        metadata={'relative': relative}
     )
 
 

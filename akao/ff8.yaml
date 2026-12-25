@@ -38,24 +38,24 @@ opcodes:
   0xFE0B: {semantic: "unknown", params: 4}
   0xFE0C: {semantic: "unknown", params: 2}
   0xFE0D: {semantic: "unknown", params: 0}
-  0xFE0E: {semantic: "call_sub", params: 2}
-  0xFE0F: {semantic: "return_sub", params: 0}
+  0xFE0E: {semantic: "unknown", params: 1}  # Not a call as in the later games
+  0xFE0F: {semantic: "unknown", params: 2}  # Not a return as in the later games
   0xFE10: {semantic: "set_next_avail_pv", params: 1}
   0xFE11: {semantic: "clear_next_avail_pv", params: 0}
-  0xFE12: {semantic: "unknown", params: 0}
-  0xFE13: {semantic: "unknown", params: 0}
+  0xFE12: {semantic: "unknown", params: 2}
+  0xFE13: {semantic: "halt", params: 0}  # Unused; ends the track
   0xFE14: {semantic: "patch_change", params: 1}
   0xFE15: {semantic: "time_signature", params: 2}
   0xFE16: {semantic: "measure_number", params: 2}
-  0xFE17: {semantic: "unknown", params: 0}
-  0xFE18: {semantic: "unknown", params: 0}
+  0xFE17: {semantic: "unknown", params: 1}
+  0xFE18: {semantic: "unknown", params: 2}
   0xFE19: {semantic: "unknown", params: 3}
   0xFE1A: {semantic: "unknown", params: 0}
   0xFE1B: {semantic: "unknown", params: 0}
   0xFE1C: {semantic: "unknown", params: 1}
   0xFE1D: {semantic: "unknown", params: 0}
   0xFE1E: {semantic: "unknown", params: 0}
-  0xFE1F: {semantic: "unknown", params: 0}
+  0xFE1F: {semantic: "halt", params: 0}  # Unused; ends the track
 
   # Single-byte opcodes 0xA0-0xFF
   # Notes (0x00-0x9F, 0xF0-0xFD) handled separately
@@ -91,8 +91,8 @@ opcodes:
   0xBD: {semantic: "unknown", params: 1}
   0xBE: {semantic: "pingpong_off", params: 0}
   0xBF: {semantic: "set_release_mode", params: 1}
-  0xC0: {semantic: "transpose", params: 1}
-  0xC1: {semantic: "transpose_relative", params: 1}
+  0xC0: {semantic: "transpose_set", params: 1}
+  0xC1: {semantic: "transpose_change", params: 1}
   0xC2: {semantic: "reverb_on", params: 0}
   0xC3: {semantic: "reverb_off", params: 0}
   0xC4: {semantic: "noise_on", params: 0}
@@ -115,30 +115,30 @@ opcodes:
   0xD5: {semantic: "vibrato_inactive", params: 0}
   0xD6: {semantic: "tremolo_active", params: 0}
   0xD7: {semantic: "tremolo_inactive", params: 0}
-  0xD8: {semantic: "unknown", params: 1}
-  0xD9: {semantic: "unknown", params: 1}
+  0xD8: {semantic: "pitch_bend", params: 1}
+  0xD9: {semantic: "pitch_bend_add", params: 1}
   0xDA: {semantic: "unknown", params: 1}
   0xDB: {semantic: "unknown", params: 0}
-  0xDC: {semantic: "unknown", params: 1}
+  0xDC: {semantic: "fixed_duration", params: 1}
   0xDD: {semantic: "unknown", params: 2}
   0xDE: {semantic: "unknown", params: 2}
   0xDF: {semantic: "unknown", params: 2}
   0xE0: {semantic: "unknown", params: 0}
-  0xE1: {semantic: "unknown", params: 0}
-  0xE2: {semantic: "unknown", params: 0}
-  0xE3: {semantic: "unknown", params: 0}
-  0xE4: {semantic: "unknown", params: 0}
-  0xE5: {semantic: "unknown", params: 0}
-  0xE6: {semantic: "unknown", params: 0}
-  0xE7: {semantic: "unknown", params: 0}
-  0xE8: {semantic: "unknown", params: 0}
-  0xE9: {semantic: "unknown", params: 0}
-  0xEA: {semantic: "unknown", params: 0}
-  0xEB: {semantic: "unknown", params: 0}
-  0xEC: {semantic: "unknown", params: 0}
-  0xED: {semantic: "unknown", params: 0}
-  0xEE: {semantic: "unknown", params: 0}
-  0xEF: {semantic: "unknown", params: 0}
+  0xE1: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xE2: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xE3: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xE4: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xE5: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xE6: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xE7: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xE8: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xE9: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xEA: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xEB: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xEC: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xED: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xEE: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xEF: {semantic: "halt", params: 0}  # Unused; ends the track
   0xF0: {semantic: "unknown", params: 0}
   0xF1: {semantic: "unknown", params: 0}
   0xF2: {semantic: "unknown", params: 0}

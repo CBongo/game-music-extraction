@@ -267,7 +267,7 @@ class SequenceFormat(ABC):
         """
         tracks = all_track_data['tracks']
         time_now = 0
-        override = 0  # Pending utility duration
+        lengths = NoteLengths()
         arrival: Dict[Tuple[int, int], int] = {}  # Time each event was first reached
         loops = self._new_loop_state()
         pos = (voice_num, 0)
@@ -282,10 +282,9 @@ class SequenceFormat(ABC):
             if event.type not in self.CONTROL_FLOW:
                 if event.is_note_event():
                     assert event.duration is not None
-                    time_now += override or event.duration
-                    override = 0
-                elif event.type == IREventType.UTILITY_DURATION:
-                    override = int(event.value or 0)
+                    time_now += lengths.take(event.duration)
+                else:
+                    lengths.update(event)
                 pos = (voice, i + 1)
                 continue
 
@@ -695,6 +694,29 @@ class SongMetadata:
 
 
 @dataclass
+class NoteLengths:
+    """Tracks the commands that override the lengths given with notes, ties and rests."""
+    once: int = 0  # For the next note only (0 = none)
+    fixed: int = 0  # For all notes until changed (0 = none)
+    last: int = 0
+
+    def update(self, event: IREvent) -> None:
+        """Execute an event if it is a length command."""
+        if event.type == IREventType.UTILITY_DURATION:
+            self.once = self.last = int(event.value or 0)
+            self.fixed = 0
+        elif event.type == IREventType.FIXED_DURATION:
+            delta = int(event.value or 0)
+            self.fixed = max(1, min(255, self.last + delta)) if delta else 0
+
+    def take(self, duration: int) -> int:
+        """Get the playing length of the next note, given its length in the sequence."""
+        self.last = self.fixed or self.once or duration
+        self.once = 0
+        return self.last
+
+
+@dataclass
 class Pass2State:
     """Mutable state for Pass 2 MIDI event generation.
 
@@ -722,7 +744,8 @@ class Pass2State:
     current_pan: int = 64
     perc_key: int = 0  # Drum key of the current patch (0 = melodic)
     percussion_mode: bool = False  # PSX drum kit mode: the note number selects a drum
-    transpose_octaves: int = 0
+    transpose_octaves: int = 0  # From the patch map
+    transpose_semitones: float = 0.0  # From the sequence
 
     # Volume state (mutable) - NORMALIZED TO FLOAT (1.0 = normal)
     master_volume: float = 1.0
@@ -738,7 +761,7 @@ class Pass2State:
     slur_enabled: bool = False
     roll_enabled: bool = False
     staccato_percentage: int = 100
-    duration_override: int = 0  # One-shot length for the next note, tie or rest (0 = none)
+    lengths: 'NoteLengths' = field(default_factory=lambda: NoteLengths())
     gate_time: int = 2  # Native ticks before full duration when note-off happens
 
     # Execution state (mutable)
@@ -750,12 +773,23 @@ class Pass2State:
     # References (immutable) - set during initialization
     ir_events: List[IREvent] = field(default_factory=list)
 
-    def apply_duration_override(self, event: IREvent) -> IREvent:
-        """Give a note, tie or rest the pending utility duration, if there is one.
+    def apply_lengths(self, event: IREvent) -> IREvent:
+        """Give a note, tie or rest its playing length.
 
-        This has to happen during playback: before a loop start it affects the first play only.
+        This has to happen during playback: before a loop start, a length command affects
+        the first play only.
         """
-        if self.duration_override and event.is_note_event():
-            event = replace(event, duration=self.duration_override)
-            self.duration_override = 0
+        if event.is_note_event():
+            assert event.duration is not None, "Note events must have duration"
+            event = replace(event, duration=self.lengths.take(event.duration))
         return event
+
+    def apply_transpose(self, event: IREvent) -> None:
+        """Execute a TRANSPOSE event."""
+        semitones = float(event.value or 0)
+        self.transpose_semitones = semitones + (self.transpose_semitones if event.metadata['relative'] else 0)
+
+    @property
+    def transpose_notes(self) -> int:
+        """Sequence transposition, rounded to a whole semitone."""
+        return math.floor(self.transpose_semitones + 0.5)

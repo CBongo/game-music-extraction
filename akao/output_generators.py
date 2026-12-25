@@ -145,7 +145,7 @@ def dump_ir_to_text(song, track_data: Dict, loop_analysis: Dict) -> str:
 
         # Dump IR events
         for idx, event in enumerate(ir_events):
-            parts = [f"[{idx:03d}] @0x{event.offset:04X} {event.type.name:15s}"]
+            parts = [f"[{idx:03d}] @0x{event.offset:04X} {event.type.name + ' ':15s}"]
 
             # Add event-specific fields
             if event.type == IREventType.NOTE:
@@ -165,8 +165,12 @@ def dump_ir_to_text(song, track_data: Dict, loop_analysis: Dict) -> str:
             elif event.type == IREventType.TEMPO:
                 parts.append(f"value={event.value}")
 
-            elif event.type in (IREventType.OCTAVE_SET, IREventType.VOLUME, IREventType.PAN):
+            elif event.type in (IREventType.OCTAVE_SET, IREventType.VOLUME, IREventType.PAN,
+                                IREventType.UTILITY_DURATION, IREventType.FIXED_DURATION):
                 parts.append(f"value={event.value}")
+
+            elif event.type == IREventType.TRANSPOSE:
+                parts.append(f"value={event.value} relative={event.metadata['relative']}")
 
             elif event.type in (IREventType.VOLUME_FADE, IREventType.PAN_FADE, IREventType.TEMPO_FADE):
                 parts.append(f"dur={event.duration} target={event.value}")

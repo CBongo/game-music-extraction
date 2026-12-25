@@ -46,18 +46,18 @@ opcodes:
   # Fill out rest of FE range with unknowns
   0xFE0A: {semantic: "unknown", params: 1}
   0xFE0B: {semantic: "unknown", params: 4}
-  0xFE0C: {semantic: "unknown", params: 0}
-  0xFE0D: {semantic: "unknown", params: 0}
-  0xFE13: {semantic: "unknown", params: 0}
-  0xFE17: {semantic: "unknown", params: 0}
-  0xFE18: {semantic: "unknown", params: 0}
+  0xFE0C: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xFE0D: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xFE13: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xFE17: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xFE18: {semantic: "halt", params: 0}  # Unused; ends the track
   0xFE19: {semantic: "unknown", params: 3}
   0xFE1A: {semantic: "unknown", params: 0}
   0xFE1B: {semantic: "unknown", params: 0}
   0xFE1C: {semantic: "unknown", params: 1}
   0xFE1D: {semantic: "unknown", params: 0}
   0xFE1E: {semantic: "unknown", params: 0}
-  0xFE1F: {semantic: "unknown", params: 0}
+  0xFE1F: {semantic: "halt", params: 0}  # Unused; ends the track
 
   # Single-byte opcodes - comprehensive union from all PSX games
   # Notes are 0x00-0x9F (handled separately via note_divisor)
@@ -93,8 +93,8 @@ opcodes:
   0xBD: {semantic: "pingpong_depth", params: 1}           # FF7/CC
   0xBE: {semantic: "pingpong_off", params: 0}
   0xBF: {semantic: "set_release_mode", params: 1}
-  0xC0: {semantic: "trance_absolute", params: 1}          # FF7/CC
-  0xC1: {semantic: "trance_relative", params: 1}          # FF7/CC
+  0xC0: {semantic: "transpose_set", params: 1}
+  0xC1: {semantic: "transpose_change", params: 1}
   0xC2: {semantic: "reverb_on", params: 0}
   0xC3: {semantic: "reverb_off", params: 0}
   0xC4: {semantic: "noise_on", params: 0}
@@ -117,30 +117,30 @@ opcodes:
   0xD5: {semantic: "vibrato_inactive", params: 0}
   0xD6: {semantic: "tremolo_active", params: 0}
   0xD7: {semantic: "tremolo_inactive", params: 0}
-  0xD8: {semantic: "pitch_bend_set", params: 1}           # FF7/CC
-  0xD9: {semantic: "pitch_bend_add", params: 1}           # FF7/CC
+  0xD8: {semantic: "pitch_bend", params: 1}
+  0xD9: {semantic: "pitch_bend_add", params: 1}
   0xDA: {semantic: "unknown", params: 1}
   0xDB: {semantic: "unknown", params: 0}
-  0xDC: {semantic: "unknown", params: 1}
+  0xDC: {semantic: "fixed_duration", params: 1}
   0xDD: {semantic: "vibrato_fade", params: 2}             # FF7/CC
   0xDE: {semantic: "tremolo_fade", params: 2}             # FF7/CC
   0xDF: {semantic: "pingpong_fade", params: 2}            # FF7/CC
   0xE0: {semantic: "unknown", params: 0}
   0xE1: {semantic: "unknown", params: 1}
   0xE2: {semantic: "unknown", params: 0}
-  0xE3: {semantic: "unknown", params: 0}
-  0xE4: {semantic: "unknown", params: 0}
-  0xE5: {semantic: "unknown", params: 0}
-  0xE6: {semantic: "unknown", params: 0}
-  0xE7: {semantic: "unknown", params: 0}
-  0xE8: {semantic: "unknown", params: 0}
-  0xE9: {semantic: "unknown", params: 0}
-  0xEA: {semantic: "unknown", params: 0}
-  0xEB: {semantic: "unknown", params: 0}
-  0xEC: {semantic: "unknown", params: 0}
-  0xED: {semantic: "unknown", params: 0}
-  0xEE: {semantic: "unknown", params: 0}
-  0xEF: {semantic: "unknown", params: 0}
+  0xE3: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xE4: {semantic: "unknown", params: 2}  # Vibrato rate fade
+  0xE5: {semantic: "unknown", params: 2}  # Tremolo rate fade
+  0xE6: {semantic: "unknown", params: 2}  # Pan LFO rate fade
+  0xE7: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xE8: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xE9: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xEA: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xEB: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xEC: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xED: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xEE: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xEF: {semantic: "halt", params: 0}  # Unused; ends the track
   0xF0: {semantic: "unknown", params: 0}
   0xF1: {semantic: "unknown", params: 0}
   0xF2: {semantic: "unknown", params: 0}

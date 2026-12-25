@@ -27,7 +27,7 @@ BASELINE = Path(__file__).with_name('regression_baseline.json')
 
 # config -> (image path below an image folder, song ids)
 GAMES = {
-    'ct': ('snes/ct/chrono.smc', [0x15]),
+    'ct': ('snes/ct/chrono.smc', [0x15, 0x2A]),
     'ff2': ('snes/ff2/ff2.smc', [0x0D]),
     'ff3': ('snes/ff3/f_fan3.fig', [0x06, 0x53]),
     'ff5': ('snes/ff5/ff5e.smc', [0x2B]),
@@ -35,8 +35,8 @@ GAMES = {
     'sd3': ('snes/sd3/seiken3e.smc', [0x0C]),
     'ff7': ('psx/ff7/ff7us-disc1.bin', [0x08]),
     'ff8': ('psx/ff8/FF8_DISC1.BIN', [0x1B]),
-    'ff9': ('psx/ff9/ff9_disc1.bin', [0x01, 0x2E]),
-    'chrono_cross': ('psx/cc/CHRONOCROSS1.BIN', [0x18]),
+    'ff9': ('psx/ff9/ff9_disc1.bin', [0x01, 0x03, 0x2E]),
+    'chrono_cross': ('psx/cc/CHRONOCROSS1.BIN', [0x14, 0x18]),
 }
 
 

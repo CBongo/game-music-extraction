@@ -74,7 +74,7 @@ opcodes:
   0xCC: {semantic: "nop"}             # Pitch modulation off (SPC hardware - skip)
   0xCD: {semantic: "nop"}             # Jump to SFX (sound effects - skip)
   0xCE: {semantic: "nop"}             # Jump to SFX (sound effects - skip)
-  0xCF: {semantic: "nop"}             # Set detune (fine tuning - skip for MIDI)
+  0xCF: {semantic: "transpose_set", steps_per_semitone: 16}  # Set pitch offset; shares its variable with EC/ED
   0xD0: {semantic: "halt_or_loop"}    # End/Return/Goto (converts to GOTO if preceded by LOOP_MARK)
   0xD1: {semantic: "tempo"}           # Set tempo
   0xD2: {semantic: "loop_start"}      # Begin repeat (variant 1)
@@ -103,8 +103,8 @@ opcodes:
   0xE9: {semantic: "nop"}             # Ping-pong mode (not implemented in Perl)
   0xEA: {semantic: "nop"}             # Restart ping-pong (not implemented in Perl)
   0xEB: {semantic: "nop"}             # Ping-pong off (not implemented in Perl)
-  0xEC: {semantic: "nop"}             # Set detune (fine tuning - skip for MIDI)
-  0xED: {semantic: "nop"}             # Change detune (fine tuning - skip for MIDI)
+  0xEC: {semantic: "transpose_set", steps_per_semitone: 4}  # Set pitch offset
+  0xED: {semantic: "transpose_change", steps_per_semitone: 4}  # Change pitch offset
   0xEE: {semantic: "percussion_mode_on"}   # Percussion mode on
   0xEF: {semantic: "percussion_mode_off"}  # Percussion mode off
   0xF0: {semantic: "vibrato_on"}      # Vibrato on
