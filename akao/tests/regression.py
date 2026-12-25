@@ -29,9 +29,9 @@ BASELINE = Path(__file__).with_name('regression_baseline.json')
 GAMES = {
     'ct': ('snes/ct/chrono.smc', [0x15]),
     'ff2': ('snes/ff2/ff2.smc', [0x0D]),
-    'ff3': ('snes/ff3/f_fan3.fig', [0x06]),
+    'ff3': ('snes/ff3/f_fan3.fig', [0x06, 0x53]),
     'ff5': ('snes/ff5/ff5e.smc', [0x2B]),
-    'som': ('snes/som/som1.smc', [0x0D]),
+    'som': ('snes/som/som1.smc', [0x0D, 0x10]),
     'sd3': ('snes/sd3/seiken3e.smc', [0x0C]),
     'ff7': ('psx/ff7/ff7us-disc1.bin', [0x08]),
     'ff8': ('psx/ff8/FF8_DISC1.BIN', [0x1B]),
@@ -46,7 +46,7 @@ def check_score(path: Path) -> dict:
     Returns:
         Counts of measures, notes (tied notes counted once), ties, rests and tuplets
     """
-    counts = dict.fromkeys(('measures', 'notes', 'ties', 'rests', 'tuplets'), 0)
+    counts = dict.fromkeys(('measures', 'notes', 'ties', 'rests', 'tuplets', 'repeats'), 0)
     lengths = None
     for part in ET.parse(path).getroot().findall('part'):
         part_lengths = []
@@ -91,6 +91,10 @@ def check_score(path: Path) -> dict:
             raise ValueError(f"{path.name} {part.get('id')}: tie never ends")
         if lengths not in (None, part_lengths):
             raise ValueError(f"{path.name} {part.get('id')}: bars differ from the first part")
+        repeats = [r.get('direction') for r in part.findall('measure/barline/repeat')]
+        if repeats not in ([], ['forward', 'backward']):
+            raise ValueError(f"{path.name} {part.get('id')}: unbalanced repeats {repeats}")
+        counts['repeats'] = len(repeats) // 2
         lengths = part_lengths
         counts['measures'] = len(part_lengths)
     return counts

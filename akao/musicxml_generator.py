@@ -10,9 +10,9 @@ import sys
 import xml.etree.ElementTree as ET
 from bisect import bisect_right
 from collections import Counter, defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 from output_generators import MidiGenerator
 
@@ -26,6 +26,8 @@ TRIPLET = {ticks * 2 // 3: value for ticks, value in STRAIGHT.items() if ticks %
 
 # Major scale position of each pitch class on the line of fifths (C = 0)
 STEPS = 'FCGDAEB'
+
+SHIFT = 8  # Echo voices and some loops run up to this many ticks late
 
 # GM drum note -> (display step, display octave, x notehead)
 DRUM_DISPLAY = {
@@ -44,6 +46,8 @@ class Measure:
     beats: int
     beat_type: int
     new_metre: bool
+    repeat_start: bool = False
+    repeat_end: bool = False
     cell: int = 0  # Unit that is either straight or a triplet
     group: int = 0  # Beamed beat; short notes don't cross it
 
@@ -107,6 +111,54 @@ def build_measures(signatures: List[Tuple[int, int, int]], end: int) -> List[Mea
     return measures
 
 
+def find_repeat(parts: List[Part], measures: List[Measure], intro: int, loop: int,
+                voice_loops: List[Tuple[int, int]]) -> Optional[Tuple[int, int]]:
+    """Find where the song loop can be written with repeat barlines.
+
+    Compares the two loops that were played, so it only succeeds if all voices repeat together.
+
+    Args:
+        parts: Parts with unquantized notes covering the intro and two loops
+        measures: Bars covering the same time
+        intro: Intro time of the longest voice
+        loop: Loop time of the longest voice
+        voice_loops: (intro, loop) time of every looping voice that has notes
+
+    Returns:
+        (start, end) of the repeated section, or None. The start is a barline; the end
+        is not when the metre is unknown, which leaves the last bar short.
+    """
+    if loop < QUARTER * 4 or any(loop % length for _, length in voice_loops):
+        return None
+
+    # Find where both loops become the same. Playback stops after the second one, which
+    # cuts notes held into the next loop, so ignore how long those last.
+    stop = intro + loop
+    begin = max((start for start, _ in voice_loops), default=intro)
+    for part in parts:
+        first = {(start, min(end, stop), pitch) for start, end, pitch in part.notes if start < stop}
+        second = {(start - loop, min(end - loop, stop), pitch) for start, end, pitch in part.notes if start >= loop}
+        begin = max([begin] + [note[0] + 1 for note in first ^ second])
+    if begin > intro + loop // 2:
+        return None
+
+    def held(time: int) -> Set[Tuple[int, int, int]]:
+        """Notes sounding across a time, relative to it."""
+        return {(idx, end - time, pitch) for idx, part in enumerate(parts)
+                for start, end, pitch in part.notes if start < time - SHIFT and end > time + SHIFT}
+
+    bars = [m.start for m in measures if begin - SHIFT <= m.start < stop]
+    usable = [(bar, len(held(bar))) for bar in bars if held(bar) == held(bar + loop)]
+    if not usable:
+        return None
+    # Prefer a barline nearby that no note is held across
+    start = next((bar for bar, count in usable[:4] if not count), usable[0][0])
+    length = round(loop / 48) * 48
+    if abs(length - loop) > SHIFT:
+        length = round(loop / 12) * 12
+    return start, start + length
+
+
 def choose_grid(points: List[int], cell: int) -> Tuple[int, bool, int]:
     """Pick the simplest grid that fits the note boundaries inside one cell.
 
@@ -116,7 +168,7 @@ def choose_grid(points: List[int], cell: int) -> Tuple[int, bool, int]:
 
     Returns:
         Tuple of (grid step in ticks, True if it is a triplet grid, shift of the
-        notes against the grid). Echo voices and some loops run a few ticks late.
+        notes against the grid)
     """
     grids = [(1, 0), (2, 0), (3, 1), (4, 1), (6, 3), (8, 3), (12, 6), (16, 12)]
     if cell not in (24, 48, 96):  # Remainder of a bar cut short by a new metre
@@ -127,7 +179,7 @@ def choose_grid(points: List[int], cell: int) -> Tuple[int, bool, int]:
         step = cell // divisor
         if step < 6:
             continue
-        for shift in range(-8, 9):
+        for shift in range(-SHIFT, SHIFT + 1):
             errors = (abs(p - shift - round((p - shift) / step) * step) for p in points)
             cost = penalty + abs(shift) / 2 + sum(errors)
             if best is None or cost < best[0]:
@@ -173,6 +225,8 @@ def quantize(part: Part, measures: List[Measure]) -> int:
     used = set()
     for start, end, pitch in part.notes:
         first, last = snap(start), snap(end)
+        if first == final:
+            continue  # Early first note of the next loop, already written at the repeat
         if last <= first:
             dropped += 1
             continue
@@ -325,27 +379,35 @@ class MusicXmlGenerator:
             output_path: Path to write MusicXML file
         """
         # Same target as MIDI generation: intro + 2 loops of the longest track
-        target_time = loop_analysis['longest_intro_time'] + 2 * loop_analysis['longest_loop_time']
+        intro, loop = loop_analysis['longest_intro_time'], loop_analysis['longest_loop_time']
+        target_time = intro + 2 * loop
 
         parsed_tracks = []
         for voice_num in sorted(track_data['tracks'].keys()):
-            track_data['tracks'][voice_num]['loop_info'] = \
-                loop_analysis['tracks'][voice_num]['loop_info']
             events = self.format_handler._parse_track_pass2(track_data, voice_num, target_time)
             parsed_tracks.append({'voice_num': voice_num, 'events': events})
 
         parts = self._make_parts(parsed_tracks)
         all_events = [e for t in parsed_tracks for e in t['events']]
         end = max((note[1] for part in parts for note in part.notes), default=0)
-        measures = build_measures([(e['time'], e['beats'], e['beat_type'])
-                                   for e in all_events if e['type'] == 'time_signature'], end)
+        signatures = [(e['time'], e['beats'], e['beat_type']) for e in all_events if e['type'] == 'time_signature']
+        tempos = self._tempo_marks([(e['time'], e['tempo']) for e in all_events if e['type'] == 'tempo'])
+        measures = build_measures(signatures, end)
+
+        # Native ticks to MIDI ticks
+        voice_loops = [(info['intro_time'] * 2, info['loop_time'] * 2)
+                       for track in parsed_tracks if any(e['type'] == 'note' for e in track['events'])
+                       for info in [loop_analysis['tracks'][track['voice_num']]['loop_info']]
+                       if info['loop_time']]
+        repeat = find_repeat(parts, measures, intro * 2, loop * 2, voice_loops)
+        if repeat:
+            measures, tempos = self._apply_repeat(parts, signatures, tempos, *repeat)
         dropped = sum(quantize(part, measures) for part in parts)
         parts = [part for part in parts if part.voices]
         if dropped:
             print(f"WARNING: MusicXML {song.id:02X}: {dropped} notes too short or duplicated, "
                   f"left out of the score", file=sys.stderr)
         key = estimate_key(parts)
-        tempos = self._tempo_marks([(e['time'], e['tempo']) for e in all_events if e['type'] == 'tempo'])
 
         root = ET.Element('score-partwise', version='3.1')
         title = song.title if getattr(song, 'title', None) else f"AKAO_{song.id:02X}"
@@ -372,6 +434,37 @@ class MusicXmlGenerator:
 
         ET.indent(root, '  ')
         ET.ElementTree(root).write(output_path, encoding='utf-8', xml_declaration=True)
+
+    @staticmethod
+    def _apply_repeat(parts: List[Part], signatures: List[Tuple[int, int, int]], tempos: List[Tuple[int, int]],
+                      start: int, end: int) -> Tuple[List[Measure], List[Tuple[int, int]]]:
+        """Cut the song after the first loop and mark the repeated section.
+
+        Shortens the notes of the parts in place.
+
+        Returns:
+            Measures and tempo marks of the shortened song
+        """
+        for part in parts:
+            part.notes = [(s, min(e, end), pitch) for s, e, pitch in part.notes if s < end]
+
+        measures = build_measures([s for s in signatures if s[0] < end - SHIFT], end)
+        last = measures[-1]
+        measures[-1] = replace(last, length=end - last.start, repeat_end=True)
+        first = next(i for i, m in enumerate(measures) if m.start == start)
+        # State the metre and tempo again if they have changed by the end of the loop
+        changed = (measures[first].beats, measures[first].beat_type) != (last.beats, last.beat_type)
+        measures[first] = replace(measures[first], repeat_start=True,
+                                  new_metre=measures[first].new_metre or changed)
+
+        def tempo_at(time: int) -> Optional[int]:
+            return next((bpm for t, bpm in reversed(tempos) if t <= time), None)
+
+        marks = [mark for mark in tempos if mark[0] < end]
+        opening = tempo_at(start)
+        if opening is not None and opening != tempo_at(end - 1) and opening == tempo_at(end):
+            marks = sorted({*marks, (start, opening)})
+        return measures, marks
 
     @staticmethod
     def _write_page_layout(root: ET.Element, num_parts: int):
@@ -432,6 +525,8 @@ class MusicXmlGenerator:
 
         for number, measure in enumerate(measures, 1):
             elem = ET.SubElement(part_elem, 'measure', number=str(number))
+            if measure.repeat_start:
+                self._write_repeat(elem, 'left', 'heavy-light', 'forward')
             if number == 1 or measure.new_metre:
                 attributes = ET.SubElement(elem, 'attributes')
                 if number == 1:
@@ -479,6 +574,15 @@ class MusicXmlGenerator:
                     ET.SubElement(ET.SubElement(elem, 'backup'), 'duration').text = str(measure.length)
                 self._write_voice(elem, part_id, part, measure, spans, str(voice_idx + 1), key or 0)
                 written = True
+            if measure.repeat_end:
+                self._write_repeat(elem, 'right', 'light-heavy', 'backward')
+
+    @staticmethod
+    def _write_repeat(elem: ET.Element, location: str, style: str, direction: str):
+        """Write a repeat barline."""
+        barline = ET.SubElement(elem, 'barline', location=location)
+        ET.SubElement(barline, 'bar-style').text = style
+        ET.SubElement(barline, 'repeat', direction=direction)
 
     def _write_voice(self, elem: ET.Element, part_id: str, part: Part, measure: Measure,
                      spans: List[Tuple[int, int, Optional[ScoreNote]]], voice: str, key: int):
