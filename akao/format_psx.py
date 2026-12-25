@@ -638,7 +638,8 @@ class AKAOBase(SequenceFormat):
                 # Unknown event type - skip
                 state.i += 1
 
-        return state.midi_events
+        # Some songs contain muted voices. The velocity is the loudest level of a note, so 0 is never heard
+        return [event for event in state.midi_events if event['type'] != 'note' or event['velocity'] > 0]
 
 
 class AKAONewStyle(AKAOBase):

@@ -43,7 +43,7 @@ Paths below that are gitignored exist only on the owner's machine.
   - PSX melodic voices play as piano until someone names their instruments (next item).
   - `akao/mid/review/own-instruments/` has WAV files of the three songs in number 3, and of FF9 "Ruins of
     Madain Sari", with the game's own samples (made with vgmtrans and FluidSynth, 90 seconds each). Do they sound like
-    the game? In "Madain Sari" some voices are muted in the song data: is anything missing? (`gme-9rr.16`)
+    the game?
   - On number 4: FluidSynth is one player that ignores the ports.
 
 - [ ] **What instruments are these?** (`gme-9rr.10` P2, asked 2026-12-25; ~5 minutes per page.) Open

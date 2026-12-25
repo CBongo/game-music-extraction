@@ -44,6 +44,15 @@ played: it sounds as written for 79% (FF8), 86% (FF9) and 53% (CC), and an octav
 32%. Scores and MIDI files show the game's key, so many CC parts are written an octave above
 what sounds. This is not corrected yet.
 
+## Muted voices
+
+Some songs have voices that are muted for the whole song with `A3 00`: FF9 `5F` Ruins of Madain Sari (6 voices),
+`21` Qu's Marsh (2), `20` Ice Caverns, `68` Moogle's Theme (its only voice, so its score is empty), and FF8 `34` My
+Mind (2), `1F`, `24`, `25`, `4D` and `4E`. The game doesn't turn them up later. In the FF9 driver a voice's level is
+expression times track volume (`80057D98`, `80058130`), and the direct writes to the track volume (`+0xB2`) are
+voice setup (`80059554`), `A3`, `FE12` and its fade (`80057A48`). None of these songs has `FE12` or a conditional
+jump. FF8 wasn't traced. MIDI files and scores leave these notes out; the disassembly and `.ir` files have them.
+
 ## Voices with uneven loops
 
 The extra time is in the data, and the drivers play it:
