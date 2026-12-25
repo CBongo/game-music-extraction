@@ -55,6 +55,18 @@ two octaves off, or an odd interval that may be a wrong measurement. Scores and 
 key, so many CC parts are written an octave above what sounds. This is not corrected yet. `--list -12` lists the
 samples that sound an octave low, with the songs that use them.
 
+## Voices that double another voice
+
+29 voices in 8 FF8 songs only set themselves up and then jump (`FE06`) into another voice's data. There are two kinds:
+
+- **Chorus** (`0F`, `10`, `18`, `43`, `4E`; 16 voices): the same instrument, detuned with `D8`, up to 4 ticks late, on
+  the other side of the stereo field.
+- **Stereo instruments** (`14`, `2C`, `31`; 13 voices): hard left and hard right at the same time, with two key split
+  instruments whose samples match in range, tuning and size but not in sound.
+
+MIDI files don't write out the second voice. The first one is panned to the middle of the two, and gets full chorus
+(CC 93 = 127) if it is the first kind. Its volume is not raised for the missing voice. Scores show one voice.
+
 ## Muted voices
 
 Some songs have voices that are muted for the whole song with `A3 00`: FF9 `5F` Ruins of Madain Sari (6 voices),

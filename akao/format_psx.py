@@ -151,6 +151,7 @@ class AKAOBase(SequenceFormat):
     default_velocity = 100
     default_tempo = 120
     DRUM_OCTAVE: Optional[int] = None  # Octave given to drum notes when the driver ignores the octave
+    DOUBLE_CHORUS = 127  # CC 93 for a voice with a detuned double, which is as loud as the voice itself
 
     # Attributes that subclasses must initialize
     config: Dict
@@ -214,6 +215,37 @@ class AKAOBase(SequenceFormat):
         if event.type == IREventType.GOTO:
             return target[1] <= i
         return event.type == IREventType.LOOP_END and event.loop_count is None
+
+    @staticmethod
+    def _shared_offset(track: Dict) -> Optional[int]:
+        """Check if a voice only doubles another one.
+
+        Some FF8 voices only set themselves up (pan, detune, a short rest) and then jump into the
+        data of another voice, for a chorus or for the other half of a stereo instrument.
+
+        Returns:
+            Offset in the other voice's data where the double starts to play, or None
+        """
+        events = track['ir_events']
+        if (not events or events[-1].type != IREventType.GOTO
+                or any(event.type == IREventType.NOTE for event in events)
+                or track['offset'] <= events[-1].target_offset <= events[-1].offset):
+            return None
+        return events[-1].target_offset
+
+    def _find_double(self, tracks: Dict, voice_num: int) -> Optional[Tuple[int, List[IREvent]]]:
+        """Find the voice that doubles this one.
+
+        Returns:
+            Tuple of (offset where the shared data starts, the double's own events), or None
+        """
+        voice = tracks[voice_num]
+        for track in tracks.values():
+            shared_offset = self._shared_offset(track)
+            if (shared_offset is not None and voice['ir_events']
+                    and voice['offset'] <= shared_offset <= voice['ir_events'][-1].offset):
+                return shared_offset, track['ir_events']
+        return None
 
     def _calculate_adjusted_velocity(self, base_velocity: float,
                                       volume_multiplier: float,
@@ -279,6 +311,9 @@ class AKAOBase(SequenceFormat):
         Returns:
             List of MIDI event dictionaries
         """
+        if self._shared_offset(all_track_data['tracks'][start_voice_num]) is not None:
+            return []  # The voice it doubles stands for both
+
         # Read MIDI rendering configuration
         midi_config = self.config.get('midi_render', {})
 
@@ -306,6 +341,18 @@ class AKAOBase(SequenceFormat):
             current_voice_num=start_voice_num,
             ir_events=all_track_data['tracks'][start_voice_num]['ir_events']
         )
+
+        # One MIDI channel stands for a voice and its double: panned between them, with chorus if
+        # both play the same instrument. Different instruments are the halves of a stereo sound.
+        shared_offset, double_pan = 0, None
+        double = self._find_double(all_track_data['tracks'], start_voice_num)
+        if double:
+            shared_offset, setup = double
+            double_pan = next((event.value for event in setup if event.type == IREventType.PAN), None)
+            instrument = next((event.inst_id for event in setup if event.type == IREventType.PATCH_CHANGE), None)
+            if instrument is None or any(event.type == IREventType.PATCH_CHANGE and event.inst_id == instrument
+                                         for event in state.ir_events if event.offset < shared_offset):
+                state.midi_events.append(self._make_controller_event(0, 93, self.DOUBLE_CHORUS))
 
         expression = FadingLevel(self.default_velocity / 127.0)
         track_volume = FadingLevel(state.master_volume)
@@ -510,6 +557,8 @@ class AKAOBase(SequenceFormat):
                 # Update current pan value
                 assert event.value is not None, "PAN event must have value"
                 state.current_pan = int(event.value)
+                if double_pan is not None and event.offset < shared_offset:
+                    state.current_pan = int(event.value + double_pan) // 2
                 # Generate immediate MIDI CC 10 pan event
                 state.midi_events.append({
                     'type': 'controller',
