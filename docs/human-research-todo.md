@@ -123,6 +123,10 @@ Paths below that are gitignored exist only on the owner's machine.
   >
   > Longer write-ups: [link to multi-song RFC], [link to compression RFC].
 
+- [ ] **Open six small pull requests to vgmtrans** (`gme-8lo.6.2` P2, asked 2026-12-25; ~10 minutes.) The branches
+  are pushed to your fork. [vgmtrans-akao-prs.md](vgmtrans-akao-prs.md) has a link, title and text for each, in order.
+  Four can be opened now. Numbers 3 and 6 are built on 1 and 5, so wait until those are merged. Tell an agent the PR numbers.
+
 - [ ] **Decide what to do with vgmtrans PR #914** (`gme-4tn` P2; <https://github.com/vgmtrans/vgmtrans/pull/914>).
   A maintainer (sykhro) asked on 2026-07-05 whether sequences can't already be exported without a
   collection. They can: `vgmtrans-shell` loads a lone AKAO sequence and `sequence export <index> <path>`

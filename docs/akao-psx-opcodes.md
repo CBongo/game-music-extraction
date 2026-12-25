@@ -59,6 +59,11 @@ that **ends the track**.
 
 Transpose does not affect notes in drum mode (`FE04`), because the note number selects a drum there.
 
+**Vagrant Story** (`SLUS_010.40`; length tables `8002F5A0` and `8002F600`, handler tables `800305E0` and `80030760`)
+was checked for `E0`-`E2`, `E4` and `FE06`-`FE1F`. `E4` is unused. It matches FF9 there except that `FE0C` (`8001B70C`) reads 1 operand, although
+its length table says 0, and `FE1F` (`8001B20C`, 0 operands) ends the track if the game has set a flag.
+GME has no Vagrant Story configuration.
+
 GME does not implement `FE07`, or `FE0E`/`FE0F` in FF9 and CC. No song in the three games uses them.
 
 ## Transpose in the SNES drivers
@@ -79,14 +84,16 @@ GME rounds SD3's fractions to the nearest semitone.
 
 ## Differences in vgmtrans (`gme-8lo.6.2`)
 
-Checked against upstream `8978a601` (2026-12-25). The first three were reproduced with a
-`vgmtrans-shell` build from June 2026, whose AKAO parser is the same.
+Checked against upstream `8978a601` (2026-12-25) over 377 sequences from FF8, FF9, CC and Vagrant Story. The PSX
+differences are fixed on branches of the fork; [vgmtrans-akao-prs.md](vgmtrans-akao-prs.md) has the pull requests.
 
 | Difference | Effect |
 |---|---|
 | CC `FE0B` is treated as unimplemented and stops the track | CC `0x40` (Life - Faraway Promise): the track holding the tempo and time signature stops, so the MIDI has neither |
 | `FE09` lowers the loop level even when it doesn't jump | FF8 `0x52` (Mods de Chocobo): wrong notes after `FE09` in the two voices that use it |
-| Sequences are rejected if the word at header `+0x28` isn't zero | CC `0x14`, `0x15`, `0x28`, `0x46` don't load |
+| Sequences are rejected if the word at header `+0x28` isn't zero | CC `0x14`, `0x15`, `0x28`, `0x46` and 22 of 169 Vagrant Story sequences don't load. The word is a track mask, always a subset of `+0x20` |
+| `CA` (repeat forever) is read as an ordinary jump | 28 Vagrant Story sequences export about 1,000,000 ticks |
+| `FE1F` stops the track; in Vagrant Story it ends the track only if the game has asked for that | 8 Vagrant Story sequences lose notes |
 | `FE19` reads 2 operands instead of 3 | None found: no song in the three games uses it |
 | `FE1A`, `FE1B` have no handler and stop the track | None found |
 | FF8 `FE0B`, `FE0C`, `FE0D`, `FE17`, `FE18` stop the track | None found |
