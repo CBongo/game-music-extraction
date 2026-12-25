@@ -223,12 +223,7 @@ class MidiGenerator:
             target_loop_time = intro_time + 2 * loop_time
             print(f"DEBUG generate_midi {song.id:02X} {song.title}: intro_time={intro_time}, loop_time={loop_time}, target_loop_time={target_loop_time}", file=sys.stderr)
 
-            # Embed loop_info in track_data for Pass 2
-            for voice_num in track_data['tracks'].keys():
-                track_data['tracks'][voice_num]['loop_info'] = \
-                    loop_analysis['tracks'][voice_num]['loop_info']
-
-            # Parse all tracks with loop info (Pass 2)
+            # Parse all tracks (Pass 2)
             parsed_tracks = []
             for voice_num in sorted(track_data['tracks'].keys()):
                 try:

@@ -56,6 +56,10 @@ duration_formula: "sd3"    # Apply +1 transformation to duration table values
 # NOT FF3/SoM-style with vaddroffset calculation
 # The 0x1C00 adjustment is only used within goto/loop operations (see handler below)
 
+# How the sound driver runs repeats, from its handler for D2-D4 (1143)
+loop_rules:
+  count_is_total: true  # Other games store the number of extra repeats
+
 # PHASE 2: Opcode dispatch table - maps opcode bytes to semantic meanings
 # NOTE: Parameter counts are read from ROM's opcode_table, not specified here
 opcodes:
@@ -77,7 +81,7 @@ opcodes:
   0xD3: {semantic: "loop_start"}      # Begin repeat (variant 2)
   0xD4: {semantic: "loop_start"}      # Begin repeat (variant 3)
   0xD5: {semantic: "loop_end", restore_octave: "True"}        # End repeat
-  0xD6: {semantic: "nop"}             # Alternate repeat (not implemented in Perl)
+  0xD6: {semantic: "loop_exit"}       # On the last play, jump past the loop end
   0xD7: {semantic: "loop_mark"}       # Mark return point for loop
   0xD8: {semantic: "adsr_default"}    # Default ADSR (SPC hardware - track for completeness)
   0xD9: {semantic: "adsr_attack"}     # ADSR Attack (SPC hardware - track for completeness)

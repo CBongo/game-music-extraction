@@ -475,9 +475,9 @@ class SequenceExtractor:
         longest_intro_time = 0
         longest_loop_time = 0
 
-        for voice_num, track in track_data['tracks'].items():
+        for voice_num in track_data['tracks']:
             # Analyze loop structure for this track
-            loop_info = self.format_handler._analyze_track_loops(track['ir_events'])
+            loop_info = self.format_handler._analyze_track_loops(track_data, voice_num)
 
             analysis['tracks'][voice_num] = {
                 'loop_info': loop_info,

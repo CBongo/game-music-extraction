@@ -41,6 +41,7 @@ class IREventType(Enum):
     LOOP_END = "loop_end"
     LOOP_BRANCH = "loop_branch"  # Jump on a given iteration, staying in the loop (PSX)
     LOOP_BREAK = "loop_break"  # Selective repeat / conditional jump
+    LOOP_COUNTER_RESET = "loop_counter_reset"
     LOOP_MARK = "loop_mark"  # Mark loop point for goto (SD3-style)
     GOTO = "goto"
     HALT = "halt"
@@ -345,7 +346,7 @@ def make_loop_start(offset: int, count: Optional[int] = None,
 
     Args:
         offset: Byte offset in original data
-        count: Number of extra repeats (SNES; PSX has the count on the loop end)
+        count: Total number of plays (SNES only, None = repeat forever; PSX has it on the loop end)
         operands: Raw operand bytes from the original format
     """
     return IREvent(
@@ -378,6 +379,11 @@ def make_loop_mark(offset: int) -> IREvent:
     return IREvent(type=IREventType.LOOP_MARK, offset=offset)
 
 
+def make_loop_counter_reset(offset: int) -> IREvent:
+    """Create an event that resets the voice's selective repeat counter (SoM)."""
+    return IREvent(type=IREventType.LOOP_COUNTER_RESET, offset=offset)
+
+
 def make_loop_branch(offset: int, condition: int, target_offset: int,
                      operands: Optional[List[int]] = None) -> IREvent:
     """Create a loop branch event (jump on iteration, without leaving the loop)."""
@@ -390,9 +396,12 @@ def make_loop_branch(offset: int, condition: int, target_offset: int,
     )
 
 
-def make_loop_break(offset: int, condition: int, target_offset: int,
+def make_loop_break(offset: int, condition: Optional[int], target_offset: Optional[int],
                    operands: Optional[List[int]] = None) -> IREvent:
-    """Create a loop break (selective repeat) event."""
+    """Create a loop break (selective repeat) event.
+
+    Without a condition and target it leaves the loop on the last play (SD3).
+    """
     return IREvent(
         type=IREventType.LOOP_BREAK,
         offset=offset,

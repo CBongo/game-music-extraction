@@ -3,8 +3,8 @@ Base classes and shared utilities for sequence format handlers.
 """
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass, field
-from typing import List, Tuple, Dict, Optional
+from dataclasses import dataclass, field, replace
+from typing import Any, List, Tuple, Dict, Optional
 import math
 
 # Import IR event classes
@@ -192,10 +192,9 @@ class SequenceFormat(ABC):
 
         This pass takes all track data and executes from a starting voice, expanding loops,
         following GOTOs (including cross-track), and generating timed MIDI events.
-        Loop information is read from all_track_data['tracks'][voice_num]['loop_info'].
 
         Args:
-            all_track_data: Complete track data from parse_all_tracks() (includes loop_info per track)
+            all_track_data: Complete track data from parse_all_tracks()
             start_voice_num: Starting voice/track number to execute from
             target_loop_time: Target playthrough time in ticks (0 = no loop expansion)
 
@@ -221,160 +220,98 @@ class SequenceFormat(ABC):
                 return i
         return None
 
-    def _analyze_track_loops(self, ir_events: List[IREvent]) -> Dict:
-        """Analyze track for backwards GOTO loops and calculate timing.
+    CONTROL_FLOW = (IREventType.LOOP_START, IREventType.LOOP_END, IREventType.LOOP_BRANCH,
+                    IREventType.LOOP_BREAK, IREventType.LOOP_COUNTER_RESET, IREventType.GOTO)
 
-        This is a shared implementation that detects loop patterns and measures
-        timing by executing LOOP_START/LOOP_END/LOOP_BREAK constructs.
+    @abstractmethod
+    def _new_loop_state(self) -> Any:
+        """Create the loop state that _next_event() updates, for a voice at its start."""
+        pass
+
+    @abstractmethod
+    def _next_event(self, all_track_data: Dict, voice_num: int, i: int,
+                    loops: Any) -> Optional[Tuple[int, int]]:
+        """Execute one CONTROL_FLOW event the way the game's driver does.
 
         Args:
-            ir_events: List of IR events from pass 1
+            all_track_data: Complete track data from parse_all_tracks()
+            voice_num: Track the event belongs to
+            i: Index of the event
+            loops: State from _new_loop_state(); modified in place
+
+        Returns:
+            (track, index) of the next event to execute, or None to stop the voice
+        """
+        pass
+
+    @abstractmethod
+    def _is_endless_jump(self, event: IREvent, voice_num: int, i: int,
+                         target: Tuple[int, int], loops: Any) -> bool:
+        """Check if an executed control flow event jumps back unconditionally (song loop)."""
+        pass
+
+    def _analyze_track_loops(self, all_track_data: Dict, voice_num: int) -> Dict:
+        """Find a voice's song loop by executing its control flow.
+
+        Args:
+            all_track_data: Complete track data from parse_all_tracks()
+            voice_num: Voice to analyze
 
         Returns:
             Dict with keys:
-                'has_backwards_goto': bool - True if track ends with backwards GOTO
+                'has_backwards_goto': bool - True if the voice loops
                 'intro_time': int - Time units before loop starts (0 if no loop)
                 'loop_time': int - Time units for one loop iteration (0 if no loop)
-                'goto_target_idx': int - Index of GOTO target event (None if no loop)
+                'goto_target_idx': int - Index of the first event of the loop (None if no loop)
                 'target_time': int - intro_time + 2 * loop_time
         """
-        # Find the last BACKWARDS GOTO event (for looping)
-        # Forward GOTOs are sequence continuation, not loops
-        last_goto_event = None
-        last_goto_idx = None
-        for i, event in enumerate(ir_events):
-            if event.type == IREventType.GOTO and event.target_offset is not None:
-                # Check if this GOTO is backwards (target_offset < current offset)
-                if event.target_offset < event.offset:
-                    last_goto_event = event
-                    last_goto_idx = i
-
-        # Check if it's a backwards GOTO
-        if last_goto_event is None:
-            return {
-                'has_backwards_goto': False,
-                'intro_time': 0,
-                'loop_time': 0,
-                'goto_target_idx': None,
-                'target_time': 0
-            }
-
-        # Find target event index
-        target_idx = None
-        for j, e in enumerate(ir_events):
-            if e.offset == last_goto_event.target_offset:
-                target_idx = j
+        tracks = all_track_data['tracks']
+        time_now = 0
+        override = 0  # Pending utility duration
+        arrival: Dict[Tuple[int, int], int] = {}  # Time each event was first reached
+        loops = self._new_loop_state()
+        pos = (voice_num, 0)
+        for _ in range(max(len(tracks[voice_num]['ir_events']) * 200, 10000)):
+            voice, i = pos
+            ir_events = tracks[voice]['ir_events']
+            if i >= len(ir_events) or ir_events[i].type == IREventType.HALT:
                 break
-
-        # Check if backwards (target comes before GOTO)
-        assert last_goto_idx is not None, "last_goto_idx should not be None here"
-        if target_idx is None or target_idx >= last_goto_idx:
-            # Forward GOTO or target not found - not a loop
-            return {
-                'has_backwards_goto': False,
-                'intro_time': 0,
-                'loop_time': 0,
-                'goto_target_idx': None,
-                'target_time': 0
-            }
-
-        # It's a backwards GOTO - calculate intro and loop times
-        # Intro time = time from start (index 0) to GOTO target (target_idx)
-        # Loop time = time from GOTO target to GOTO itself
-
-        # Measure intro time: execute from 0 to target_idx
-        intro_time = 0
-        loop_stack_intro = []
-        i = 0
-        while i < target_idx:
             event = ir_events[i]
+            arrival.setdefault(pos, time_now)
 
-            if event.type == IREventType.NOTE or event.type == IREventType.REST or event.type == IREventType.TIE:
-                assert event.duration is not None
-                intro_time += event.duration
-                i += 1
-            elif event.type == IREventType.LOOP_START:
-                loop_stack_intro.append({'start_idx': i + 1, 'count': event.loop_count, 'iteration': 0})
-                i += 1
-            elif event.type == IREventType.LOOP_END:
-                if loop_stack_intro:
-                    loop = loop_stack_intro[-1]
-                    loop['count'] -= 1
-                    if loop['count'] >= 0:
-                        i = loop['start_idx']
-                    else:
-                        loop_stack_intro.pop()
-                        i += 1
-                else:
-                    i += 1
-            elif event.type == IREventType.LOOP_BREAK:
-                if loop_stack_intro:
-                    loop = loop_stack_intro[-1]
-                    loop['iteration'] += 1
-                    if loop['iteration'] == event.condition:
-                        for j, e in enumerate(ir_events):
-                            if e.offset == event.target_offset:
-                                i = j
-                                break
-                        loop_stack_intro.pop()
-                    else:
-                        i += 1
-                else:
-                    i += 1
-            else:
-                i += 1
+            if event.type not in self.CONTROL_FLOW:
+                if event.is_note_event():
+                    assert event.duration is not None
+                    time_now += override or event.duration
+                    override = 0
+                elif event.type == IREventType.UTILITY_DURATION:
+                    override = int(event.value or 0)
+                pos = (voice, i + 1)
+                continue
 
-        # Measure loop time: execute from target_idx to last_goto_idx
-        loop_time = 0
-        assert target_idx is not None, "target_idx should not be None for backwards GOTO"
-        assert last_goto_idx is not None, "last_goto_idx should not be None for backwards GOTO"
-        loop_stack_loop = []
-        j = target_idx
-
-        while j < last_goto_idx:
-            e = ir_events[j]
-
-            if e.type == IREventType.NOTE or e.type == IREventType.REST or e.type == IREventType.TIE:
-                assert e.duration is not None
-                loop_time += e.duration
-                j += 1
-            elif e.type == IREventType.LOOP_START:
-                loop_stack_loop.append({'start_idx': j + 1, 'count': e.loop_count, 'iteration': 0})
-                j += 1
-            elif e.type == IREventType.LOOP_END:
-                if loop_stack_loop:
-                    lp = loop_stack_loop[-1]
-                    lp['count'] -= 1
-                    if lp['count'] >= 0:
-                        j = lp['start_idx']
-                    else:
-                        loop_stack_loop.pop()
-                        j += 1
-                else:
-                    j += 1
-            elif e.type == IREventType.LOOP_BREAK:
-                if loop_stack_loop:
-                    lp = loop_stack_loop[-1]
-                    lp['iteration'] += 1
-                    if lp['iteration'] == e.condition:
-                        for k, ev in enumerate(ir_events):
-                            if ev.offset == e.target_offset:
-                                j = k
-                                break
-                        loop_stack_loop.pop()
-                    else:
-                        j += 1
-                else:
-                    j += 1
-            else:
-                j += 1
+            target = self._next_event(all_track_data, voice, i, loops)
+            if target is None:
+                break
+            if self._is_endless_jump(event, voice, i, target, loops) and target in arrival:
+                intro_time = arrival[target]
+                loop_time = time_now - intro_time
+                if loop_time == 0:
+                    break  # Idle loop that parks the track
+                return {
+                    'has_backwards_goto': True,
+                    'intro_time': intro_time,
+                    'loop_time': loop_time,
+                    'goto_target_idx': target[1],
+                    'target_time': intro_time + 2 * loop_time
+                }
+            pos = target
 
         return {
-            'has_backwards_goto': True,
-            'intro_time': intro_time,
-            'loop_time': loop_time,
-            'goto_target_idx': target_idx,
-            'target_time': intro_time + 2 * loop_time  # Play intro + 2 loops
+            'has_backwards_goto': False,
+            'intro_time': 0,
+            'loop_time': 0,
+            'goto_target_idx': None,
+            'target_time': 0
         }
 
     def _validate_track_address(self, track_num: int, target_spc_addr: int,
@@ -822,7 +759,7 @@ class Pass2State:
     slur_enabled: bool = False
     roll_enabled: bool = False
     staccato_percentage: int = 100
-    utility_duration_override: Optional[int] = None
+    duration_override: int = 0  # One-shot length for the next note, tie or rest (0 = none)
     gate_time: int = 2  # Native ticks before full duration when note-off happens
 
     # Execution state (mutable)
@@ -830,8 +767,16 @@ class Pass2State:
     i: int = 0  # Event stream pointer
     iteration_count: int = 0
     midi_events: List[Dict] = field(default_factory=list)
-    loop_stack: List[Dict] = field(default_factory=list)
 
     # References (immutable) - set during initialization
     ir_events: List[IREvent] = field(default_factory=list)
-    loop_info: Dict = field(default_factory=dict)
+
+    def apply_duration_override(self, event: IREvent) -> IREvent:
+        """Give a note, tie or rest the pending utility duration, if there is one.
+
+        This has to happen during playback: before a loop start it affects the first play only.
+        """
+        if self.duration_override and event.is_note_event():
+            event = replace(event, duration=self.duration_override)
+            self.duration_override = 0
+        return event

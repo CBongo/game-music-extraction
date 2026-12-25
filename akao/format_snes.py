@@ -5,6 +5,7 @@ Supports FF2, FF3, FF5, CT, SD3, SoM via config-driven architecture.
 
 import struct
 import sys
+from dataclasses import dataclass, field
 from typing import List, Tuple, Dict, Optional
 
 # Import base classes
@@ -27,6 +28,26 @@ def snes_addr_to_offset(snes_addr: int, has_header: bool = True) -> int:
     if has_header:
         file_offset += 0x200
     return file_offset
+
+
+@dataclass
+class LoopSlot:
+    """One of a voice's repeat slots, as kept by the drivers."""
+    start: Optional[Tuple[int, int]] = None  # (track, event index) of the loop body
+    end: Optional[Tuple[int, int]] = None  # Event after the loop end, once it was reached
+    plays_left: Optional[int] = 1  # None = repeat forever
+    counter: int = 0  # Counter for selective repeats
+
+
+@dataclass
+class SNESLoopState:
+    """A voice's ring of repeat slots. Jumping out of a loop can leave its slot current."""
+    index: int = 0
+    slots: List[LoopSlot] = field(default_factory=lambda: [LoopSlot() for _ in range(4)])
+    voice_counter: int = 0  # Selective repeat counter of drivers that keep one per voice
+    octaves: Dict[Tuple[int, int], int] = field(default_factory=dict)  # Octave at each loop start
+
+
 class SNESUnified(SequenceFormat):
     """Unified SNES music format handler - config-driven for all SNES AKAO games."""
 
@@ -42,6 +63,7 @@ class SNESUnified(SequenceFormat):
         # PHASE 1: Config-driven parameters (new!)
         self.spc_load_address = config.get('spc_load_address', 0x2000)
         self.note_divisor = config.get('note_divisor', 15)
+        self.loop_rules = config.get('loop_rules', {})
         self.first_opcode = config.get('first_opcode', 0xD2)
         self.tie_note_value = config.get('tie_note_value', 12)
         self.rest_note_value = config.get('rest_note_value', 13)
@@ -169,6 +191,8 @@ class SNESUnified(SequenceFormat):
             'loop_start': 'Begin Repeat',
             'loop_end': 'End Repeat',
             'loop_break': 'Selective Repeat',
+            'loop_exit': 'Exit On Last Repeat',
+            'loop_counter_reset': 'Reset Repeat Counter',
             'goto': 'Goto',
             'halt': 'Halt',
             'vibrato_on': 'Vibrato',
@@ -350,7 +374,79 @@ class SNESUnified(SequenceFormat):
         return f"{bank:02X}/{addr:04X}"
 
 
-    def _find_track_and_event_by_offset(self, all_track_data: Dict, target_offset: int) -> Optional[Tuple[int, int]]:
+    def _new_loop_state(self) -> SNESLoopState:
+        """Create the loop state for a voice at its start."""
+        return SNESLoopState()
+
+    def _next_event(self, all_track_data: Dict, voice_num: int, i: int,
+                    loops: SNESLoopState) -> Optional[Tuple[int, int]]:
+        """Execute one control flow event (see SequenceFormat).
+
+        The drivers differ in how a selective repeat counts and leaves the loop; the
+        loop_rules in the game configuration describe that.
+        """
+        event = all_track_data['tracks'][voice_num]['ir_events'][i]
+        following = (voice_num, i + 1)
+        slot = loops.slots[loops.index]
+        counter = self.loop_rules.get('branch_counter')
+
+        if event.type == IREventType.LOOP_START:
+            loops.index = (loops.index + 1) % len(loops.slots)
+            loops.slots[loops.index] = LoopSlot(start=following, plays_left=event.loop_count)
+            return following
+
+        if event.type == IREventType.LOOP_END:
+            if slot.start is None:
+                return following
+            if counter == 'loop_end':
+                slot.counter += 1
+            if slot.plays_left == 1:
+                loops.index = (loops.index - 1) % len(loops.slots)
+                return following
+            if slot.plays_left is not None:
+                slot.plays_left -= 1
+            slot.end = following
+            return slot.start
+
+        if event.type == IREventType.LOOP_COUNTER_RESET:
+            loops.voice_counter = 0
+            return following
+
+        if event.type == IREventType.LOOP_BREAK and event.target_offset is None:
+            if slot.plays_left != 1 or slot.end is None:
+                return following
+            loops.index = (loops.index - 1) % len(loops.slots)
+            return slot.end
+
+        if event.type == IREventType.LOOP_BREAK:
+            if counter == 'voice':
+                loops.voice_counter += 1
+                count = loops.voice_counter
+            elif counter == 'branch':
+                slot.counter += 1
+                count = slot.counter
+            else:
+                count = slot.counter + 1
+            if count != event.condition:
+                return following
+            if self.loop_rules.get('branch_exits') and slot.plays_left == 1:
+                loops.index = (loops.index - 1) % len(loops.slots)
+            elif self.loop_rules.get('branch_uses_play') and slot.plays_left is not None:
+                slot.plays_left -= 1
+
+        assert event.target_offset is not None, "Jump event must have target_offset"
+        return self._find_track_and_event_by_offset(all_track_data, event.target_offset, voice_num)
+
+    def _is_endless_jump(self, event: IREvent, voice_num: int, i: int,
+                         target: Tuple[int, int], loops: SNESLoopState) -> bool:
+        """Check if an executed control flow event jumps back unconditionally (song loop)."""
+        if event.type == IREventType.GOTO:
+            return target[0] != voice_num or target[1] <= i
+        return event.type == IREventType.LOOP_END and loops.slots[loops.index].plays_left is None \
+            and target != (voice_num, i + 1)
+
+    def _find_track_and_event_by_offset(self, all_track_data: Dict, target_offset: int,
+                                        voice_num: int) -> Optional[Tuple[int, int]]:
         """Find which track/event corresponds to a data buffer offset.
 
         SNES-specific helper for cross-track GOTO support.
@@ -360,13 +456,15 @@ class SNESUnified(SequenceFormat):
         Args:
             all_track_data: Complete track data from parse_all_tracks()
             target_offset: Target byte offset in data buffer
+            voice_num: Track to search first, as tracks can share data
 
         Returns:
             (track_num, event_idx) if found, None otherwise
         """
         # For each track, check if this offset falls within its range
-        for track_num, track_info in all_track_data['tracks'].items():
-            ir_events = track_info['ir_events']
+        tracks = all_track_data['tracks']
+        for track_num in sorted(tracks, key=lambda t: t != voice_num):
+            ir_events = tracks[track_num]['ir_events']
             if not ir_events:
                 continue
 
@@ -640,9 +738,11 @@ class SNESUnified(SequenceFormat):
 
             # References
             current_voice_num=start_voice_num,
-            ir_events=all_track_data['tracks'][start_voice_num]['ir_events'],
-            loop_info=all_track_data['tracks'][start_voice_num].get('loop_info', {})
+            ir_events=all_track_data['tracks'][start_voice_num]['ir_events']
         )
+
+        loops = self._new_loop_state()
+        endless_jump_times: Dict[Tuple[int, int], int] = {}
 
         # Iteration limit (failsafe)
         max_iterations = max(len(state.ir_events) * 1000, 50000)
@@ -674,7 +774,7 @@ class SNESUnified(SequenceFormat):
             if state.i < 0 or state.i >= len(state.ir_events):
                 print(f"WARNING: Track {start_voice_num} invalid event index {state.i}, stopping")
                 break
-            event = state.ir_events[state.i]
+            event = state.apply_duration_override(state.ir_events[state.i])
 
             if event.type == IREventType.NOTE:
                 # Extract state from metadata (stored in pass 1)
@@ -695,9 +795,7 @@ class SNESUnified(SequenceFormat):
                 else:
                     midi_channel = state.current_channel
 
-                # Apply utility duration override (one-shot for this note only)
-                native_duration = state.utility_duration_override if state.utility_duration_override is not None else event.duration
-                state.utility_duration_override = None  # Clear after use
+                native_duration = event.duration
 
                 # Scale ORIGINAL native duration to MIDI ticks
                 # This is ALWAYS used for time advancement (next event timing)
@@ -967,9 +1065,7 @@ class SNESUnified(SequenceFormat):
                 state.i += 1
 
             elif event.type == IREventType.UTILITY_DURATION:
-                # Override duration for next note only
-                assert event.value is not None, "UTILITY_DURATION event must have value"
-                state.utility_duration_override = int(event.value)
+                state.duration_override = int(event.value or 0)
                 state.i += 1
 
             elif event.type == IREventType.MASTER_VOLUME:
@@ -998,102 +1094,23 @@ class SNESUnified(SequenceFormat):
                 # Percussion mode handling is done in Pass 1
                 state.i += 1
 
-            elif event.type == IREventType.LOOP_START:
-                # Push loop onto stack
-                state.loop_stack.append({
-                    'start_idx': state.i + 1,  # Start after LOOP_START
-                    'count': event.loop_count,
-                    'iteration': 0,
-                    'octave': state.octave,
-                    'end_idx': None  # Will be set when we find LOOP_END
-                })
-                state.i += 1
+            elif event.type in self.CONTROL_FLOW:
+                if event.type == IREventType.LOOP_START:
+                    loops.octaves[(state.current_voice_num, state.i + 1)] = state.octave
+                target = self._next_event(all_track_data, state.current_voice_num, state.i, loops)
+                if target is None:
+                    break  # Invalid target - halt
 
-            elif event.type == IREventType.LOOP_END:
-                # End of loop body - decide if we repeat
-                if state.loop_stack:
-                    loop = state.loop_stack[-1]
-                    loop['count'] -= 1
-
-                    if loop['count'] >= 0:
-                        # Repeat: jump back to loop start
-                        state.i = loop['start_idx']
-                        # Restore state.octave if needed
-                        if event.restore_octave:
-                            state.octave = loop['octave']
-                    else:
-                        # Done looping: pop and continue
-                        state.loop_stack.pop()
-                        state.i += 1
-                else:
-                    # No matching loop start? Just continue
-                    state.i += 1
-
-            elif event.type == IREventType.LOOP_BREAK:
-                # Selective repeat (F5): conditional jump on specific iteration
-                # This increments the current loop iteration and jumps if it matches the condition
-                if state.loop_stack:
-                    loop = state.loop_stack[-1]
-                    loop['iteration'] += 1
-
-                    if loop['iteration'] == event.condition:
-                        # Condition met: jump to target and exit loop
-                        # Find event at target offset
-                        target_idx = None
-                        for j, e in enumerate(state.ir_events):
-                            if e.offset == event.target_offset:
-                                target_idx = j
-                                break
-
-                        if target_idx is not None:
-                            state.i = target_idx
-                            state.loop_stack.pop()  # Exit this loop level
-                        else:
-                            # Target not found, just continue
-                            state.i += 1
-                    else:
-                        # Condition not met: continue to next event
-                        state.i += 1
-                else:
-                    # No loop context, just skip
-                    state.i += 1
-
-            elif event.type == IREventType.GOTO:
-                # Determine GOTO type and handle accordingly
-                if event.target_offset is None:
-                    break  # Invalid GOTO
-
-                # Find target track and event
-                result = self._find_track_and_event_by_offset(all_track_data, event.target_offset)
-
-                if result is None:
-                    # Target not found - halt
-                    break
-
-                target_track, target_idx = result
-
-                # Classify GOTO type
-                is_backwards = event.target_offset < event.offset
-                is_cross_track = target_track != state.current_voice_num
-
-                if is_backwards and not is_cross_track:
-                    # Backwards loop within same track
-                    if state.loop_info and state.loop_info.get('has_backwards_goto', False) and target_loop_time > 0:
-                        # Follow loop until target time reached
-                        state.i = target_idx
-                    else:
-                        # No loop playback requested - halt at loop point
+                if self._is_endless_jump(event, state.current_voice_num, state.i, target, loops):
+                    # Stop at the loop point if no loop playback was requested, or if
+                    # the loop body takes no time (an idle loop that parks the voice)
+                    if target_loop_time <= 0 or endless_jump_times.get(target) == state.total_time:
                         break
-                else:
-                    # Forward GOTO or cross-track GOTO - follow as normal continuation
-                    state.current_voice_num = target_track
-                    state.ir_events = all_track_data['tracks'][state.current_voice_num]['ir_events']
-                    state.i = target_idx
-
-                    # Switch to target track's loop_info
-                    state.loop_info = all_track_data['tracks'][state.current_voice_num].get('loop_info', {})
-
-                    # target_loop_time is global - no need to recalculate
+                    endless_jump_times[target] = state.total_time
+                if event.restore_octave and target in loops.octaves:
+                    state.octave = loops.octaves[target]
+                state.current_voice_num, state.i = target
+                state.ir_events = all_track_data['tracks'][state.current_voice_num]['ir_events']
 
             elif event.type == IREventType.HALT:
                 # End of track
@@ -1384,10 +1401,11 @@ class SNESUnified(SequenceFormat):
         inst_id = 0  # Current instrument ID from table
 
         # Track loop depth for disassembly indentation (but don't execute loops)
-        loop_depth = 0
 
         # Start from voice offset
         p = offset
+
+        targets: List[int] = []  # Jump targets; code after the end of the track can be reachable
 
         while p < len(data):
             cmd = data[p]
@@ -1714,13 +1732,15 @@ class SNESUnified(SequenceFormat):
 
                 elif semantic == "loop_start" and len(operands) >= 1:
                     # Begin repeat - just record it, don't execute
-                    loop_depth += 1
-                    event = make_loop_start(p, operands[0], operands)
+                    if self.loop_rules.get('count_is_total'):
+                        plays = operands[0] or 256
+                    else:
+                        plays = operands[0] + 1 if operands[0] else None  # 0 = forever
+                    event = make_loop_start(p, plays, operands)
                     ir_events.append(event)
 
                 elif semantic == "loop_end":
                     # End repeat - just record it, don't execute
-                    loop_depth = max(0, loop_depth - 1)
                     # set flag if this game restores octave after repeat
                     restore_octave = op_info.get('restore_octave', False) if op_info else False
                     event = make_loop_end(p, restore_octave)
@@ -1747,8 +1767,16 @@ class SNESUnified(SequenceFormat):
                         target_offset = target_spc_addr - self.spc_load_address
                     # Add calculated target address to disassembly line
                     line += f" ${target_spc_addr:04X}"
+                    targets.append(target_offset)
                     event = make_loop_break(p, operands[0], target_offset, operands)
                     ir_events.append(event)
+
+                elif semantic == "loop_exit":
+                    # Leave the loop on its last play
+                    ir_events.append(make_loop_break(p, None, None))
+
+                elif semantic == "loop_counter_reset":
+                    ir_events.append(make_loop_counter_reset(p))
 
                 elif semantic == "vibrato_on" and len(operands) >= 3:
                     # Vibrato settings
@@ -1889,18 +1917,15 @@ class SNESUnified(SequenceFormat):
                         target_spc_addr = operands[0] + operands[1] * 256
                         target_offset = target_spc_addr - self.spc_load_address
 
-                    # Determine if this is a backwards GOTO
-                    is_backwards = target_offset < p
-
                     # Add calculated target address to disassembly line
                     line += f" ${target_spc_addr:04X}"
                     event = make_goto(p, target_offset, operands)
                     ir_events.append(event)
                     disasm.append(line)
 
-                    # GOTO is always terminal - halt disassembly
-                    # (Both backwards GOTOs for loops and forward GOTOs end the track)
-                    break
+                    targets.append(target_offset)
+                    p = min((t for t in targets if t > p), default=len(data))
+                    continue
 
                 elif semantic == "halt_or_loop":
                     # SD3-specific: D0 opcode can be either HALT or LOOP depending on context
@@ -1926,14 +1951,16 @@ class SNESUnified(SequenceFormat):
                         event = make_halt(p, operands)
                         ir_events.append(event)
                         disasm.append(line)
-                    break
+                    p = min((t for t in targets if t > p), default=len(data))
+                    continue
 
                 elif semantic == "halt":
                     # Halt - end of track
                     event = make_halt(p, operands)
                     ir_events.append(event)
                     disasm.append(line)
-                    break
+                    p = min((t for t in targets if t > p), default=len(data))
+                    continue
 
                 elif semantic == "echo_on":
                     # Echo on - SPC700 hardware effect

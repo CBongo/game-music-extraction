@@ -129,8 +129,15 @@ class AKAOBase(SequenceFormat):
     exe_iso_reader: Optional['SequenceExtractor'] = None
     patch_map: Dict[int, Dict]  # Optional patch mapping
 
-    CONTROL_FLOW = (IREventType.LOOP_START, IREventType.LOOP_END, IREventType.LOOP_BRANCH,
-                    IREventType.LOOP_BREAK, IREventType.GOTO)
+    def _new_loop_state(self) -> List[List[int]]:
+        """Create an empty stack of [start index, completed plays]."""
+        return []
+
+    def _next_event(self, all_track_data: Dict, voice_num: int, i: int,
+                    loops: List[List[int]]) -> Optional[Tuple[int, int]]:
+        """Execute one control flow event (see SequenceFormat)."""
+        index = self._next_index(all_track_data['tracks'][voice_num]['ir_events'], i, loops)
+        return None if index is None else (voice_num, index)
 
     def _next_index(self, ir_events: List[IREvent], i: int,
                     loop_stack: List[List[int]]) -> Optional[int]:
@@ -173,60 +180,12 @@ class AKAOBase(SequenceFormat):
         assert event.target_offset is not None, "Jump event must have target_offset"
         return self._find_event_by_offset(ir_events, event.target_offset)
 
-    @staticmethod
-    def _is_endless_jump(event: IREvent, i: int, next_idx: int) -> bool:
+    def _is_endless_jump(self, event: IREvent, voice_num: int, i: int,
+                         target: Tuple[int, int], loops: List[List[int]]) -> bool:
         """Check if a control flow event jumps back unconditionally (song loop)."""
         if event.type == IREventType.GOTO:
-            return next_idx <= i
+            return target[1] <= i
         return event.type == IREventType.LOOP_END and event.loop_count is None
-
-    def _analyze_track_loops(self, ir_events: List[IREvent]) -> Dict:
-        """Find the song loop by executing the track's control flow.
-
-        Returns:
-            Same keys as SequenceFormat._analyze_track_loops
-        """
-        time_now = 0
-        arrival: Dict[int, int] = {}  # Time each event was first reached
-        loop_stack: List[List[int]] = []
-        i = 0
-        for _ in range(max(len(ir_events) * 200, 10000)):
-            if i >= len(ir_events) or ir_events[i].type == IREventType.HALT:
-                break
-            event = ir_events[i]
-            arrival.setdefault(i, time_now)
-
-            if event.type not in self.CONTROL_FLOW:
-                if event.is_note_event():
-                    assert event.duration is not None
-                    time_now += event.duration
-                i += 1
-                continue
-
-            next_idx = self._next_index(ir_events, i, loop_stack)
-            if next_idx is None:
-                break
-            if self._is_endless_jump(event, i, next_idx) and next_idx in arrival:
-                intro_time = arrival[next_idx]
-                loop_time = time_now - intro_time
-                if loop_time == 0:
-                    break  # Idle loop that parks the track
-                return {
-                    'has_backwards_goto': True,
-                    'intro_time': intro_time,
-                    'loop_time': loop_time,
-                    'goto_target_idx': next_idx,
-                    'target_time': intro_time + 2 * loop_time
-                }
-            i = next_idx
-
-        return {
-            'has_backwards_goto': False,
-            'intro_time': 0,
-            'loop_time': 0,
-            'goto_target_idx': None,
-            'target_time': 0
-        }
 
     def _calculate_adjusted_velocity(self, base_velocity: int,
                                       volume_multiplier: float,
@@ -310,7 +269,7 @@ class AKAOBase(SequenceFormat):
         """Pass 2: Expand IR events with loop execution to generate MIDI events.
 
         Args:
-            all_track_data: Complete track data from parse_all_tracks() (includes state.loop_info per track)
+            all_track_data: Complete track data from parse_all_tracks()
             start_voice_num: Starting voice/track number to execute from
             target_loop_time: Target playthrough time in ticks (0 = no loop expansion)
 
@@ -344,8 +303,7 @@ class AKAOBase(SequenceFormat):
 
             # References
             current_voice_num=start_voice_num,
-            ir_events=all_track_data['tracks'][start_voice_num]['ir_events'],
-            loop_info=all_track_data['tracks'][start_voice_num].get('loop_info', {})
+            ir_events=all_track_data['tracks'][start_voice_num]['ir_events']
         )
 
         # Iteration limit (failsafe)
@@ -361,7 +319,7 @@ class AKAOBase(SequenceFormat):
         # (loop analyzer works in native ticks, Pass 2 works in MIDI ticks)
         target_loop_time_midi = target_loop_time * state.tick_scale if target_loop_time > 0 else 0
 
-        loop_stack: List[List[int]] = []
+        loops = self._new_loop_state()
         endless_jump_times: Dict[int, int] = {}  # Time each endless jump was last taken
 
         # Execute IR events
@@ -383,7 +341,7 @@ class AKAOBase(SequenceFormat):
                 # Silently stop - MIDI event limit reached (normal for looping songs)
                 break
 
-            event = state.ir_events[state.i]
+            event = state.apply_duration_override(state.ir_events[state.i])
 
             if event.type == IREventType.NOTE:
                 # Generate MIDI note
@@ -653,7 +611,7 @@ class AKAOBase(SequenceFormat):
                 state.i += 1
 
             elif event.type == IREventType.UTILITY_DURATION:
-                # Pass 1 already applied this to the note, tie or rest that follows
+                state.duration_override = int(event.value or 0)
                 state.i += 1
 
             elif event.type == IREventType.MASTER_VOLUME:
@@ -677,17 +635,17 @@ class AKAOBase(SequenceFormat):
                 state.i += 1
 
             elif event.type in self.CONTROL_FLOW:
-                next_idx = self._next_index(state.ir_events, state.i, loop_stack)
-                if next_idx is None:
+                target = self._next_event(all_track_data, start_voice_num, state.i, loops)
+                if target is None:
                     break  # Invalid target - halt
 
-                if self._is_endless_jump(event, state.i, next_idx):
+                if self._is_endless_jump(event, start_voice_num, state.i, target, loops):
                     # Stop at the loop point if no loop playback was requested, or if
                     # the loop body takes no time (an idle loop that parks the track)
                     if target_loop_time <= 0 or endless_jump_times.get(state.i) == state.total_time:
                         break
                     endless_jump_times[state.i] = state.total_time
-                state.i = next_idx
+                state.i = target[1]
 
             elif event.type == IREventType.HALT:
                 # End of track
@@ -1042,7 +1000,6 @@ class AKAONewStyle(AKAOBase):
         current_patch = 0  # Current GM patch
         inst_id = 0  # Raw instrument ID
         transpose_octaves = 0
-        util_dur = 0  # Utility duration override (one-shot)
         furthest_target = 0  # Highest jump target seen; data up to here is reachable
 
         # Find end of track (next track start or end of data)
@@ -1069,9 +1026,7 @@ class AKAONewStyle(AKAOBase):
                     if dur_idx >= len(self.duration_table):
                         disasm.append(f"  Error: Invalid duration index {dur_idx}")
                         break
-                    # Use utility duration if set, otherwise use duration table
-                    dur = util_dur if util_dur else self.duration_table[dur_idx]
-                    util_dur = 0  # Reset after use (one-shot)
+                    dur = self.duration_table[dur_idx]
                     line += "            "
                 else:
                     # Extended note: F0-FD = notenum 0-13, next byte = duration
@@ -1213,8 +1168,7 @@ class AKAONewStyle(AKAOBase):
                         ir_events.append(event)
 
                     elif semantic == "utility_duration":
-                        util_dur = operands[0]
-                        event = make_utility_duration(p_start, util_dur, operands)
+                        event = make_utility_duration(p_start, operands[0], operands)
                         ir_events.append(event)
 
                     elif semantic == "set_octave":
@@ -1561,7 +1515,6 @@ class AKAOFF7(AKAOBase):
         p = offset
         octave = self.default_octave
         velocity = self.default_velocity
-        util_dur = 0
         furthest_target = 0  # Highest jump target seen; data up to here is reachable
 
         max_offset = len(data)
@@ -1575,8 +1528,7 @@ class AKAOFF7(AKAOBase):
             if cmd < 0xA0:
                 # Note/tie/rest
                 notenum, dur_idx = divmod(cmd, self.note_divisor)
-                dur = util_dur if util_dur else self.duration_table[dur_idx] if dur_idx < len(self.duration_table) else 0x0C
-                util_dur = 0
+                dur = self.duration_table[dur_idx] if dur_idx < len(self.duration_table) else 0x0C
 
                 line += "            "
                 if notenum < 12:
@@ -1608,8 +1560,7 @@ class AKAOFF7(AKAOBase):
                 elif cmd in (0xA1, 0xF2) and operands:  # Program change
                     ir_events.append(make_patch_change(p-oplen, operands[0], 0, 0))
                 elif cmd == 0xA2 and operands:  # Utility duration
-                    util_dur = operands[0]
-                    ir_events.append(make_utility_duration(p-oplen, util_dur))
+                    ir_events.append(make_utility_duration(p-oplen, operands[0]))
                 elif cmd == 0xA3 and operands:  # Track vol (CC7)
                     ir_events.append(make_volume(p-oplen, operands[0] / 127.0, operands))
                 elif cmd == 0xA5 and operands:  # Set octave

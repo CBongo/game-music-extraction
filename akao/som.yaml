@@ -35,6 +35,10 @@ vaddroffset_formula:
   constant: 0x11A14  # Per sommus.pl line 103: $vaddroffset = (0x11a14 - $vaddroffset) & 0xffff
   emptyvoice_offset: 0x12 # offset of emptyvoice field in song data      
 
+# How the sound driver runs repeats, from its handler for F9 (0917)
+loop_rules:
+  branch_counter: "voice"  # One counter per voice, reset only by FC; never leaves the loop
+
 # PHASE 2: Opcode dispatch table - maps opcode bytes to semantic meanings
 opcodes:
   0xD2: {semantic: "volume"}          # Voice volume (per sommus.pl line 197)
@@ -79,7 +83,7 @@ opcodes:
   0xF9: {semantic: "loop_break", handler: "vaddroffset"}  # Conditional loop (per sommus.pl line 322)
   0xFA: {semantic: "goto", handler: "vaddroffset"}        # Goto with vaddroffset (per sommus.pl line 305)
   0xFB: {semantic: "goto_if_c4"}  # conditional goto based on memory c4
-  0xFC: {semantic: "reset_crpt"}      # Reset conditional repeat counter (per sommus.pl line 320)
+  0xFC: {semantic: "loop_counter_reset"}# Reset conditional repeat counter (per sommus.pl line 320)
   0xFD: {semantic: "master_volume_ignore"}            # Halt (unimplemented in Perl)
   0xFE: {semantic: "halt"}            # Halt (per sommus.pl line 327)
   0xFF: {semantic: "halt"}            # Halt (per sommus.pl line 327)

@@ -41,6 +41,11 @@ vaddroffset_formula:
   type: "subtract_constant"
   constant: 0x12024
 
+# How the sound driver runs repeats, from its handler for F5 (1C09)
+loop_rules:
+  branch_counter: "loop_end"  # Counts per loop, at each loop end
+  branch_exits: true          # Jumping on the last play leaves the loop
+
 # PHASE 2: Opcode dispatch table - maps opcode bytes to semantic meanings
 opcodes:
   0xC4: {semantic: "volume"}

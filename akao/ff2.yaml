@@ -30,6 +30,12 @@ first_opcode: 0xD2         # First command opcode (< 0xD2 are notes)
 rest_note_value: 12     # Note value indicating a rest (per ff2mus.pl line 182)
 tie_note_value: 13      # Note value indicating a tie (per ff2mus.pl line 184)
 
+# How the sound driver runs repeats, from its handler for F5 (0FBF)
+loop_rules:
+  branch_counter: "branch"   # Counts per loop, each time the branch is reached
+  branch_exits: true         # Jumping on the last play leaves the loop
+  branch_uses_play: true     # Jumping earlier uses up a play
+
 # PHASE 2: Opcode dispatch table - maps opcode bytes to semantic meanings
 opcodes:
   0xD2: {semantic: "tempo", value_param: 2}  # Tempo change (operand 2 = tempo value)

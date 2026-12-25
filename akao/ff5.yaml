@@ -36,6 +36,10 @@ vaddroffset_formula:
   constant: 0x11C14
   emptyvoice_offset: 0x12 # offset of emptyvoice field in song data      
 
+# How the sound driver runs repeats, from its handler for F9 (09A8)
+loop_rules:
+  branch_counter: "branch"  # Counts per loop, each time the branch is reached; never leaves the loop
+
 # PHASE 2: Opcode dispatch table - maps opcode bytes to semantic meanings
 # FF5 similar to SOM
 opcodes:
