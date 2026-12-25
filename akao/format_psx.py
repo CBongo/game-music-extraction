@@ -6,6 +6,7 @@ Supports FF7, FF8, FF9, Chrono Cross via config-driven architecture.
 import io
 import struct
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Tuple, Dict, Optional, TYPE_CHECKING
 
@@ -22,11 +23,37 @@ from ir_events import (
     IREvent, IREventType,
     make_note, make_rest, make_tie, make_tempo, make_tempo_fade,
     make_octave_set, make_octave_inc, make_octave_dec,
-    make_volume, make_volume_fade, make_pan_fade,
+    make_volume, make_volume_fade, make_pan, make_pan_fade,
     make_patch_change, make_time_signature, make_loop_start, make_loop_end, make_loop_branch, make_loop_break, make_goto,
     make_vibrato_on, make_vibrato_off, make_tremolo_on, make_tremolo_off,
     make_slur_on, make_slur_off, make_utility_duration, make_fixed_duration, make_transpose, make_master_volume, make_percussion_mode_on, make_percussion_mode_off, make_halt, make_unknown
 )
+
+
+@dataclass
+class FadingLevel:
+    """A level that commands set at once or fade over time (1.0 = full)."""
+    value: float
+    step: float = 0.0  # Change per native tick
+    ticks: int = 0  # Native ticks left in the fade
+
+    def fade(self, target: float, ticks: int) -> None:
+        self.step = (target - self.value) / ticks
+        self.ticks = ticks
+
+    def advance(self, ticks: int) -> None:
+        ticks = min(ticks, self.ticks)
+        self.value += self.step * ticks
+        self.ticks -= ticks
+
+
+def signed_byte(value: int) -> int:
+    return value - 256 if value > 127 else value
+
+
+def pan_to_midi(value: int) -> int:
+    """Convert a pan operand to 0-127. The driver adds 64 and keeps 8 bits, so it goes a little beyond both ends."""
+    return max(0, min(127, (value + 64 & 0xFF) - 64))
 
 
 class Raw2352FileWrapper(io.BufferedIOBase):
@@ -188,7 +215,7 @@ class AKAOBase(SequenceFormat):
             return target[1] <= i
         return event.type == IREventType.LOOP_END and event.loop_count is None
 
-    def _calculate_adjusted_velocity(self, base_velocity: int,
+    def _calculate_adjusted_velocity(self, base_velocity: float,
                                       volume_multiplier: float,
                                       master_volume: float,
                                       velocity_scale: float,
@@ -220,25 +247,12 @@ class AKAOBase(SequenceFormat):
         # Convert to MIDI with sqrt curve for GM compatibility
         return linear_to_midi(linear)
 
-    def _calculate_fade_delta(self, start_value, target_value, duration_ticks):
-        """Calculate per-tick delta for parameter fade (SPC-style).
-
-        This implements the SPC fade algorithm:
-        delta = (target - start) / duration
-
-        Used for VOLUME_FADE internal fade state in velocity strategy.
-
-        Args:
-            start_value: Current parameter value (any range)
-            target_value: Target parameter value (same range as start)
-            duration_ticks: Fade duration in native ticks
-
-        Returns:
-            float: Delta to add/subtract per tick
-        """
-        if duration_ticks <= 0:
-            return 0.0
-        return float(target_value - start_value) / float(duration_ticks)
+    def _midi_level(self, state: Pass2State, expression: float, track_volume: float) -> int:
+        """Combine expression and track volume. Negative expression only inverts the phase."""
+        return self._calculate_adjusted_velocity(
+            abs(expression) * 255, state.volume_multiplier, track_volume, state.velocity_scale,
+            state.apply_multiplier, state.apply_master_volume_config
+        )
 
     def _gm_instrument(self, header: Dict, state: Pass2State, key: int) -> int:
         """Find the General MIDI instrument for a note.
@@ -286,13 +300,27 @@ class AKAOBase(SequenceFormat):
 
             # Playback state from defaults
             octave=self.default_octave,
-            velocity=self.default_velocity,
             tempo=self.default_tempo,
 
             # References
             current_voice_num=start_voice_num,
             ir_events=all_track_data['tracks'][start_voice_num]['ir_events']
         )
+
+        expression = FadingLevel(self.default_velocity / 127.0)
+        track_volume = FadingLevel(state.master_volume)
+
+        def advance(ticks: int, note: Optional[Dict] = None) -> None:
+            """Let time pass. A sounding note gets the loudest level it reaches as its velocity,
+            because many notes start silent and fade in."""
+            assert state.render_strategy is not None, "render_strategy must be initialized"
+            levels = [self._midi_level(state, expression.value, track_volume.value)]
+            expression.advance(ticks)
+            track_volume.advance(ticks)
+            levels.append(self._midi_level(state, expression.value, track_volume.value))
+            if note:
+                note['velocity'] = max(note['velocity'], state.render_strategy.get_note_velocity(state, max(levels)))
+            state.total_time += ticks * state.tick_scale
 
         # Iteration limit (failsafe)
         max_iterations = max(len(state.ir_events) * 200, 10000)
@@ -354,20 +382,9 @@ class AKAOBase(SequenceFormat):
                         'patch': gm_instrument
                     })
 
-                # Get state.velocity from event metadata or current state
-                base_velocity = event.metadata.get('velocity', state.velocity)
-
-                # Apply volume multipliers
-                adjusted_velocity = self._calculate_adjusted_velocity(
-                    base_velocity, state.volume_multiplier, state.master_volume, state.velocity_scale,
-                    state.apply_multiplier, state.apply_master_volume_config
-                )
-
-                # Use render strategy to determine note velocity and preamble events
                 assert state.render_strategy is not None, "render_strategy must be initialized"
-                note_velocity = state.render_strategy.get_note_velocity(state, adjusted_velocity)
-                preamble_events = state.render_strategy.get_note_preamble_events(state, adjusted_velocity)
-                state.midi_events.extend(preamble_events)
+                state.midi_events.extend(state.render_strategy.get_note_preamble_events(
+                    state, self._midi_level(state, expression.value, track_volume.value)))
 
                 native_duration = dur
 
@@ -388,7 +405,7 @@ class AKAOBase(SequenceFormat):
                     # Normal articulation: apply standard gate timing (2 native ticks before end)
                     gate_adjusted_dur = (native_duration - state.gate_time) * state.tick_scale
 
-                state.midi_events.append({
+                note = {
                     'type': 'note',
                     'time': state.total_time,
                     'duration': gate_adjusted_dur,  # Adjusted for articulation
@@ -396,18 +413,17 @@ class AKAOBase(SequenceFormat):
                     'percussion': gm_instrument < 0,
                     'program': state.program,
                     'note': -gm_instrument if gm_instrument < 0 else key,
-                    'velocity': note_velocity,  # Uses strategy-determined state.velocity
-                })
+                    'velocity': 0,  # Set by advance()
+                }
+                state.midi_events.append(note)
 
                 # ALWAYS advance time by FULL MIDI duration (unmodified by staccato/gate)
-                state.total_time += midi_dur
+                advance(native_duration, note)
                 state.i += 1
 
             elif event.type == IREventType.REST:
-                # Scale native duration to MIDI ticks
                 assert event.duration is not None, "REST event must have duration"
-                midi_dur = event.duration * state.tick_scale
-                state.total_time += midi_dur
+                advance(event.duration)
                 state.i += 1
 
             elif event.type == IREventType.TIE:
@@ -421,7 +437,9 @@ class AKAOBase(SequenceFormat):
                 if note and note['time'] + note['written_duration'] == state.total_time:
                     note['duration'] += tie_dur
                     note['written_duration'] += tie_dur
-                state.total_time += tie_dur
+                else:
+                    note = None
+                advance(event.duration, note)
                 state.i += 1
 
             elif event.type == IREventType.PATCH_CHANGE:
@@ -480,19 +498,12 @@ class AKAOBase(SequenceFormat):
                 state.i += 1
 
             elif event.type == IREventType.VOLUME:
-                # IR stores normalized value (0.0-1.0 float)
                 assert event.value is not None, "VOLUME event must have value"
-                state.velocity = int(event.value * 255)
+                expression = FadingLevel(event.value)  # Ends any fade
 
-                # Use render strategy to handle volume event
                 assert state.render_strategy is not None, "render_strategy must be initialized"
-                scaled_value = self._calculate_adjusted_velocity(
-                    state.velocity, state.volume_multiplier, state.master_volume, state.velocity_scale,
-                    state.apply_multiplier, state.apply_master_volume_config
-                )
-                volume_events = state.render_strategy.handle_volume_event(state, state.velocity, scaled_value)
-                state.midi_events.extend(volume_events)
-
+                state.midi_events.extend(state.render_strategy.handle_volume_event(
+                    state, int(abs(event.value) * 255), self._midi_level(state, expression.value, track_volume.value)))
                 state.i += 1
 
             elif event.type == IREventType.PAN:
@@ -509,37 +520,19 @@ class AKAOBase(SequenceFormat):
                 state.i += 1
 
             elif event.type == IREventType.VOLUME_FADE:
-                # Volume fade - behavior depends on strategy
                 assert event.duration is not None and event.value is not None, "VOLUME_FADE must have duration and value"
+                level = track_volume if event.metadata.get('is_track_volume') else expression
+                start = self._midi_level(state, expression.value, track_volume.value)
+                level.fade(event.value, event.duration)
+                target = self._midi_level(state, *(event.value if item is level else item.value
+                                                   for item in (expression, track_volume)))
 
-                target_volume_ir = int(event.value * 255)  # IR value (0.0-1.0) → 0-255
-                fade_duration_native = event.duration  # Native ticks
-                fade_duration_midi = fade_duration_native * state.tick_scale  # Convert to MIDI ticks
-                start_volume_ir = state.velocity  # Current velocity state (IR value 0-255)
-
-                # Scale BOTH start and target to MIDI range with multipliers
-                start_volume_midi = self._calculate_adjusted_velocity(
-                    start_volume_ir, state.volume_multiplier, state.master_volume, state.velocity_scale,
-                    state.apply_multiplier, state.apply_master_volume_config
-                )
-                target_volume_midi = self._calculate_adjusted_velocity(
-                    target_volume_ir, state.volume_multiplier, state.master_volume, state.velocity_scale,
-                    state.apply_multiplier, state.apply_master_volume_config
-                )
-
-                # Use render strategy to handle volume fade
-                assert state.render_strategy is not None, "render_strategy must be initialized"
-                fade_events = state.render_strategy.handle_volume_fade(
-                    state, start_volume_ir, target_volume_ir,
-                    start_volume_midi, target_volume_midi,
-                    fade_duration_midi, fade_duration_native,
-                    self._generate_fade_events, self._calculate_fade_delta
-                )
-                state.midi_events.extend(fade_events)
-
-                # Update velocity state to target (IR value) for all strategies
-                state.velocity = int(target_volume_ir)
-
+                # Controller strategies write the fade; for the velocity strategy, notes follow the levels
+                if state.midi_strategy != 'velocity':
+                    assert state.render_strategy is not None, "render_strategy must be initialized"
+                    state.midi_events.extend(state.render_strategy.handle_volume_fade(
+                        state, start, target, start, target, event.duration * state.tick_scale, event.duration,
+                        self._generate_fade_events, None))
                 state.i += 1
 
             elif event.type == IREventType.PAN_FADE:
@@ -605,9 +598,9 @@ class AKAOBase(SequenceFormat):
                 state.i += 1
 
             elif event.type == IREventType.MASTER_VOLUME:
-                # Set master volume (SoM 0xF8) - global volume multiplier
+                # Track volume (0xA3)
                 assert event.value is not None, "MASTER_VOLUME event must have value"
-                state.master_volume = float(event.value)
+                track_volume.value = float(event.value)  # A fade carries on from here
                 state.i += 1
 
             elif event.type == IREventType.VOLUME_MULTIPLIER:
@@ -995,7 +988,6 @@ class AKAONewStyle(AKAOBase):
 
         # Track state (use config defaults)
         octave = self.default_octave
-        velocity = self.default_velocity
         tempo = self.default_tempo
         inst_id = 0  # Raw instrument ID
         furthest_target = 0  # Highest jump target seen; data up to here is reachable
@@ -1046,7 +1038,6 @@ class AKAONewStyle(AKAOBase):
                     note_duration = dur
                     event = make_note(p - 1, notenum, note_duration)
                     event.metadata = {
-                        'velocity': velocity,
                         'track_num': track_num,
                         'inst_id': inst_id,
                         'octave': octave  # Store current octave for debugging
@@ -1186,8 +1177,7 @@ class AKAONewStyle(AKAOBase):
                         ir_events.append(event)
 
                     elif semantic == "expression":
-                        velocity = operands[0]
-                        event = make_volume(p_start, velocity / 127.0, operands)
+                        event = make_volume(p_start, signed_byte(operands[0]) / 127.0, operands)
                         ir_events.append(event)
 
                     elif semantic == "loop_start":
@@ -1227,9 +1217,7 @@ class AKAONewStyle(AKAOBase):
 
                     elif semantic == "expression_fade":
                         # Expression fade over time
-                        target_value = operands[0]
-                        fade_time = operands[1]
-                        event = make_volume_fade(p_start, fade_time, target_value / 127.0, operands)
+                        event = make_volume_fade(p_start, operands[0] or 256, signed_byte(operands[1]) / 127.0, operands)
                         ir_events.append(event)
 
                     elif semantic == "track_volume":
@@ -1240,24 +1228,18 @@ class AKAONewStyle(AKAOBase):
 
                     elif semantic == "track_volume_fade":
                         # Track volume fade (CC FE 12)
-                        target_volume = operands[0]
-                        fade_time = operands[1]
-                        # Create IR event for track volume fade
-                        event = make_volume_fade(p_start, fade_time, target_volume / 127.0, operands)
+                        event = make_volume_fade(p_start, operands[0] or 256, operands[1] / 127.0, operands)
                         event.metadata = {'is_track_volume': True}
                         ir_events.append(event)
 
                     elif semantic == "pan":
                         # Stereo pan (0xAA)
-                        pan_value = operands[0]
-                        event = make_pan_fade(p_start, pan_value, 0, operands)  # 0 fade time = instant
+                        event = make_pan(p_start, pan_to_midi(operands[0]), operands)
                         ir_events.append(event)
 
                     elif semantic == "pan_fade":
                         # Pan fade over time (0xAB)
-                        target_pan = operands[0]
-                        fade_time = operands[1]
-                        event = make_pan_fade(p_start, target_pan, fade_time, operands)
+                        event = make_pan_fade(p_start, operands[0] or 256, pan_to_midi(operands[1]), operands)
                         ir_events.append(event)
 
                     elif semantic == "pitch_bend":
@@ -1566,7 +1548,7 @@ class AKAOFF7(AKAOBase):
                 elif cmd in (0xC0, 0xC1) and operands:  # Set/change transpose
                     ir_events.append(make_transpose(p-oplen, struct.unpack('b', bytes(operands))[0], cmd == 0xC1, operands))
                 elif cmd == 0xA3 and operands:  # Track vol (CC7)
-                    ir_events.append(make_volume(p-oplen, operands[0] / 127.0, operands))
+                    ir_events.append(make_master_volume(p-oplen, operands[0] / 127.0, operands))
                 elif cmd == 0xA5 and operands:  # Set octave
                     octave = operands[0]
                     ir_events.append(make_octave_set(p-oplen, octave, operands))
@@ -1577,11 +1559,11 @@ class AKAOFF7(AKAOBase):
                     octave -= 1
                     ir_events.append(make_octave_dec(p-oplen))
                 elif cmd == 0xA8 and operands:  # Expression (CC11)
-                    ir_events.append(make_volume(p-oplen, operands[0] / 127.0, operands))
+                    ir_events.append(make_volume(p-oplen, signed_byte(operands[0]) / 127.0, operands))
                 elif cmd == 0xA9 and len(operands) >= 2:  # Expression fade
-                    ir_events.append(make_volume_fade(p-oplen, operands[1], operands[0] / 127.0, operands))
+                    ir_events.append(make_volume_fade(p-oplen, operands[0] or 256, signed_byte(operands[1]) / 127.0, operands))
                 elif cmd == 0xAB and len(operands) >= 2:  # Pan fade
-                    ir_events.append(make_pan_fade(p-oplen, operands[0], operands[1], operands))
+                    ir_events.append(make_pan_fade(p-oplen, operands[0] or 256, pan_to_midi(operands[1]), operands))
                 elif cmd == 0xC8:  # Begin repeat
                     ir_events.append(make_loop_start(p-oplen))
                 elif cmd == 0xC9 and operands:  # End repeat

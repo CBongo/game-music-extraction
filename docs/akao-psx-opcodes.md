@@ -25,6 +25,11 @@ that **ends the track**.
 | Opcode | FF8 | FF9 | CC | Meaning |
 |---|---|---|---|---|
 | `A2` | 1 `8001DA0C` | 1 `800604C4` | 1 `8005567C` | Length of the next note only. Clears `DC` |
+| `A3` | 1 `8001C65C` | 1 `8005F044` | 1 `800542A0` | Set track volume. A running `FE12` fade carries on |
+| `A8` | 1 `8001C708` | 1 `8005F0F0` | 1 `8005434C` | Set expression, **signed** (negative inverts the phase). Ends a fade |
+| `A9` | 2 `8001C738` | 2 `8005F120` | 2 `8005437C` | Fade expression: length (0 = 256), then signed target |
+| `AA` | 1 `8001C968` | 1 `8005F264` | 1 `800544C0` | Set pan. The driver adds 64 and keeps 8 bits. Ends a fade |
+| `AB` | 2 `8001C99C` | 2 `8005F298` | 2 `800544F4` | Fade pan: length (0 = 256), then target |
 | `C0` | 1 `8001CC78` | 1 `8005F57C` | 1 `80054788` | Set transpose (signed semitones) |
 | `C1` | 1 `8001CC9C` | 1 `8005F5A0` | 1 `800547AC` | Change transpose |
 | `C9` | 1 `8001D83C` | 1 `800602F4` | 1 `800554AC` | End repeat, total number of plays |
@@ -48,7 +53,7 @@ that **ends the track**.
 | `FE0E` | **1** `8001C898` | 2 `8005F000` | 2 `8005425C` | FF9, CC: call. FF8: sets a level |
 | `FE0F` | **2** `8001C8DC` | 0 `8005F038` | 0 `80054294` | FF9, CC: return (one level only). FF8: fades that level |
 | `FE10` / `FE11` | 1 / 0 | 1 / 0 | 1 / 0 | Set / clear the next reserved voice |
-| `FE12` | 2 `8001C684` | 2 `8005F06C` | 2 `800542C8` | Track volume fade |
+| `FE12` | 2 `8001C684` | 2 `8005F06C` | 2 `800542C8` | Track volume fade: length (0 = 256), then target |
 | `FE13` | unused | unused | 0 `80055A90` | Sets a flag for the voice in the song state |
 | `FE17` / `FE18` | 1 / 2 `8001DDD4` | unused | unused | Set / fade a level; purpose unknown |
 | `FE19` | 3 `8001C7C4` | 3 `8005F1AC` | 3 `80054408` | Per-note expression fade (vgmtrans's name) |

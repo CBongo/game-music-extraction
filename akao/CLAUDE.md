@@ -66,6 +66,8 @@ The AKAO extractor uses a two-pass architecture:
   songs have none, so they are written in 4/4 unless the song's `time_signature` in the YAML file says otherwise
 - **Note length**: Pass 2 note events have `duration` (sounding, shortened by the gate) and
   `written_duration` (full length, used for notation)
+- **Note velocity (PSX)**: the loudest level (expression x track volume) reached while the note sounds, ties
+  included, because many notes start silent and fade in. Notes still at 0 are muted in the song data
 - **Loop playback**: Target time = intro_time + 2 × loop_time (in native ticks)
 - **Loop rules**: The drivers count and leave loops differently; `loop_rules` in the SNES YAML files
   describes each one. `_next_event()` runs loops and jumps for both the loop analyzer and Pass 2
