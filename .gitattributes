@@ -3,6 +3,9 @@
 # (core.autocrlf still converts to CRLF in the working tree on checkout).
 * text=auto
 
+# bash rejects CRLF scripts
+*.sh text eol=lf
+
 # Game ROM images, sound rips, and other binary assets: never normalize
 # line endings (would corrupt them) and treat as binary in diffs.
 *.bin   binary

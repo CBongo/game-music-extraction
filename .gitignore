@@ -40,6 +40,9 @@ akao/test*.yaml
 *.iso
 *.zip
 
+# Throwaway copies made by tools/upstream-draft.py
+/docs/drafts/
+
 # Editor / tool cruft
 **/.vscode/
 **/.mscbackup/

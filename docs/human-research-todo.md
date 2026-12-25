@@ -102,38 +102,44 @@ Paths below that are gitignored exist only on the owner's machine.
 
 ## 4. Upstream (needs your GitHub identity)
 
-- [ ] **Post the disc-input proposal to vgmtrans** (`gme-8lo.10` P1). It holds up `gme-8lo.3` and
-  `gme-8lo.4`. Both RFCs are written: [multi-song](rfc-vgmtrans-multi-song.md) and
-  [compression](rfc-vgmtrans-disc-codec-seam.md). Before posting, check that this repo is public, or
-  paste the RFCs in, because the links must work for the maintainers. Draft:
+**To post a drafted item,** run this from the repository root:
 
-  ```markdown
-  **Title:** Reading PS1 disc images directly: is there interest?
+```bash
+python -I tools/upstream-draft.py <bead>
+```
 
-  I'd like to add loading of raw PS1 disc images, starting with the AKAO games (FF7, FF8, FF9, Chrono Cross), so songs can be exported without a PSF rip. Before writing much C++ I'd like to know whether you want this upstream, and settle a few design points that are costly to change later:
+It puts the draft on your clipboard: the title, a blank line, then the text. Paste it into GitHub's text field, then
+cut the first line into the title field. A draft of a comment has no title, so paste it as it is. The script also
+writes `docs/drafts/<bead>.md` (ignored, a throwaway copy) and warns if something is still to be filled in. The bead
+holds the master copy, so ask an agent for changes, or edit it there. Tell an agent the number of what you posted.
 
-  1. **Many songs from one file.** The existing scanner and matcher should already produce one collection per song. What's missing is names. I'd supply titles through `IndexedMetadataHintProvider`, as `NDSScanner` does. Is a flat, well-named list acceptable to start with?
-  2. **Game-specific compression.** FF7 and FF8 compress their music data. I'd decode it in the loader, driven by a small per-game data file, so format scanners stay unchanged. Would you prefer to extend the MAME-style JSON or use something separate?
-  3. **Scope.** Would you take a generic PS1 disc-image loader as its own PR first?
-
-  Longer write-ups: [link to multi-song RFC], [link to compression RFC].
-  ```
+- [ ] **Post the disc-input proposal to vgmtrans** (`gme-8lo.10` P1; ~3 minutes.) It holds up `gme-8lo.3` and
+  `gme-8lo.4`. It asks whether the maintainers want PS1 disc images read directly, and links to the two RFCs:
+  [multi-song](rfc-vgmtrans-multi-song.md) and [compression](rfc-vgmtrans-disc-codec-seam.md).
+  1. `python -I tools/upstream-draft.py gme-8lo.10`
+  2. Paste into a [new vgmtrans issue](https://github.com/vgmtrans/vgmtrans/issues/new).
 
 - [ ] **Open six small pull requests to vgmtrans** (`gme-8lo.6.2` P2, asked 2026-12-25; ~10 minutes.) The branches
-  are pushed to your fork. [vgmtrans-akao-prs.md](vgmtrans-akao-prs.md) has a link, title and text for each, in order.
-  Four can be opened now. Numbers 3 and 6 are built on 1 and 5, so wait until those are merged. Tell an agent the PR numbers.
+  are pushed to your fork, one change each, on current upstream (checked 2026-12-25). For each row, run
+  `python -I tools/upstream-draft.py` with its bead, open the link and paste.
+
+  | | bead | open the pull request | wait until |
+  |---|---|---|---|
+  | 1 | `gme-8lo.6.2.1` | [akao-loop-break-layer](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-loop-break-layer?expand=1) |  |
+  | 2 | `gme-8lo.6.2.2` | [akao-vagrant-story-fe1f](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-vagrant-story-fe1f?expand=1) |  |
+  | 3 | `gme-8lo.6.2.3` | [akao-repeat-again-forever](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-repeat-again-forever?expand=1) | 1 is merged |
+  | 4 | `gme-8lo.6.2.4` | [akao-header-track-masks](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-header-track-masks?expand=1) |  |
+  | 5 | `gme-8lo.6.2.5` | [akao-fe0b-operands](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-fe0b-operands?expand=1) |  |
+  | 6 | `gme-8lo.6.2.6` | [akao-opcode-operands](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-opcode-operands?expand=1) | 5 is merged |
+
+  - Numbers 3 and 6 are built on 1 and 5. Give an agent the number of the first one: it goes into the text of the third.
 
 - [ ] **Decide what to do with vgmtrans PR #914** (`gme-4tn` P2; <https://github.com/vgmtrans/vgmtrans/pull/914>).
   A maintainer (sykhro) asked on 2026-07-05 whether sequences can't already be exported without a
   collection. They can: `vgmtrans-shell` loads a lone AKAO sequence and `sequence export <index> <path>`
   writes the MIDI without needing a collection. The CLI that reported "not a recognized music file" was
   removed upstream in May 2026. The PR now only adds the option to export through a collection, so I
-  suggest closing it. Draft:
-
-  ```markdown
-  You're right, thanks. I was working from `vgmtrans-cli`, which only exported collections. With the shell's `sequence export`, a standalone AKAO sequence exports fine, so I don't need this change. Closing.
-  ```
-
+  suggest closing it. `python -I tools/upstream-draft.py gme-4tn` copies a closing comment.
 
 ---
 

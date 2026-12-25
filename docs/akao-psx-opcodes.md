@@ -85,7 +85,7 @@ GME rounds SD3's fractions to the nearest semitone.
 ## Differences in vgmtrans (`gme-8lo.6.2`)
 
 Checked against upstream `8978a601` (2026-12-25) over 377 sequences from FF8, FF9, CC and Vagrant Story. The PSX
-differences are fixed on branches of the fork; [vgmtrans-akao-prs.md](vgmtrans-akao-prs.md) has the pull requests.
+differences are fixed on branches of the fork; the pull requests are on the child beads of `gme-8lo.6.2`.
 
 | Difference | Effect |
 |---|---|

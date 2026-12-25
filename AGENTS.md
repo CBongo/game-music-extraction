@@ -107,7 +107,10 @@ Unpushed work is stranded on one machine, so finish a session like this:
    stash: leave it in place and report it.
 5. If the pull or push fails, fix the cause and retry. If the fix would discard or overwrite work you did not
    create, stop and report the exact error.
-6. Hand off with a summary of what changed, what was pushed and what is left.
+6. If you used git worktrees, run `bash tools/worktree-sweep.sh`. It removes those whose work is on `main` and
+   reports the rest. After integrating a subagent's worktree, run `bash tools/worktree-sweep.sh mark <path>` first,
+   once you have saved any ignored files you need from it: the sweep then removes it without further checks.
+7. Hand off with a summary of what changed, what was pushed and what is left.
 
 ## Checks
 
@@ -169,11 +172,23 @@ Only `regression.py` reads its variable itself. The others are for commands and 
 
 This covers pull requests, issues and comments, for vgmtrans or anywhere else.
 
-- **Agents draft; the owner posts.** Keep the draft in a tracked file under `docs/` or on its bead, never only
-  in a scratch folder.
+- **Agents draft; the owner posts.** The bead holds the master copy, in its description or a new comment (the last
+  block wins), one draft per bead, with each marker on its own line:
+
+  ```
+  ---8<--- TITLE ---8<---
+  One-line title (leave out this marker and the title for a comment)
+  ---8<--- BODY ---8<---
+  Markdown text
+  ---8<--- END ---8<---
+  ```
+
+  The owner runs `python -I tools/upstream-draft.py <bead>`, which copies it to the clipboard. Agents check a draft
+  with `--show`, which leaves the clipboard alone.
 - **One line per paragraph.** GitHub shows every line break in these texts, so prose wrapped at a fixed width
-  comes out ragged. Put the text in a fenced block, not a `>` quote, so it can be copied as it is.
+  comes out ragged.
 - A pull request draft is ready only when its branch is pushed to the fork, sits on a freshly fetched upstream
   base, and holds only that change. If it builds on another draft, say which must be merged first.
-- In the same session, add an item to `docs/human-research-todo.md` with the link and anything the owner must
-  do first. When it is posted, record the link on the bead.
+- In the same session, add an item to section 4 of `docs/human-research-todo.md` with the script command, the link
+  to post at and anything the owner must do first. Then `python -I tools/upstream-draft.py --audit` must report 0.
+  When it is posted, record the link on the bead.
