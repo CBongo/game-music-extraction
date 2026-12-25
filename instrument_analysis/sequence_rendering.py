@@ -121,7 +121,7 @@ def make_sequence_midi(recipe, program_0based, octave_adjustment=0, component_of
         event["reuse_cut"] = reused
         coefficient = 10 ** ((event["relative_level_db"] - peak) / 20)
         event["normalized_relative_level_db"] = event["relative_level_db"] - peak
-        def cc(tick, controller, value, priority=2):
+        def cc(tick, controller, value, priority=2, channel=channel):
             scheduled.append((tick, priority, bytes((0xB0 | channel, controller, value))))
         start = event["start_tick"]
         if reused:

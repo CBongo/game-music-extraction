@@ -53,7 +53,6 @@ def test_pass1_simple():
     voice_ptr = int.from_bytes(data[voice_ptr_offset:voice_ptr_offset + 2], 'little')
 
     # Voice data starts after voice table
-    voice_table_size = 1 + voice_count * 2
     # Voice pointer is relative to start of song data (SPC address 0x2000)
     # Data buffer starts at offset 2 (2-byte size prefix)
     voice_offset = (voice_ptr - 0x2000) + 2
@@ -71,12 +70,12 @@ def test_pass1_simple():
             data, voice_offset, voice_num, instrument_table
         )
 
-        print(f"\n[SUCCESS] Pass 1 completed!")
+        print("\n[SUCCESS] Pass 1 completed!")
         print(f"  Disassembly lines: {len(disasm)}")
         print(f"  IR events: {len(ir_events)}")
 
         # Show first 15 disassembly lines
-        print(f"\nFirst 15 disassembly lines:")
+        print("\nFirst 15 disassembly lines:")
         for line in disasm[:15]:
             print(line)
 
@@ -86,7 +85,7 @@ def test_pass1_simple():
             t = event.type.value
             event_counts[t] = event_counts.get(t, 0) + 1
 
-        print(f"\nIR Event counts:")
+        print("\nIR Event counts:")
         for event_type, count in sorted(event_counts.items()):
             print(f"  {event_type:20s}: {count:4d}")
 

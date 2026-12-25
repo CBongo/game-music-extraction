@@ -64,7 +64,7 @@ class CalibrationWrapperTests(unittest.TestCase):
             diag={'schema_version':'instrument-ranking-diagnostics/v1','query':{'source_record_id':'r','kind':'native','calibrated_midi_note':60,'event_boundaries_seconds':{'note_on':0,'note_off':1,'end':2}},'index':index,'candidates':[{'rank':1,'distance':.1,'probe_id':'a','soundfont_sha256':'f'*64,'bank':0,'route':{'kind':'gm_program','program_0based':0}}, {'rank':2,'distance':.3,'route':{'kind':'gm_program','program_0based':1}}]}
             diag_ref=write('diagnostic.json',diag)
             case={'case_id':'c','record_id':'r','split':'development','source_kind':'native','game_id':'game','sample_sha256':'a'*64,'origin_family_id':'family','diagnostics':diag_ref,'review_package':package_ref}
-            corpus=write('corpus.json',{'schema_version':'instrument-reviewed-corpus/v1','cases':[case],'lineage_links':[],'policy':{'distance_grid':[.2],'margin_grid':[.1],'max_false_accept_rate':0,'min_reviewed_development_cases':4,'min_reviewed_development_families':3}})
+            write('corpus.json',{'schema_version':'instrument-reviewed-corpus/v1','cases':[case],'lineage_links':[],'policy':{'distance_grid':[.2],'margin_grid':[.1],'max_false_accept_rate':0,'min_reviewed_development_cases':4,'min_reviewed_development_families':3}})
             fake=types.ModuleType('instrument_analysis.candidate_reviews');fake.load_verified_candidate_reviews=lambda *_:[]
             with patch.dict(sys.modules,{'instrument_analysis.candidate_reviews':fake}), patch('instrument_analysis.threshold_calibration.verify_package',return_value=package):
                 report=fit_thresholds(root/'corpus.json',store_dir=root/'store',output_dir=root/'out')

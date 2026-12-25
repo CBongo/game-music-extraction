@@ -61,7 +61,7 @@ def make_composite_midi(events: list[dict], *, program_0based: int,
         end = duration
         bend = round(8192 + cents / 200 * 8192)
         expression = max(0, min(127, round(127 * 10 ** ((level - peak) / 20))))
-        def cc(controller, value):
+        def cc(controller, value, channel=channel):
             track.extend(bytes((0, 0xB0 | channel, controller, value)))
         cc(0, 0)
         cc(32, 0)

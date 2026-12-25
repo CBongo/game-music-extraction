@@ -2,7 +2,6 @@
 """Quick script to check for controller events in a MIDI file."""
 
 import sys
-import struct
 
 if len(sys.argv) < 2:
     print("Usage: python3 check_midi_controllers.py <midi_file>")

@@ -92,7 +92,7 @@ def build_origin_pilot(catalog_path, *, ff4_rom_path, ff6_rom_path, output_dir):
             loc={'path':metadata['rom']['path'],'offset':metadata['brr']['file_offset'],'length':metadata['brr']['length_bytes']}
             provenance={'method':'Version-pinned ROM descriptor and exact BRR payload extraction','location':loc,
                 'parameters':{'rom_payload_sha256':metadata['rom']['payload_sha256'],'descriptor_sha256':metadata['instrument']['descriptor_sha256']}}
-            datum=lambda value,basis='source_fact':{'value':value,'basis':basis,'provenance':deepcopy(provenance)}
+            datum=lambda value,basis='source_fact',provenance=provenance:{'value':value,'basis':basis,'provenance':deepcopy(provenance)}
             record={'record_id':metadata['record_id'],'source':{'platform':'Super Nintendo','game_or_module':claim['game_title'],
                 'region_or_version':('Final Fantasy II (US) / IV' if is_ff4 else 'Final Fantasy III (US) / VI')+'; pinned US revision 0; '+metadata['rom']['payload_sha256'],
                 'driver':'FF2' if is_ff4 else 'FF3','container':'ROM','source_files':[loc]},

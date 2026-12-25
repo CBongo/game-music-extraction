@@ -187,7 +187,7 @@ def fit_thresholds(corpus_path, *, store_dir, output_dir):
             tol = max(.01, uncertainty)
             if not _finite(note) or not all(_finite(phase.get(k)) for k in ('note_on','note_off','end')):
                 raise ValueError('grounded pitch and phase boundaries required')
-            def eligible_reference(ref):
+            def eligible_reference(ref, note=note, phase=phase, tol=tol):
                 conditions, features = ref.get('conditions', {}), ref.get('features', {})
                 return (_finite(ref.get('note')) and abs((note-ref['note'])*100)<=25
                     and abs(phase['note_off']-phase['note_on']-conditions.get('hold_seconds',-1))<=tol

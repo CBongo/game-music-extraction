@@ -150,7 +150,7 @@ def build_documentary_shortlist(bindings_path,index_path,*,source_record_id,audi
         if gate['status']=='eligible' and row:
             refs=[r for r in index['references'] if r['probe_id']==row.get('probe_id') and r['soundfont_sha256']==row.get('soundfont_sha256') and r['route']==route and r.get('bank')==row.get('bank')]
             query=baseline['query'];phase=query['event_boundaries_seconds'];tol=max(.01,query.get('alignment_uncertainty_seconds',0))
-            def eligible(ref):
+            def eligible(ref,phase=phase,tol=tol):
                 cond=ref.get('conditions',{});features=ref.get('features',{})
                 return (abs((gate['calibrated_midi_note']-ref['note'])*100)<=25 and
                     abs(phase['note_off']-phase['note_on']-cond.get('hold_seconds',-1))<=tol and

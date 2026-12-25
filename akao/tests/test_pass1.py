@@ -73,17 +73,17 @@ def test_pass1():
         buffer, buffer_offset, 0, instrument_table
     )
 
-    print(f"\nPass 1 Results:")
+    print("\nPass 1 Results:")
     print(f"  Disassembly lines: {len(disasm)}")
     print(f"  IR events: {len(ir_events)}")
 
     # Show first 20 disassembly lines
-    print(f"\nFirst 20 disassembly lines:")
-    for i, line in enumerate(disasm[:20]):
+    print("\nFirst 20 disassembly lines:")
+    for line in disasm[:20]:
         print(line)
 
     # Show IR event summary
-    print(f"\nIR Event Summary:")
+    print("\nIR Event Summary:")
     event_types = {}
     for event in ir_events:
         event_type = event.type.value
@@ -93,7 +93,7 @@ def test_pass1():
         print(f"  {event_type}: {count}")
 
     # Show first 10 IR events
-    print(f"\nFirst 10 IR events:")
+    print("\nFirst 10 IR events:")
     for i, event in enumerate(ir_events[:10]):
         print(f"  {i}: {event.type.value} at offset 0x{event.offset:04X}")
         if event.type.value == 'note':
@@ -105,7 +105,7 @@ def test_pass1():
 if __name__ == '__main__':
     try:
         disasm_count, ir_count = test_pass1()
-        print(f"\n[OK] Pass 1 completed successfully!")
+        print("\n[OK] Pass 1 completed successfully!")
         print(f"  Generated {disasm_count} disassembly lines and {ir_count} IR events")
         sys.exit(0)
     except Exception as e:

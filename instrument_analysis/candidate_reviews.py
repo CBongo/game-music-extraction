@@ -251,10 +251,10 @@ def build_candidate_review_batch(corpus_path, *, output_dir):
         _recheck(path, digest, cases)
         stage.rename(output)
         return manifest
-    except BaseException:
+    except BaseException as error:
         resolved = stage.resolve()
         if resolved.parent != output.parent.resolve() or not resolved.name.startswith('.candidate-batch-'):
-            raise ValueError('refusing cleanup outside candidate batch staging directory')
+            raise ValueError('refusing cleanup outside candidate batch staging directory') from error
         shutil.rmtree(resolved)
         raise
 

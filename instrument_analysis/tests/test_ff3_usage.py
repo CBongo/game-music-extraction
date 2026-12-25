@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import struct
 import subprocess
@@ -92,9 +93,12 @@ def _make_ff3_rom(path: Path) -> tuple[int, int]:
 
 class FF3UsageIntegrationTests(unittest.TestCase):
     def test_sidecar_captures_source_usage_without_changing_midi(self):
-        perl = shutil.which("perl")
+        # Git Bash puts its own Perl first on PATH, and that one has no MIDI module
+        found = (shutil.which("perl", path=folder) for folder in os.environ["PATH"].split(os.pathsep))
+        perl = next((path for path in found if path and subprocess.run(
+            [path, "-MMIDI", "-e", "1"], capture_output=True).returncode == 0), None)
         if perl is None:
-            self.skipTest("Perl is required to run the FF3 decoder")
+            self.skipTest("Perl with the MIDI module is required to run the FF3 decoder")
 
         with tempfile.TemporaryDirectory() as temp_name:
             temp = Path(temp_name)

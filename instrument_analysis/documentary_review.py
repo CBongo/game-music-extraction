@@ -78,7 +78,7 @@ def build_documentary_review(shortlist_path, *, output_dir, audio_top_k=3):
             if baseline is not None:
                 if baseline.get("query", {}).get("source_record_id") != source_id:
                     raise ValueError("independent baseline source mismatch")
-                for key, ref in baseline.get("query", {}).items():
+                for ref in baseline.get("query", {}).values():
                     if isinstance(ref, dict) and "path" in ref and "sha256" in ref:
                         path = _bound(ref, bound["audio_diagnostics"].parent)
                         initial[path] = _hash(path)

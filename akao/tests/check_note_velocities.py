@@ -2,7 +2,6 @@
 """Quick script to check note velocity distribution in a MIDI file."""
 
 import sys
-import struct
 
 if len(sys.argv) < 2:
     print("Usage: python3 check_note_velocities.py <midi_file>")

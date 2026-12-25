@@ -19,7 +19,6 @@ import hashlib
 import html
 import io
 import json
-import math
 import mmap
 import struct
 import wave
@@ -51,7 +50,7 @@ def read_sample_sets(image: Path) -> Dict[int, Dict[int, Dict]]:
         while pos >= 0:
             sector, start = divmod(pos, 2352)
 
-            def read(size: int) -> bytes:
+            def read(size: int, sector: int = sector, start: int = start) -> bytes:
                 count = (start - 24 + size) // 2048 + 1
                 data = b''.join(raw[(sector + i) * 2352 + 24:(sector + i) * 2352 + 2072] for i in range(count))
                 return data[start - 24:start - 24 + size]

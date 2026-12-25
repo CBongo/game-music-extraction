@@ -25,9 +25,7 @@ from ir_events import (
     make_volume, make_volume_fade, make_pan_fade,
     make_patch_change, make_time_signature, make_loop_start, make_loop_end, make_loop_branch, make_loop_break, make_goto,
     make_vibrato_on, make_vibrato_off, make_tremolo_on, make_tremolo_off,
-    make_slur_on, make_slur_off, make_roll_on, make_roll_off,
-    make_staccato, make_utility_duration, make_fixed_duration, make_transpose, make_master_volume, make_volume_multiplier,
-    make_percussion_mode_on, make_percussion_mode_off, make_halt, make_unknown
+    make_slur_on, make_slur_off, make_utility_duration, make_fixed_duration, make_transpose, make_master_volume, make_percussion_mode_on, make_percussion_mode_off, make_halt, make_unknown
 )
 
 
@@ -1031,7 +1029,7 @@ class AKAONewStyle(AKAOBase):
                 else:
                     # Extended note: F0-FD = notenum 0-13, next byte = duration
                     if p >= len(data):
-                        disasm.append(f"  Error: Unexpected end of data reading duration")
+                        disasm.append("  Error: Unexpected end of data reading duration")
                         break
                     notenum = cmd - 0xF0
                     dur = data[p]
@@ -1079,7 +1077,7 @@ class AKAONewStyle(AKAOBase):
                 if cmd == 0xFE:
                     # Two-byte opcode: FE prefix
                     if p >= len(data):
-                        disasm.append(f"  Error: Unexpected end of data reading FE opcode")
+                        disasm.append("  Error: Unexpected end of data reading FE opcode")
                         break
                     op1 = data[p]
                     full_opcode = (cmd << 8) | op1
@@ -1279,7 +1277,6 @@ class AKAONewStyle(AKAOBase):
 
                     elif semantic == "vibrato_on":
                         # Enable vibrato with parameters
-                        vibrato_param = operands[0]
                         event = make_vibrato_on(p_start, operands)
                         ir_events.append(event)
 
@@ -1290,7 +1287,6 @@ class AKAONewStyle(AKAOBase):
 
                     elif semantic == "tremolo_on":
                         # Enable tremolo with parameters
-                        tremolo_param = operands[0]
                         event = make_tremolo_on(p_start, operands)
                         ir_events.append(event)
 
@@ -1519,7 +1515,6 @@ class AKAOFF7(AKAOBase):
         # Parse state
         p = offset
         octave = self.default_octave
-        velocity = self.default_velocity
         furthest_target = 0  # Highest jump target seen; data up to here is reachable
 
         max_offset = len(data)
@@ -1582,7 +1577,6 @@ class AKAOFF7(AKAOBase):
                     octave -= 1
                     ir_events.append(make_octave_dec(p-oplen))
                 elif cmd == 0xA8 and operands:  # Expression (CC11)
-                    velocity = operands[0]
                     ir_events.append(make_volume(p-oplen, operands[0] / 127.0, operands))
                 elif cmd == 0xA9 and len(operands) >= 2:  # Expression fade
                     ir_events.append(make_volume_fade(p-oplen, operands[1], operands[0] / 127.0, operands))

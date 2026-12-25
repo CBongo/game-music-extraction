@@ -9,7 +9,6 @@ import tempfile
 import unittest
 from unittest.mock import patch
 import wave
-import zlib
 
 from instrument_analysis import snes_rendering as snes
 

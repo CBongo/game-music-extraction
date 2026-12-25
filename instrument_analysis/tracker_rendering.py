@@ -3,12 +3,9 @@ from __future__ import annotations
 
 import hashlib
 import json
-import math
 import re
 import shutil
-import struct
 import subprocess
-import tempfile
 import uuid
 import wave
 from pathlib import Path
@@ -364,9 +361,9 @@ def render_tracker_sample_probes(
         stage.replace(final_dir)
         manifest["manifest_path"] = str(final_dir / "probes.json")
         return manifest
-    except Exception:
+    except Exception as error:
         if stage.exists():
             if stage.resolve().parent != output.resolve() or not stage.name.startswith('.tracker-probe-'):
-                raise RuntimeError('unsafe tracker probe staging cleanup path')
+                raise RuntimeError('unsafe tracker probe staging cleanup path') from error
             shutil.rmtree(stage)
         raise

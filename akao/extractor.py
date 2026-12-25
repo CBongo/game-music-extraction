@@ -3,13 +3,12 @@ Sequence extraction orchestrator.
 Handles ROM/ISO loading, format detection, song extraction, and batch processing.
 """
 
-import sys
 import struct
 import traceback
 import yaml
 import re
 from pathlib import Path
-from typing import List, Tuple, Dict, Optional
+from typing import Dict, Optional
 from io import BytesIO
 import pycdlib.pycdlib as pycdlib_module
 
@@ -117,7 +116,6 @@ class SequenceExtractor:
 
     def _load_snes_rom(self) -> bytes:
         """Load SNES ROM file directly."""
-        import os
         print(f"Loading SNES ROM: {self.source_file}")
 
         # Read entire ROM file
@@ -160,7 +158,7 @@ class SequenceExtractor:
             system_cnf_data = self._read_file_from_iso('/SYSTEM.CNF;1')
             system_cnf = system_cnf_data.decode('ascii', errors='ignore')
         except Exception as e:
-            raise ValueError(f"Could not read SYSTEM.CNF: {e}")
+            raise ValueError(f"Could not read SYSTEM.CNF: {e}") from e
 
         # Parse BOOT line to get executable name
         # Format: BOOT = cdrom:\PATH\EXECUTABLE.EXE;1
@@ -214,7 +212,7 @@ class SequenceExtractor:
             self.iso.get_file_from_iso_fp(output, iso_path=iso_path_upper)
             return output.getvalue()
         except Exception as e:
-            raise ValueError(f"Could not find path {iso_path_upper} in ISO: {e}")
+            raise ValueError(f"Could not find path {iso_path_upper} in ISO: {e}") from e
 
     def _read_executable_bytes(self, offset: int, length: int) -> bytes:
         """Read bytes from the executable file at the given offset."""

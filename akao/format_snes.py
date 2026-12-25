@@ -4,7 +4,6 @@ Supports FF2, FF3, FF5, CT, SD3, SoM via config-driven architecture.
 """
 
 import struct
-import sys
 from dataclasses import dataclass, field
 from typing import List, Tuple, Dict, Optional
 
@@ -12,7 +11,15 @@ from typing import List, Tuple, Dict, Optional
 from format_base import SequenceFormat, NOTE_NAMES, Pass2State, create_render_strategy, linear_to_midi
 
 # Import IR event classes
-from ir_events import *
+from ir_events import (
+    IREvent, IREventType, make_adsr, make_echo_off, make_echo_on, make_goto, make_halt, make_loop_break,
+    make_loop_counter_reset, make_loop_end, make_loop_mark, make_loop_start, make_master_volume, make_note,
+    make_octave_dec, make_octave_inc, make_octave_set, make_pan, make_pan_fade, make_patch_change,
+    make_percussion_mode_off, make_percussion_mode_on, make_portamento_off, make_portamento_on, make_rest,
+    make_roll_off, make_roll_on, make_slur_off, make_slur_on, make_staccato, make_tempo, make_tempo_fade,
+    make_tie, make_transpose, make_tremolo_off, make_tremolo_on, make_utility_duration, make_vibrato_off,
+    make_vibrato_on, make_volume, make_volume_fade, make_volume_multiplier
+)
 
 
 def snes_addr_to_offset(snes_addr: int, has_header: bool = True) -> int:
@@ -495,7 +502,7 @@ class SNESUnified(SequenceFormat):
         Returns:
             track_num if offset falls within that track's boundary, None otherwise
         """
-        for track_num, track_info in all_track_data['tracks'].items():
+        for track_num in all_track_data['tracks']:
             boundaries = all_track_data['header']['track_boundaries'].get(track_num)
             if boundaries is None:
                 continue
@@ -1393,7 +1400,6 @@ class SNESUnified(SequenceFormat):
 
         # Track state for disassembly and IR building
         octave = self.default_octave
-        velocity = self.default_velocity
         tempo = self.default_tempo
         perc_key = 0
         percussion_mode = False  # Track percussion mode state
@@ -1484,7 +1490,6 @@ class SNESUnified(SequenceFormat):
                             'percussion_mode': True
                         }
                         ir_events.append(event)
-                        has_timing_events = True
 
                         # Build disassembly line - show original note value from the score
                         note_name = NOTE_NAMES[note_num]
@@ -1502,7 +1507,6 @@ class SNESUnified(SequenceFormat):
                             'inst_id': inst_id
                         }
                         ir_events.append(event)
-                        has_timing_events = True
 
                         # Build disassembly line
                         # Format: "4E            Note F  (05) Dur 48"
@@ -1657,10 +1661,6 @@ class SNESUnified(SequenceFormat):
                         volume_range = self.config.get('volume_range', 255)
                         normalized_volume = raw_volume / volume_range
 
-                        # Update state variable for Pass 1 note processing
-                        # (Keep as 0-255 int for backward compat with note velocity calculation)
-                        velocity = int(normalized_volume * 255)
-
                         # Store normalized value in IR
                         event = make_volume(p, normalized_volume, operands)
                         ir_events.append(event)
@@ -1682,7 +1682,6 @@ class SNESUnified(SequenceFormat):
                         raw_volume = operands[0]
                         volume_range = 127  # PSX uses 0-127 for expression
                         normalized_volume = raw_volume / volume_range
-                        velocity = int(normalized_volume * 255)
                         event = make_volume(p, normalized_volume, operands)
                         ir_events.append(event)
 

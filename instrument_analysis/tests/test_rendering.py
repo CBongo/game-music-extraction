@@ -163,7 +163,7 @@ class RenderingTests(unittest.TestCase):
                 Draft202012Validator(definition,registry=registry).validate(manifest)
 
             self.assertEqual(len(calls), 3)
-            for argv, kwargs in calls:
+            for _, kwargs in calls:
                 self.assertIs(kwargs["shell"], False)
                 self.assertIsNotNone(kwargs["timeout"])
             render_calls = [argv for argv, _ in calls[1:]]

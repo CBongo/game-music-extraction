@@ -5,7 +5,7 @@ import shutil
 from unittest.mock import patch
 import unittest
 from instrument_analysis.tests import test_review as fixtures
-from instrument_analysis.review import _hash, _digest, import_judgment, verify_package, export_judgments
+from instrument_analysis.review import _hash, import_judgment, verify_package, export_judgments
 from instrument_analysis.review_revisions import build_review_revision
 
 class RevisionTests(unittest.TestCase):

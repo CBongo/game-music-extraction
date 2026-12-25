@@ -190,7 +190,6 @@ def calibrate_manifest_pitch(manifest_path: str | Path, *, output_path: str | Pa
     manifest_path = Path(manifest_path).resolve()
     manifest_bytes = manifest_path.read_bytes()
     manifest = json.loads(manifest_bytes)
-    source = manifest.get("source", {})
     wav_meta = manifest.get("wav", {})
     wav_path = (manifest_path.parent / wav_meta.get("file", "")).resolve()
     if not wav_path.is_file():
