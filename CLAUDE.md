@@ -68,6 +68,7 @@ bd close <id>         # Complete work
 
 ### Rules
 
+- Work only the owner can do (listening, judgment calls, missing files, GitHub posts) goes in [`docs/human-research-todo.md`](docs/human-research-todo.md). If it blocks a bead, also label the bead `blocked-on-human`; both go in together. When it is answered, follow that file's retiring steps. Look for agent work with `bd ready --exclude-label blocked-on-human`
 - Use `bd` for all task tracking, not TodoWrite, TaskCreate, or markdown TODO lists, even when a skill suggests one of those
 - Run `bd prime` for detailed command reference and session close protocol
 - Keep project knowledge in `bd remember`, not in harness memory files (`MEMORY.md` and similar). Personal, per-operator preferences may go in the harness's own memory

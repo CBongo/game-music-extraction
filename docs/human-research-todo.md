@@ -1,0 +1,114 @@
+# Human research TODO
+
+Work that is **deliberately not agent work**: listening, musical judgment, files only you have, and
+posts that need your GitHub identity. Same idea as the file of this name in `ghidra-retro-machines`.
+
+This is a running list. Agents add to it whenever they get stuck on something only you can settle.
+
+## Retiring an answered item
+
+Sections 1-4 hold **only open questions**.
+
+1. `bd comment <id>` the finding on the owning bead. That is what the next session reads.
+2. **Delete the item from its section** entirely. Never mark it `- [x]`: a checked box left in place
+   looks like open work.
+3. **Add a row to the `## Answered` table** at the bottom (`question | answer | bead`), in a few
+   sentences. If the answer rules something out, say so there ("do not ...").
+4. Remove the `blocked-on-human` label from the bead, if it has one.
+
+You can also just tell an agent the answer; it will do these steps.
+
+**For agents:** a bead that can't move without the owner gets the `blocked-on-human` label *and* an
+item here, in the same session. A bead where only one part waits on the owner gets an item but no
+label. Propose work from `bd ready --exclude-label blocked-on-human`.
+
+Paths below that are gitignored exist only on the owner's machine.
+
+---
+
+## 1. Listen and look
+
+- [ ] **Do these five MIDI files sound right?** (`gme-9rr`, asked 2026-12-25; ~15 minutes.) They are in
+  `akao/mid/review/` (gitignored). Nothing here has been checked by ear.
+  1. `0C ...` (SD3): do the voices stay in step through both loops? They used to drift apart.
+  2. `53 ...` (FF6 "Ending 1"): most of the song used to be missing. Is the order of sections right?
+  3. `0E 110 Force Your Way` (FF8), `07 118 Battle 1` (FF9), `49 303 Fates - Gods of Destiny`
+     (Chrono Cross): do you hear a sensible drum kit? FF8 and FF9 drum keys look like General MIDI;
+     Chrono Cross often doesn't, so expect odd drums there and say how bad it is.
+  4. Those three use more than 15 voices, split over two MIDI ports. Does your player or notation
+     program keep the ports apart? If it ignores them, voices 16 and up share channels with 1-15.
+  - All PSX melodic voices still play as piano; that is `gme-9rr.10`, not a fault to report.
+
+- [ ] **Are these scores something you could put on a music stand?** (`gme-9rr`, asked 2026-12-24;
+  ~15 minutes.) Four PDFs in `akao/xml/review/` (gitignored): `06 Terra`, `0C Little Sweet Cafe`,
+  `0D Tell a Strange Tale`, `01 119 Fanfare`.
+  1. Is the rhythm spelled the way you would write it (triplets, ties, rests)?
+  2. Are the keys and clefs right?
+  3. Are the repeat signs where you expect them?
+  4. What would you fix first?
+  - **Why it matters:** this sets the order of the remaining work under `gme-9rr`.
+
+- [ ] **Judge the eight-case instrument listening batch** (`gme-0r4.7.1.2` P2, asked 2026-11-01). Open
+  `instrument-renders/reviewed-native-20261101/listening-batch-final/index.html` (gitignored), mark each
+  candidate acceptable or not, save `candidate-reviews.json`, and tell an agent where it is.
+  - **Why it matters:** without real judgments the instrument ranker has no accuracy figure and its
+    thresholds can't be set. Agents must not make these labels up.
+
+## 2. Things you know and the data doesn't
+
+- [ ] **Which SNES songs are not in 4/4?** (`gme-9rr.4` P2, asked 2026-12-25.) SNES song data has no
+  time signatures, so every SNES score is written in 4/4. For FF4, FF5, FF6, Chrono Trigger, Secret of
+  Mana and SD3, list the songs you know are in 3/4, 6/8 or something else, and any that start with a
+  pickup. A partial list is useful: an agent can test a guessing method against it.
+
+## 3. Files only you have
+
+- [ ] **Is there an FF7 disc image?** (Asked 2026-12-24.) None was found on this machine, so FF7 is the
+  one AKAO game with no checks at all, and changes to shared code go into it untested. Put it at
+  `psx/ff7/ff7us-disc1.bin` here or under `Z:/`, or name its path. It is also needed to finish
+  `gme-8lo.4` (reading songs straight from the FF7 disc).
+
+- [ ] **What should happen to the uncommitted files in this repo?** (Asked 2026-12-25.) About 200 entries
+  in `git status` are not from recent agent work, mostly untracked folders such as `nes/*`, `c64/rds/`
+  and `gb/`, plus your comments in `snes/ff3/ff3spc.dis`. Agents leave them alone. Say which to commit,
+  which to ignore, and which to keep as they are. Some may contain game data that shouldn't be published.
+
+## 4. Upstream (needs your GitHub identity)
+
+- [ ] **Post the disc-input proposal to vgmtrans** (`gme-8lo.10` P1). It holds up `gme-8lo.3` and
+  `gme-8lo.4`. Both RFCs are written: [multi-song](rfc-vgmtrans-multi-song.md) and
+  [compression](rfc-vgmtrans-disc-codec-seam.md). Before posting, check that this repo is public, or
+  paste the RFCs in, because the links must work for the maintainers. Draft:
+
+  > **Title:** Reading PS1 disc images directly: is there interest?
+  >
+  > I'd like to add loading of raw PS1 disc images, starting with the AKAO games (FF7, FF8, FF9, Chrono
+  > Cross), so songs can be exported without a PSF rip. Before writing much C++ I'd like to know whether
+  > you want this upstream, and settle a few design points that are costly to change later:
+  >
+  > 1. **Many songs from one file.** The existing scanner and matcher should already produce one
+  >    collection per song. What's missing is names. I'd supply titles through `IndexedMetadataHintProvider`,
+  >    as `NDSScanner` does. Is a flat, well-named list acceptable to start with?
+  > 2. **Game-specific compression.** FF7 and FF8 compress their music data. I'd decode it in the loader,
+  >    driven by a small per-game data file, so format scanners stay unchanged. Would you prefer to extend
+  >    the MAME-style JSON or use something separate?
+  > 3. **Scope.** Would you take a generic PS1 disc-image loader as its own PR first?
+  >
+  > Longer write-ups: [link to multi-song RFC], [link to compression RFC].
+
+- [ ] **Nudge vgmtrans PR #914** (`gme-4tn` P2; <https://github.com/vgmtrans/vgmtrans/pull/914>). A
+  maintainer (sykhro) asked on 2026-07-05 whether sequences can't already be exported without a
+  collection. You replied the same day and there has been no answer since (checked 2026-12-25). Draft:
+
+  > Following up on the question above: with a standalone AKAO sequence file, `vgmtrans-cli` on master
+  > reports "not a recognized music file", because it only exports collections and the matcher doesn't form
+  > one without samples. If you'd rather fix that where the CLI exports, instead of in `AkaoMatcher`, I'm
+  > happy to rework this PR. Which would you prefer?
+
+---
+
+## Answered
+
+| question | answer | bead |
+|---|---|---|
+| *(none yet)* | | |
