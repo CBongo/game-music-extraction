@@ -136,12 +136,6 @@ cut the first line into the title field. A draft of a comment has no title, so p
 writes `docs/drafts/<bead>.md` (ignored, a throwaway copy) and warns if something is still to be filled in. The bead
 holds the master copy, so ask an agent for changes, or edit it there. Tell an agent the number of what you posted.
 
-- [ ] **Post the disc-input proposal to vgmtrans** (`gme-8lo.10` P1; ~3 minutes.) It holds up `gme-8lo.3` and
-  `gme-8lo.4`. It asks whether the maintainers want PS1 disc images read directly, and links to the two RFCs:
-  [multi-song](rfc-vgmtrans-multi-song.md) and [compression](rfc-vgmtrans-disc-codec-seam.md).
-  1. `python -I tools/upstream-draft.py gme-8lo.10`
-  2. Paste into a [new vgmtrans issue](https://github.com/vgmtrans/vgmtrans/issues/new).
-
 - [ ] **Open twelve small pull requests to vgmtrans** (`gme-8lo.6.2` P2, asked 2026-12-25; ~10 minutes.) The branches
   are pushed to your fork, one change each, on current upstream (checked 2026-12-25). For each row, run
   `python -I tools/upstream-draft.py` with its bead, open the link and paste.
@@ -185,3 +179,4 @@ holds the master copy, so ask an agent for changes, or edit it there. Tell an ag
 | Do you have FF9 discs 2-4? | Yes. All 54 missing songs were found on them, plus two that were not listed (`66`, `6A`). Files made before 2026-12-25 for the 54 songs, and for `42`, `68`, `69` and `78`, have the wrong title: do not use them. | `gme-9rr.13` |
 | Is there an FF7 disc image? | Yes, US disc 1, with its unpacked files and most songs already extracted. 83 of 89 songs extract; six are still to be found. | `gme-9rr.23` |
 | Where are the images of FF7 discs 2 and 3? | On `D:`. They have the same songs as disc 1, so the extractor does not need them. "World Crisis" (`61`) and "Staff Roll" (`63`) are on all three discs, in `/MOVIE/STAFF2.BIN`. `52` is "One-Winged Angel": the PSF rip has the same bytes. | `gme-9rr.24` |
+| Is the disc-input proposal posted to vgmtrans? | Yes, 2026-12-26, as [discussion 983](https://github.com/vgmtrans/vgmtrans/discussions/983). No answer from the maintainers yet: do not start `gme-8lo.3` or `gme-8lo.4` before there is one. | `gme-8lo.10` |

@@ -162,4 +162,4 @@ channel. Mechanism, matchers, Root, and other loaders are untouched.
 - [x] Design note (this doc)
 - [x] Recommendation (hint-based naming, mirror NDSScanner; keep mechanism; defer UI
       grouping)
-- [ ] Maintainer feedback (8lo.10 — post with the codec-seam RFC)
+- [ ] Maintainer feedback (8lo.10 — asked in https://github.com/vgmtrans/vgmtrans/discussions/983)

@@ -123,4 +123,4 @@ and existing loaders are untouched.
 
 - [x] Design note (this doc)
 - [x] Recommended option (A+B-lite)
-- [ ] Maintainer feedback (8lo.10 — post with the multi-song RFC)
+- [ ] Maintainer feedback (8lo.10 — asked in https://github.com/vgmtrans/vgmtrans/discussions/983)
