@@ -39,8 +39,9 @@ tag attached. New since #907: it also collects **metadata hints** and attaches a
   instrument tables from fixed RAM offsets `AkaoInstrDatLocation(0xe0000, 0x156000, 0, 128)`
   (instrAll/instrDat). Exactly the per-game constant GME externalizes to YAML.
 
-**AkaoMatcher** pairs seqs↔instrSets↔sampColls **by id** into `AkaoColl`s; with PR #914
-(this branch), a sample collection is no longer mandatory.
+**AkaoMatcher** pairs seqs↔instrSets↔sampColls **by id** into `AkaoColl`s. A sample collection
+is mandatory upstream (PR #914, which made it optional on this branch, was closed), so the loader has to present the
+common sample sets (ids below 10) and the song's own set together with the sequence.
 
 **Multi-song is already solved mechanically:** whole-file scan + id-pairing means one
 RawFile with N AKAO blocks yields N collections with zero scanner changes. 8lo.8 is

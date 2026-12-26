@@ -183,7 +183,7 @@ All paths are under `$GME_VGMTRANS/src/main/`.
 | `VGMColl` | `components/VGMColl.h:VGMColl` | Bundle of one `VGMSeq` + N `VGMInstrSet` + N `VGMSampColl` + N `VGMMiscFile`. `attachSeq/attachInstrSet/attachSampColl`, `seq()`. |
 | `Matcher` (abstract) | `components/matcher/Matcher.h:Matcher` | Associative layer. `onNewFile`/`onCloseFile` (variant over the four VGMFile kinds) dispatch to virtual `onNewSeq`/`onNewSampColl`/… |
 | `AkaoMatcher` | `formats/Akao/AkaoMatcher.h:AkaoMatcher` | AKAO-specific grouping; maps `seq_id`/instrset-id/sampcoll, builds collections in `tryCreateCollection`. |
-| `AkaoMatcher::tryCreateCollection` | `formats/Akao/AkaoMatcher.cpp:90` | Requires seq + instrset; sample collection **optional** (see §2.3). Builds `VGMColl`, calls `pRoot->loadVGMColl`. |
+| `AkaoMatcher::tryCreateCollection` | `formats/Akao/AkaoMatcher.cpp:90` | Requires seq + instrset + a matching sample collection (see §2.3). Builds `VGMColl`, calls `pRoot->loadVGMColl`. |
 | `VGMSeq` | `components/seq/VGMSeq.h:VGMSeq` | The sequence model root. Owns `SeqTrack[]`. `parseHeader`, `parseTrackPointers`, `loadTracks`, `convertToMidi`, `saveAsMidi`, `ppqn`. |
 | `SeqTrack` | `components/seq/SeqTrack.h:SeqTrack` | One track. `readEvent()` (format override) + ~200 `add*` event helpers. Holds `channel`, `pMidiTrack`, `readMode`, `transpose`, loop/return stacks. |
 | `SeqTrack::readEvent` | `components/seq/SeqTrack.h:111` | **Virtual; the per-format opcode decoder.** The authoritative "what each opcode does" lives in format overrides. |
@@ -279,17 +279,15 @@ directly from the `ControllerEvent` subclass constructors in `conversion/MidiFil
    track-by-track loading to `stopTime` (`VGMSeq.cpp:193` vs `:255`). AKAO uses the loop-counting
    path. This is a per-format flag.
 
-6. **Matcher: sample collection is OPTIONAL (PR #914 / GME bead `6pf`).**
-   `AkaoMatcher::tryCreateCollection` (`AkaoMatcher.cpp:90`) requires a seq **and** an instrument
-   set, but a **sample collection is not required** — a sequence recovered without its sample bank
-   (e.g. a standalone AKAO sequence block, or a PSF that optimized out sample ids) still forms a
-   `VGMColl` and **still exports MIDI**; only SF2/DLS export ends up with no samples. The matcher
-   associates sample collections by articulation-id coverage: it collects the `artNum`s required
-   by the instrument set's regions and greedily attaches the `AkaoSampColl`s whose
+6. **Matcher: a collection needs samples, MIDI export does not.**
+   `AkaoMatcher::tryCreateCollection` (`AkaoMatcher.cpp:90`) requires a seq, an instrument set and at least one matching
+   **sample collection**. A sequence without its samples forms no `VGMColl`, but `vgmtrans-shell` still exports it as MIDI:
+   `sequence export <index> <path>`. The matcher associates sample collections by articulation-id coverage: it collects the
+   `artNum`s required by the instrument set's regions and greedily attaches the `AkaoSampColl`s whose
    `[starting_art_id, starting_art_id + nNumArts)` ranges cover them, always also including the
    sampcoll whose `id()` equals `seq->id()` (handles key-split program changes that reference an
-   articulation directly — comment cites FF8 song 106). Upstream ref:
-   **vgmtrans PR #914 "AkaoMatcher: allow collections without a sample collection."**
+   articulation directly; the comment cites FF8 song 106). Outside PSF files, a seq with an id above 0 forms a collection
+   only if that sampcoll is present. Our PR #914 to make samples optional was closed as not needed (`gme-4tn`).
 
 7. **PSF files are treated as self-contained.** After a scan, if the source `RawFile` is a
    `psf`/`minipsf`/`psflib` (`AkaoMatcher::isPsfFile`), all of its detected files are erased from
