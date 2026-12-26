@@ -163,13 +163,6 @@ holds the master copy, so ask an agent for changes, or edit it there. Tell an ag
     Number 11 (added 2026-12-26) is the same for the SNES games, mostly FF4 and FF6.
     Number 12 (added 2026-12-26) is the same for Seiken Densetsu 3, Bahamut Lagoon and Super Mario RPG.
 
-- [ ] **Decide what to do with vgmtrans PR #914** (`gme-4tn` P2; <https://github.com/vgmtrans/vgmtrans/pull/914>).
-  A maintainer (sykhro) asked on 2026-07-05 whether sequences can't already be exported without a
-  collection. They can: `vgmtrans-shell` loads a lone AKAO sequence and `sequence export <index> <path>`
-  writes the MIDI without needing a collection. The CLI that reported "not a recognized music file" was
-  removed upstream in May 2026. The PR now only adds the option to export through a collection, so I
-  suggest closing it. `python -I tools/upstream-draft.py gme-4tn` copies a closing comment.
-
 ---
 
 ## Answered
@@ -180,3 +173,4 @@ holds the master copy, so ask an agent for changes, or edit it there. Tell an ag
 | Is there an FF7 disc image? | Yes, US disc 1, with its unpacked files and most songs already extracted. 83 of 89 songs extract; six are still to be found. | `gme-9rr.23` |
 | Where are the images of FF7 discs 2 and 3? | On `D:`. They have the same songs as disc 1, so the extractor does not need them. "World Crisis" (`61`) and "Staff Roll" (`63`) are on all three discs, in `/MOVIE/STAFF2.BIN`. `52` is "One-Winged Angel": the PSF rip has the same bytes. | `gme-9rr.24` |
 | Is the disc-input proposal posted to vgmtrans? | Yes, 2026-12-26, as [discussion 983](https://github.com/vgmtrans/vgmtrans/discussions/983). No answer from the maintainers yet: do not start `gme-8lo.3` or `gme-8lo.4` before there is one. | `gme-8lo.10` |
+| What should happen to vgmtrans PR #914? | Closed without merging on 2026-12-26. `vgmtrans-shell` already exports a lone AKAO sequence (`sequence export <index> <path>`), so do not propose that change again. | `gme-4tn` |
