@@ -184,6 +184,7 @@ class SNESUnified(SequenceFormat):
             'tempo_fade': 'Tempo Fade',
             'volume': 'Voice Volume',
             'volume_fade': 'Volume Fade',
+            'volume_change': 'Volume Change',
             'pan': 'Balance/Pan',
             'pan_fade': 'Pan Fade',
             'octave_set': 'Set Octave',
@@ -563,7 +564,7 @@ class SNESUnified(SequenceFormat):
         Returns a list of 12 percussion entries, each with:
             - instrument_id: Instrument ID (applies patch mapping)
             - note: Note value (may override mapped note)
-            - volume: Volume for this percussion note
+            - pan: Pan of this percussion note (bit 7 set = leave the voice's pan alone; CT 0726)
 
         In Perl (ctmus.pl lines 194-211):
             my (@perc) = map { [$_ >> 16, ($_ >> 8) & 0xff, $_ & 0xff] }
@@ -584,18 +585,18 @@ class SNESUnified(SequenceFormat):
 
             # Perl code: map { [$_ >> 16, ($_ >> 8) & 0xff, $_ & 0xff] } &readptrs(...)
             # readptrs reads 3-byte little-endian values
-            # Bytes in ROM: [instrument_id, note, volume]
-            # When read as 24-bit LE and shifted: [volume, note, instrument_id]
-            # But the result array is [instrument_id, note, volume] so the Perl is returning
+            # Bytes in ROM: [instrument_id, note, pan]
+            # When read as 24-bit LE and shifted: [pan, note, instrument_id]
+            # But the result array is [instrument_id, note, pan] so the Perl is returning
             # the values in the order they appear in ROM
             instrument_id = entry_bytes[0]  # Byte 0 = instrument_id
             note = entry_bytes[1]           # Byte 1 = note
-            volume = entry_bytes[2]         # Byte 2 = volume
+            pan = entry_bytes[2]            # Byte 2 = pan
 
             percussion_entries.append({
                 'instrument_id': instrument_id,
                 'note': note,
-                'volume': volume
+                'pan': pan
             })
 
         return percussion_entries
@@ -769,6 +770,16 @@ class SNESUnified(SequenceFormat):
                 note['velocity'] = max(note['velocity'], render_strategy.get_note_velocity(state, midi_level(level.value)))
             state.total_time += ticks * state.tick_scale
 
+        def set_pan(value: int) -> None:
+            state.cancel_pan_fade()
+            state.current_pan = value
+            state.midi_events.append({
+                'type': 'controller',
+                'time': state.total_time,
+                'controller': 10,  # Pan CC
+                'value': value
+            })
+
         loops = self._new_loop_state()
         endless_jump_times: Dict[Tuple[int, int], int] = {}
 
@@ -829,6 +840,10 @@ class SNESUnified(SequenceFormat):
 
                 gate_adjusted_dur = self._sounding_ticks(state, native_duration) * state.tick_scale
                 state.last_length = native_duration
+
+                # A drum can set the voice's pan, which stays after it
+                if event.metadata.get('pan') is not None:
+                    set_pan(event.metadata['pan'])
 
                 # Calculate MIDI velocity using helper method
                 adjusted_velocity = midi_level(level.value)
@@ -942,24 +957,20 @@ class SNESUnified(SequenceFormat):
             elif event.type == IREventType.VOLUME:
                 # IR stores normalized value (0.0-1.0 float)
                 assert event.value is not None, "VOLUME event must have value"
-                level = FadingLevel(event.value)  # Ends any fade
+                if event.metadata.get('relative'):
+                    # SD3 12A3: keeps 7 bits, and a running fade goes on
+                    level.value = (level.value + event.value) % (128 / 127)
+                else:
+                    level = FadingLevel(event.value)  # Ends any fade
                 state.midi_events.extend(render_strategy.handle_volume_event(
-                    state, int(event.value * 255), midi_level(level.value)))
+                    state, int(level.value * 255), midi_level(level.value)))
 
                 state.i += 1
 
             elif event.type == IREventType.PAN:
                 # Update current pan value
                 assert event.value is not None, "PAN event must have value"
-                state.cancel_pan_fade()
-                state.current_pan = int(event.value)
-                # Generate immediate MIDI CC 10 pan event
-                state.midi_events.append({
-                    'type': 'controller',
-                    'time': state.total_time,
-                    'controller': 10,  # Pan CC
-                    'value': state.current_pan
-                })
+                set_pan(int(event.value))
                 state.i += 1
 
             elif event.type == IREventType.VOLUME_FADE:
@@ -1429,7 +1440,7 @@ class SNESUnified(SequenceFormat):
                         perc_entry = percussion_table[note_num]
                         perc_inst_id = perc_entry['instrument_id']
                         perc_note = perc_entry['note']
-                        perc_vol = perc_entry['volume']
+                        perc_pan = perc_entry['pan']
 
                         # Resolve patch mapping for percussion instrument
                         # Use game-wide instrument mapping
@@ -1450,7 +1461,7 @@ class SNESUnified(SequenceFormat):
                         # Create IR event for percussion note
                         event = make_note(note_offset, actual_note_num, dur)
                         event.metadata = {
-                            'velocity': perc_vol,  # Use volume from percussion table
+                            'pan': None if perc_pan & 0x80 else self._pan_to_midi(perc_pan),
                             'perc_key': resolved_perc_key,  # GM percussion key
                             'transpose': perc_transpose + actual_octave_offset,  # Apply transpose + octave offset
                             'track_num': 9,  # MIDI percussion channel
@@ -1462,7 +1473,7 @@ class SNESUnified(SequenceFormat):
 
                         # Build disassembly line - show original note value from the score
                         note_name = NOTE_NAMES[note_num]
-                        line += f"           Note {note_name:<2} ({note_num:02}) Dur {dur:<3} [PERC inst={perc_inst_id:02X} vol={perc_vol} key={resolved_perc_key}]"
+                        line += f"           Note {note_name:<2} ({note_num:02}) Dur {dur:<3} [PERC inst={perc_inst_id:02X} pan={perc_pan} key={resolved_perc_key}]"
                     else:
                         # Normal note - create IR event
                         event = make_note(note_offset, note_num, dur)
@@ -1597,6 +1608,11 @@ class SNESUnified(SequenceFormat):
                     # Normalize volume to 0.0-1.0 range for IR
                     # Games use different ranges: FF2=255, CT=127, etc.
                     ir_events.append(make_volume(p, operands[0] / self.config.get('volume_range', 255), operands))
+
+                elif semantic == "volume_change" and len(operands) >= 1:
+                    event = make_volume(p, operands[0] / self.config.get('volume_range', 255), operands)
+                    event.metadata = {'relative': True}
+                    ir_events.append(event)
 
                 elif semantic == "volume_fade" and len(operands) >= 2:
                     # Operands: duration (one byte, in FF2 two, low byte first) and target volume

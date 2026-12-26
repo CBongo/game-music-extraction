@@ -45,11 +45,11 @@ This was measured in MAME, not on a console.
 
 | Game | Notes | Pan before | Pan now | Volume before | Volume now |
 |---|---|---|---|---|---|
-| Chrono Trigger | 111,020 | 32,163 | 32,018 | 4,677 | 544 |
+| Chrono Trigger | 111,020 | 32,163 | 7,697 | 4,677 | 544 |
 | FF2 (FF4) | 78,355 | 35,450 | 19 | 4,827 | 400 |
 | FF5 | 103,150 | 74,617 | 358 | 5,231 | 373 |
 | FF6 | 148,157 | 2,015 | 1,092 | 11,665 | 1,076 |
-| Seiken Densetsu 3 | 201,398 | 90,426 | 3,006 | 6,996 | 2,754 |
+| Seiken Densetsu 3 | 201,398 | 90,426 | 3,006 | 6,996 | 2,574 |
 | Secret of Mana | 113,977 | 32,257 | 4,398 | 23 | 61 |
 
 The two columns were not measured in quite the same way: before, pan was compared with a straight line, but FF5 and SD3 have a curve, so
@@ -61,9 +61,10 @@ their "before" is too high; and volume was compared at the start of the note, no
   the left came out far right. FF6 and CT use 7 bits.
 - **FF2 fades:** the first two operands of `F2` and `F3` are the length of the fade (`0D57`, `0DB1`).
 - **Pan fades (all SNES games):** a new pan command ends a running fade.
+- **CT drums:** the third byte of a drum's table entry is its pan, not its volume (`0726`). It stays set after the drum. Bit 7 means "leave the pan alone" (`gme-9rr.20`).
+- **SD3 `E3`:** adds to the voice volume (`12A3`), so a loop can make a crescendo. Only one song's MIDI changed (`gme-9rr.21`).
 
-Known causes of the rest: CT drums take their pan from the drum table (`gme-9rr.20`), SD3's `E3` and `E9` are not
-played (`gme-9rr.21`), nor are pan sweeps (`gme-9rr.22`).
+Known cause of most of the rest: pan sweeps are read but not played (`gme-9rr.22`).
 
 ## Not covered
 

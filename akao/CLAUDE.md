@@ -68,7 +68,8 @@ The AKAO extractor uses a two-pass architecture:
   `written_duration` (full length, used for notation)
 - **Note velocity**: the loudest level (on PSX expression x track volume) reached while the note sounds, ties
   included, because many notes start silent and fade in. On PSX, Pass 2 leaves out notes still at 0, which are never heard
-- **Pan (SNES)**: `pan_range: 255` in the YAML file if the driver uses all 8 bits (0x80 = center), otherwise 7 bits
+- **Pan (SNES)**: `pan_range: 255` in the YAML file if the driver uses all 8 bits (0x80 = center), otherwise 7 bits.
+  In CT each drum of the percussion table also sets the voice's pan
 - **Loop playback**: Target time = intro_time + 2 × loop_time (in native ticks)
 - **Loop rules**: The drivers count and leave loops differently; `loop_rules` in the SNES YAML files
   describes each one. `_next_event()` runs loops and jumps for both the loop analyzer and Pass 2

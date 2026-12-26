@@ -77,8 +77,8 @@ def disassemble_to_text(song, track_data: Dict, console_type: str,
         if percussion_table:
             output.append("  Percussion:")
             for i, entry in enumerate(percussion_table):
-                if entry['instrument_id'] != 0 or entry['note'] != 0 or entry['volume'] != 0:
-                    output.append(f"    {i:02X}: instr {entry['instrument_id']:02X}, note {entry['note']:02X}, vol {entry['volume']:02X}")
+                if entry['instrument_id'] != 0 or entry['note'] != 0 or entry['pan'] != 0:
+                    output.append(f"    {i:02X}: instr {entry['instrument_id']:02X}, note {entry['note']:02X}, pan {entry['pan']:02X}")
 
         # Voice start addresses
         output.append("  Voice start addresses:")

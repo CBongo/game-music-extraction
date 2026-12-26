@@ -101,15 +101,15 @@ opcodes:
   0xE0: {semantic: "volume"}          # Set voice volume
   0xE1: {semantic: "nop"}             # Unused
   0xE2: {semantic: "volume"}          # Set voice volume (variant)
-  0xE3: {semantic: "nop"}             # Change volume (not implemented in Perl)
+  0xE3: {semantic: "volume_change"}   # Add to the voice volume (12A3)
   0xE4: {semantic: "volume_fade"}     # Volume fade over time
   0xE5: {semantic: "portamento_on"}   # Portamento (pitch bend)
   0xE6: {semantic: "nop"}             # Toggle portamento (not implemented)
   0xE7: {semantic: "pan"}             # Set pan/balance
   0xE8: {semantic: "pan_fade"}        # Pan/balance fade
-  0xE9: {semantic: "nop"}             # Ping-pong mode (not implemented in Perl)
-  0xEA: {semantic: "nop"}             # Restart ping-pong (not implemented in Perl)
-  0xEB: {semantic: "nop"}             # Ping-pong off (not implemented in Perl)
+  0xE9: {semantic: "pan_sweep_on"}    # Pan sweep: length and signed step (13AB)
+  0xEA: {semantic: "pan_sweep_on"}    # Restart the pan sweep (13D1)
+  0xEB: {semantic: "pan_sweep_off"}   # End the pan sweep, back to the pan before it (13DC)
   0xEC: {semantic: "transpose_set", steps_per_semitone: 4}  # Set pitch offset
   0xED: {semantic: "transpose_change", steps_per_semitone: 4}  # Change pitch offset
   0xEE: {semantic: "percussion_mode_on"}   # Percussion mode on
