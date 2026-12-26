@@ -31,12 +31,13 @@ from instrument_analysis.snes_sequence import (  # noqa: E402
 TOLERANCE = 0.025  # seconds, after fitting the start and tempo
 
 
-def extracted(rom: Path, song_id: int):
+def extracted(rom: Path, song_id: int, game: str = "ff3"):
     """Notes of the Python extractor by hardware voice, and a function from MIDI ticks to seconds."""
-    extractor = SequenceExtractor(str(REPO / "akao" / "ff3.yaml"), str(rom))
+    extractor = SequenceExtractor(str(REPO / "akao" / f"{game}.yaml"), str(rom))
     config = next(s for s in extractor.config["songs"] if s["id"] == song_id)
     song = SongMetadata(**config)
-    tracks = extractor.parse_all_tracks(song, extractor.extract_sequence_data(song))
+    data = extractor.extract_sequence_data(song)
+    tracks = extractor.parse_all_tracks(song, data)
     if tracks is None:
         return None
     length = extractor.analyze_song_structure(tracks)["song_length"]
@@ -58,7 +59,8 @@ def extracted(rom: Path, song_id: int):
     # A song that doesn't loop has no length of its own, and ends with its last note
     end = length * 2 or max((n["time"] + n["written_duration"] for items in notes.values() for n in items), default=0)
     return {"notes": notes, "seconds": seconds, "length": seconds(end),
-            "instruments": tracks["header"]["instrument_table"]}
+            "instruments": tracks["header"].get("instrument_table"), "data": data,
+            "load_address": extractor.format_handler.spc_load_address}
 
 
 def fit(pairs):

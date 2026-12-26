@@ -37,6 +37,8 @@ VERSION = "instrument-native-sequence/v1"
 SONG_COUNT = 0x55
 DRIVER_BLOCK, DRIVER_ADDRESS, SONG_TABLE, SONG_ADDRESS = 0x5070E, 0x0200, 0x53E96, 0x1C00
 NOTE_PC, SLIDE_PC = 0x041E, 0x04EC
+# How snes/capture_sequence.lua finds a new note: $F761+X gets its key (or the target of a slide), $02+X is its pointer
+FF6_NOTES = {"first": 0xF761, "size": 16, "pc": 0, "voice": 0, "pointer": 0x02, "octave": 0, "song": SONG_ADDRESS}
 SAMPLE_RATE = 44100
 MERGE_SECONDS = 0.0005  # The driver writes the two halves of a pitch or volume this close together
 _SCRIPT = Path(__file__).resolve().parents[1] / "snes" / "capture_sequence.lua"
@@ -65,6 +67,31 @@ def _boot_code(song_id: int) -> bytes:
     """65816 code: native mode, stack, C5:0000 (load driver), sound command 10 (play song), stop."""
     return bytes.fromhex("78 18 fb c2 30 a2 ff 1f 9a a9 00 00 5b e2 20 4b ab 9c 00 42 22 00 00 c5 a9 10 8d 00 13"
                          f"a9 {song_id:02x} 8d 01 13 a9 ff 8d 02 13 22 04 00 c5 db")
+
+
+def run_capture(scratch: Path, stage: Path, cart: bytes, *, mame: Path, ipl: bytes, seconds: float, driver: dict,
+                driver_bytes: int, song_bytes: int, dry: bool = False, muted: int = 0, wav: bool = True) -> None:
+    """Run a cartridge in MAME with snes/capture_sequence.lua. Writes trace.txt, and capture.wav if asked, to stage."""
+    (scratch / "roms" / "snes").mkdir(parents=True)
+    (scratch / "roms" / "snes" / "spc700.rom").write_bytes(ipl)
+    (scratch / "song.sfc").write_bytes(cart)
+    argv = [str(mame), "snes", "-noreadconfig", "-nowriteconfig", "-rompath", str(scratch / "roms"),
+            "-cart", str(scratch / "song.sfc"), "-autoboot_script", str(_SCRIPT), "-autoboot_delay", "0",
+            "-video", "none", "-sound", "none", "-nothrottle", "-samplerate", str(SAMPLE_RATE)]
+    if wav:
+        argv += ["-wavwrite", str(stage / "capture.wav")]
+    for flag in ("homepath", "cfg_directory", "nvram_directory", "input_directory", "state_directory",
+                 "snapshot_directory", "diff_directory", "comment_directory"):
+        (scratch / flag).mkdir()
+        argv += ["-" + flag, str(scratch / flag)]
+    env = dict(os.environ, GME_SEQ_TRACE=str(stage / "trace.txt"), GME_SEQ_SECONDS=str(seconds),
+               GME_SEQ_DRY=str(int(dry)), GME_SEQ_MUTED_VOICES=str(muted),
+               GME_SEQ_DRIVER_BYTES=str(driver_bytes), GME_SEQ_SONG_BYTES=str(song_bytes),
+               **{f"GME_SEQ_NOTE_{name.upper()}": str(value) for name, value in driver.items()})
+    run = subprocess.run(argv, cwd=scratch, env=env, capture_output=True, text=True, check=False,
+                         timeout=60 + 2 * seconds)
+    if run.returncode or not (stage / "trace.txt").is_file():
+        raise RuntimeError(f"MAME failed: {run.stdout!r}; {run.stderr!r}")
 
 
 def capture_ff6_sequence(rom_path, song_id: int, *, seconds: float, mame_path, ipl_source_path,
@@ -99,24 +126,8 @@ def capture_ff6_sequence(rom_path, song_id: int, *, seconds: float, mame_path, i
     with _staging_directory(output.parent) as scratch:
         stage = scratch / "publish"
         stage.mkdir()
-        (scratch / "roms" / "snes").mkdir(parents=True)
-        (scratch / "roms" / "snes" / "spc700.rom").write_bytes(ipl)
-        (scratch / "song.sfc").write_bytes(cart)
-        argv = [str(mame), "snes", "-noreadconfig", "-nowriteconfig", "-rompath", str(scratch / "roms"),
-                "-cart", str(scratch / "song.sfc"), "-autoboot_script", str(_SCRIPT), "-autoboot_delay", "0",
-                "-video", "none", "-sound", "none", "-nothrottle", "-samplerate", str(SAMPLE_RATE),
-                "-wavwrite", str(stage / "capture.wav")]
-        for flag in ("homepath", "cfg_directory", "nvram_directory", "input_directory", "state_directory",
-                     "snapshot_directory", "diff_directory", "comment_directory"):
-            (scratch / flag).mkdir()
-            argv += ["-" + flag, str(scratch / flag)]
-        env = dict(os.environ, GME_SEQ_TRACE=str(stage / "trace.txt"), GME_SEQ_SECONDS=str(seconds),
-                   GME_SEQ_DRY=str(int(dry)), GME_SEQ_MUTED_VOICES=str(muted),
-                   GME_SEQ_DRIVER_BYTES=str(len(driver)), GME_SEQ_SONG_BYTES=str(len(song)))
-        run = subprocess.run(argv, cwd=scratch, env=env, capture_output=True, text=True, check=False,
-                             timeout=60 + 2 * seconds)
-        if run.returncode or not (stage / "trace.txt").is_file():
-            raise RuntimeError(f"MAME failed: {run.stdout!r}; {run.stderr!r}")
+        run_capture(scratch, stage, bytes(cart), mame=mame, ipl=ipl, seconds=seconds, driver=FF6_NOTES, driver_bytes=len(driver),
+                    song_bytes=len(song), dry=dry, muted=muted)
         trace = read_trace((stage / "trace.txt").read_text(encoding="ascii"))
         if trace["memory"].get("driver") != driver or trace["memory"].get("song") != song:
             raise RuntimeError("the driver or song in SPC RAM differs from the ROM")
@@ -138,13 +149,14 @@ def capture_ff6_sequence(rom_path, song_id: int, *, seconds: float, mame_path, i
     return manifest
 
 
-def read_trace(text: str) -> dict:
+def read_trace(text: str, note_pc: int = NOTE_PC, song_address: int = SONG_ADDRESS,
+               fade_gain: int | None = None) -> dict:
     """Read a trace into memory blocks, notes and the writes to registers that all voices share.
 
     Each note has the driver voice, the times of key-on and key-off (None if it still sounds at the end), the
     driver's key, the offset of its command in the song data, the sample directory entry (srcn), the envelope
     registers, and curves of pitch and volume writes. A note without its own key-on is slurred: it changes the
-    pitch of the sounding note.
+    pitch of the sounding note. With fade_gain, writing that value to a GAIN register also ends the note (FF2).
     """
     lines = [line.split() for line in text.splitlines()]
     if not lines or lines[-1][0] != "E" or lines[-1][4:] != ["ok"]:
@@ -198,10 +210,10 @@ def read_trace(text: str) -> dict:
         time = float(fields[1])
         if kind == "N":
             x, key, pointer, pc = (int(v, 16) for v in fields[2:])
-            if pc == NOTE_PC and x < 16:
+            if pc == note_pc and x < 16:
                 voice = x // 2
-                waiting[voice] = {"time": time, "key": key, "offset": pointer - 1 - SONG_ADDRESS}
-            elif pc not in (NOTE_PC, SLIDE_PC):
+                waiting[voice] = {"time": time, "key": key, "offset": pointer - 1 - song_address}
+            elif pc not in (note_pc, SLIDE_PC):
                 raise RuntimeError(f"unknown code writes a note key at {pc:04x}")
             continue
         register, value = int(fields[2], 16), int(fields[3], 16)
@@ -228,6 +240,9 @@ def read_trace(text: str) -> dict:
         voice = register >> 4
         note = current[voice]
         if register & 15 < 8 and note and note["off"] is None:
+            if register & 15 == 7 and value == fade_gain:
+                note["off"] = time
+                continue
             if register & 15 < 4:
                 curve_points(note, time)
             elif register & 15 > 4 and tuple(registers[voice * 16 + 5:voice * 16 + 8]) != note["envelope"]:

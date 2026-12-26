@@ -72,6 +72,7 @@ class SNESUnified(SequenceFormat):
         self.note_divisor = config.get('note_divisor', 15)
         self.loop_rules = config.get('loop_rules', {})
         self.slur_lookahead = config.get('slur_lookahead', False)
+        self.patch_breaks_tie = config.get('patch_breaks_tie', False)
         self.gate_time = config.get('gate_time', 2)
         self.first_opcode = config.get('first_opcode', 0xD2)
         self.tie_note_value = config.get('tie_note_value', 12)
@@ -667,9 +668,10 @@ class SNESUnified(SequenceFormat):
         if self.config.get('duration_formula') == 'sd3':
             longest = max(length - state.gate_time, 1)
             return earlier + min(int(longest * state.staccato_percentage / 100) + 1, longest)  # 0EA0
-        # FF2 0A1F: the ratio applies to the note and all its ties
+        # FF2 0A1F: the ratio applies to the note and all its ties. The first tick is counted as the note starts (0915)
         total = earlier + length
-        return min(total * (int(state.staccato_percentage) * 256 // 100) // 256 or total, earlier + state.gated(length))
+        shortened = total * (int(state.staccato_percentage) * 256 // 100) // 256
+        return min(max(shortened - 1, 1) if shortened else total, earlier + state.gated(length))
 
     def _calculate_bpm(self, tempo_value: int) -> float:
         """Convert raw tempo value to BPM using config formula.
@@ -686,6 +688,8 @@ class SNESUnified(SequenceFormat):
             timer_count = self.config.get('timer_count', 48)
             return 60_000_000.0 / (tempo_value * timer_period_us * timer_count)
         else:
+            # CT's driver (1722) runs a little faster than the tempo value says
+            tempo_value += tempo_value * self.config.get('tempo_boost', 0) // 256
             return (60_000_000.0 * tempo_value) / self.tempo_factor
 
     def _normalize_volume(self, raw_volume: int) -> int:
@@ -807,6 +811,7 @@ class SNESUnified(SequenceFormat):
             event = state.apply_lengths(state.ir_events[state.i])
 
             if event.type == IREventType.NOTE:
+                state.tie_broken = False
                 # Extract state from metadata (stored in pass 1)
                 # NOTE: state.octave and state.velocity are tracked as state variables, not in metadata
                 # This allows loops to modify them during playback
@@ -940,6 +945,7 @@ class SNESUnified(SequenceFormat):
                 assert event.gm_patch is not None, "PATCH_CHANGE event must have gm_patch"
                 if self.slur_lookahead:
                     state.end_slur()
+                state.tie_broken = self.patch_breaks_tie
                 if event.gm_patch < 0:
                     # Percussion mode
                     state.perc_key = abs(event.gm_patch)
@@ -1045,7 +1051,7 @@ class SNESUnified(SequenceFormat):
                 state.i += 1
 
             elif event.type == IREventType.SLUR_ON:
-                state.slur_enabled = True
+                state.begin_slur()
                 # Emit MIDI CC 68 (legato pedal) = 127
                 state.midi_events.append({
                     'type': 'controller',
@@ -1069,7 +1075,7 @@ class SNESUnified(SequenceFormat):
                 state.i += 1
 
             elif event.type == IREventType.ROLL_ON:
-                state.roll_enabled = True
+                state.begin_roll()
                 state.i += 1
 
             elif event.type == IREventType.ROLL_OFF:
@@ -1440,6 +1446,7 @@ class SNESUnified(SequenceFormat):
             line = f"      {spc_addr:04X}: {cmd:02X} "
 
             # Check if it's a note (< first_opcode, config-driven)
+            note_offset = p  # Of the command, also when a length byte follows
             if cmd < self.first_opcode:
                 # Note encoding: check if inverted (SD3-style) or normal
                 note_encoding = self.config.get('note_encoding', 'normal')
@@ -1498,7 +1505,7 @@ class SNESUnified(SequenceFormat):
                             actual_octave_offset = 0
 
                         # Create IR event for percussion note
-                        event = make_note(p, actual_note_num, dur)
+                        event = make_note(note_offset, actual_note_num, dur)
                         event.metadata = {
                             'velocity': perc_vol,  # Use volume from percussion table
                             'perc_key': resolved_perc_key,  # GM percussion key
@@ -1515,7 +1522,7 @@ class SNESUnified(SequenceFormat):
                         line += f"           Note {note_name:<2} ({note_num:02}) Dur {dur:<3} [PERC inst={perc_inst_id:02X} vol={perc_vol} key={resolved_perc_key}]"
                     else:
                         # Normal note - create IR event
-                        event = make_note(p, note_num, dur)
+                        event = make_note(note_offset, note_num, dur)
                         # Store current state in event for pass 2
                         # NOTE: octave and velocity are NOT stored here - tracked as state in Pass 2
                         # because loops can modify them during execution
@@ -1537,13 +1544,13 @@ class SNESUnified(SequenceFormat):
 
                 elif note_num == self.rest_note_value:
                     # Rest - create IR event
-                    event = make_rest(p, dur)
+                    event = make_rest(note_offset, dur)
                     ir_events.append(event)
                     line += f"           Rest         Dur {dur}"
 
                 elif note_num == self.tie_note_value:
                     # Tie - create IR event
-                    event = make_tie(p, dur)
+                    event = make_tie(note_offset, dur)
                     ir_events.append(event)
                     line += f"           Tie          Dur {dur}"
 
@@ -1591,35 +1598,15 @@ class SNESUnified(SequenceFormat):
                     value_idx = op_info.get('value_param', 0) if op_info else 0
                     if len(operands) > value_idx:
                         tempo = operands[value_idx]
-                        # Calculate BPM based on game-specific formula
-                        tempo_formula = self.config.get('tempo_formula', 'normal')
-                        if tempo_formula == 'inverted':
-                            # SD3-style: BPM = 60,000,000 / (tempo * timer_period_us * timer_count)
-                            # MIDI tempo (μs/qn) = tempo * timer_period_us * timer_count
-                            timer_period_us = self.config.get('timer_period_us', 125)
-                            timer_count = self.config.get('timer_count', 48)
-                            bpm = 60_000_000.0 / (tempo * timer_period_us * timer_count)
-                        else:
-                            # Normal: BPM = (60,000,000 * tempo_value) / tempo_factor
-                            bpm = (60_000_000.0 * tempo) / self.tempo_factor
+                        bpm = self._calculate_bpm(tempo)
                         event = make_tempo(p, bpm, operands)
                         ir_events.append(event)
 
                 elif semantic == "tempo_fade" and len(operands) >= 2:
-                    # Tempo Fade - duration and target tempo
-                    # Operands: [duration, target_tempo]
-                    duration = operands[0]
-                    target_tempo = operands[1]
-                    # Calculate target BPM using same formula as tempo opcode
-                    tempo_formula = self.config.get('tempo_formula', 'normal')
-                    if tempo_formula == 'inverted':
-                        # SD3-style: BPM = 60,000,000 / (tempo * timer_period_us * timer_count)
-                        timer_period_us = self.config.get('timer_period_us', 125)
-                        timer_count = self.config.get('timer_count', 48)
-                        target_bpm = 60_000_000.0 / (target_tempo * timer_period_us * timer_count)
-                    else:
-                        # Normal: BPM = (60,000,000 * tempo_value) / tempo_factor
-                        target_bpm = (60_000_000.0 * target_tempo) / self.tempo_factor
+                    # Operands: duration (one byte, in FF2 two, low byte first) and target tempo
+                    duration = int.from_bytes(operands[:-1], 'little')
+                    target_tempo = operands[-1]
+                    target_bpm = self._calculate_bpm(target_tempo)
                     event = make_tempo_fade(p, duration, target_bpm, operands)
                     ir_events.append(event)
 

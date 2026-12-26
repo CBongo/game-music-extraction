@@ -1,10 +1,15 @@
--- Log how the FF6 driver plays a song: S-DSP register writes and note starts, with their times.
+-- Log how a Square SNES driver plays a song: S-DSP register writes and note starts, with their times.
 -- Used by instrument_analysis/snes_sequence.py, which describes the trace format.
 local machine = manager.machine
 local function env(name) return (assert(os.getenv(name), 'missing ' .. name)) end
 local out = assert(io.open(env('GME_SEQ_TRACE'), 'wb'))
 local seconds, dry = tonumber(env('GME_SEQ_SECONDS')), env('GME_SEQ_DRY') == '1'
 local muted = tonumber(env('GME_SEQ_MUTED_VOICES'))
+-- Where the driver stores the key of a new note: first address, bytes, and the instructions that matter (0 = any)
+local note = {}
+for _, name in ipairs({'first', 'size', 'pc', 'voice', 'pointer', 'octave', 'song'}) do
+    note[name] = tonumber(env('GME_SEQ_NOTE_' .. name:upper()))
+end
 local cpu = assert(machine.devices[':soundcpu'])
 local ram = assert(cpu.spaces['program'])
 local pc = cpu.state['CURPC']
@@ -35,20 +40,30 @@ taps[1] = ram:install_write_tap(0xF2, 0xF3, 'dsp', guard(function(address, value
     if latch == 0x4C and value ~= 0 and not first then
         first = now()
         dump('driver', 0x0200, 0x0200 + tonumber(env('GME_SEQ_DRIVER_BYTES')) - 1)
-        dump('song', 0x1C00, 0x1C00 + tonumber(env('GME_SEQ_SONG_BYTES')) - 1)
+        dump('song', note.song, note.song + tonumber(env('GME_SEQ_SONG_BYTES')) - 1)
     end
     writes = writes + 1
     out:write(string.format('D %.7f %02x %02x %02x\n', now(), latch, value, applied))
     return applied
 end))
 
--- $F761+X gets the key of a new note, or the target of a slide; $02+X is past the note command
-taps[2] = ram:install_write_tap(0xF760, 0xF77F, 'note', guard(function(address, value)
-    if address % 2 == 0 then return end
-    local x = address - 0xF761
+-- X is twice the voice: from the address (one key per voice, two bytes apart), or from the variable note.voice.
+-- note.pointer+X is past the note command; with note.octave, the pointer is shared, the value is a note without
+-- its octave (12 and up are rests and ties), and note.voice counts voices.
+taps[2] = ram:install_write_tap(note.first, note.first + note.size - 1, 'note', guard(function(address, value)
+    if (address - note.first) % 2 ~= 0 or (note.pc ~= 0 and pc.value ~= note.pc) then return end
+    local x, pointer = address - note.first, note.pointer
+    if note.voice ~= 0 then x = ram:read_u8(note.voice) end
+    if note.octave ~= 0 then
+        if value >= 12 then return end
+        value = value + 12 * ram:read_u8(note.octave + x)
+        x = 2 * x
+    else
+        pointer = pointer + x
+    end
     notes = notes + 1
-    out:write(string.format('N %.7f %x %02x %04x %04x\n', now(), x, value,
-        ram:read_u8(2 + x) + 256 * ram:read_u8(3 + x), pc.value))
+    out:write(string.format('N %.7f %x %02x %04x %04x\n', now(), x, value & 0xFF,
+        ram:read_u8(pointer) + 256 * ram:read_u8(pointer + 1), pc.value))
 end))
 
 emu.register_frame_done(function()

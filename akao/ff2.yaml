@@ -41,7 +41,7 @@ loop_rules:
 
 # PHASE 2: Opcode dispatch table - maps opcode bytes to semantic meanings
 opcodes:
-  0xD2: {semantic: "tempo", value_param: 2}  # Tempo change (operand 2 = tempo value)
+  0xD2: {semantic: "tempo_fade"}  # Operands: fade length (2 bytes, 0 = at once), tempo (0CF4)
   0xD3: {semantic: "nop"}             # No operation (per ff2mus.pl)
   0xD4: {semantic: "echo_volume"}     # Echo Volume (per ff2mus.pl)
   0xD5: {semantic: "echo_settings"}   # Echo Settings (per ff2mus.pl)

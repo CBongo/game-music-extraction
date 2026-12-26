@@ -763,10 +763,13 @@ class Pass2State:
     # Articulation state (mutable)
     slur_enabled: bool = False
     roll_enabled: bool = False
+    slur_start: int = -1  # When the slur began (MIDI ticks)
+    roll_start: int = -1
     staccato_percentage: float = 100
     lengths: 'NoteLengths' = field(default_factory=lambda: NoteLengths())
     gate_time: int = 2  # Native ticks before full duration when note-off happens
     last_length: int = 0  # Native length of the last note or tie
+    tie_broken: bool = False  # The driver released the last note, so a tie doesn't extend it (CT)
 
     # Execution state (mutable)
     current_voice_num: int = 0
@@ -788,11 +791,22 @@ class Pass2State:
             event = replace(event, duration=self.lengths.take(event.duration))
         return event
 
+    def begin_slur(self) -> None:
+        """Turn on a slur."""
+        self.slur_enabled, self.slur_start = True, self.total_time
+
+    def begin_roll(self) -> None:
+        """Turn on a roll."""
+        self.roll_enabled, self.roll_start = True, self.total_time
+
     def end_slur(self, slur: bool = True, roll: bool = True) -> None:
         """End a slur, a roll or both, and release the note before it as usual.
 
-        The driver looks ahead to the next note, so the last note of a slur is not held.
+        The driver looks ahead to the next note, so the last note of a slur is not held. It looks when a note
+        or rest starts, so a rest or patch change doesn't end a slur that began just before it.
         """
+        slur = slur and self.slur_start < self.total_time
+        roll = roll and self.roll_start < self.total_time
         held = self.slur_enabled or self.roll_enabled
         self.slur_enabled = self.slur_enabled and not slur
         self.roll_enabled = self.roll_enabled and not roll
@@ -816,6 +830,8 @@ class Pass2State:
 
     def tied_note(self) -> Optional[Dict]:
         """The note that a tie starting now extends. After a rest there is none."""
+        if self.tie_broken:
+            return None
         last = next((e for e in reversed(self.midi_events) if e['type'] == 'note'), None)
         return last if last and last['time'] + last['written_duration'] == self.total_time else None
 

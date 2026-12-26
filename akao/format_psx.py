@@ -607,7 +607,7 @@ class AKAOBase(SequenceFormat):
                 state.i += 1
 
             elif event.type == IREventType.SLUR_ON:
-                state.slur_enabled = True
+                state.begin_slur()
                 # Emit MIDI CC 68 (legato pedal) = 127
                 state.midi_events.append({
                     'type': 'controller',
@@ -619,6 +619,7 @@ class AKAOBase(SequenceFormat):
 
             elif event.type == IREventType.SLUR_OFF:
                 state.end_slur()
+                state.slur_enabled = False
                 # Emit MIDI CC 68 (legato pedal) = 0
                 state.midi_events.append({
                     'type': 'controller',
@@ -629,7 +630,7 @@ class AKAOBase(SequenceFormat):
                 state.i += 1
 
             elif event.type == IREventType.ROLL_ON:
-                state.roll_enabled = True
+                state.begin_roll()
                 state.i += 1
 
             elif event.type == IREventType.ROLL_OFF:

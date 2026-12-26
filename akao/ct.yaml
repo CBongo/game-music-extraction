@@ -49,6 +49,9 @@ loop_rules:
 # The driver looks ahead to the next note, so the last note of a slur is released as usual.
 # A rest or patch change ends the slur too.
 slur_lookahead: true
+# It reads the operand of a patch change as a note (1B86 doesn't skip it), so it releases the note before,
+# and a tie after the patch change is silent
+patch_breaks_tie: true
 
 # PHASE 2: Opcode dispatch table - maps opcode bytes to semantic meanings
 opcodes:
@@ -120,6 +123,7 @@ opcodes:
 timer_period_us: 5250      # Timer period: 5.25ms (vs 4.5ms for FF2, 4.875ms for FF3)
 timer_count: 48            # Number of timer counts per sound processing loop
 tempo_resolution: 256      # 8-bit tempo operands (range 0-255)
+tempo_boost: 20              # The driver adds this many 256ths to every tempo (1722)
 
 # Default state values
 default_tempo: 255

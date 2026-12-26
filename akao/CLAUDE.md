@@ -73,7 +73,10 @@ The AKAO extractor uses a two-pass architecture:
   describes each one. `_next_event()` runs loops and jumps for both the loop analyzer and Pass 2
 - **Slurs (FF6, CT, SD3, PSX)**: the driver looks ahead to the next note, so the last note of a slur is released early
   like any other (`Pass2State.end_slur()`, `slur_lookahead` in the SNES YAML files). A rest ends the slur, and so does a
-  patch change in FF6 and CT. On PSX, the `FD` rest leaves the slur on. FF7 uses the PSX rules unchecked
+  patch change in FF6 and CT, but not a slur that began just before it. On PSX, the `FD` rest leaves the slur on. FF7 uses
+  the PSX rules unchecked. In CT a patch change also breaks a tie (`patch_breaks_tie`)
+- **Checked against the drivers**: all SNES songs match note for note in MAME (`docs/snes-driver-check.md`,
+  `docs/ff6-driver-check.md`). Rerun `tools/snes_driver_check.py` or `tools/ff6_driver_check.py` after changing SNES timing
 - **Gate**: notes are released 2 ticks early, in FF2 (`0937`) and SD3 (`0CFA`) 1 tick (`gate_time`). The drivers test for
   exactly that count (CT `03BB`, FF5 `0346`, SoM `0336`, FF6 `0347`, FF8 `8001B0CC`), so a note or last tie that short is
   held to its end (`Pass2State.gated()`). FF2's `DE` and SD3's `DD` shorten notes further. A tie after a rest is silent
