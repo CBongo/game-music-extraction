@@ -136,32 +136,9 @@ cut the first line into the title field. A draft of a comment has no title, so p
 writes `docs/drafts/<bead>.md` (ignored, a throwaway copy) and warns if something is still to be filled in. The bead
 holds the master copy, so ask an agent for changes, or edit it there. Tell an agent the number of what you posted.
 
-- [ ] **Open twelve small pull requests to vgmtrans** (`gme-8lo.6.2` P2, asked 2026-12-25; ~10 minutes.) The branches
-  are pushed to your fork, one change each, on current upstream (checked 2026-12-25). For each row, run
-  `python -I tools/upstream-draft.py` with its bead, open the link and paste.
-
-  | | bead | open the pull request | wait until |
-  |---|---|---|---|
-  | 1 | `gme-8lo.6.2.1` | [akao-loop-break-layer](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-loop-break-layer?expand=1) |  |
-  | 2 | `gme-8lo.6.2.2` | [akao-vagrant-story-fe1f](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-vagrant-story-fe1f?expand=1) |  |
-  | 3 | `gme-8lo.6.2.3` | [akao-repeat-again-forever](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-repeat-again-forever?expand=1) | 1 is merged |
-  | 4 | `gme-8lo.6.2.4` | [akao-header-track-masks](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-header-track-masks?expand=1) |  |
-  | 5 | `gme-8lo.6.2.5` | [akao-fe0b-operands](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-fe0b-operands?expand=1) |  |
-  | 6 | `gme-8lo.6.2.6` | [akao-opcode-operands](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-opcode-operands?expand=1) | 5 is merged |
-  | 7 | `gme-1in` | [akao-signed-expression](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-signed-expression?expand=1) | 4 has a number |
-  | 8 | `gme-8lo.6.2.7` | [akao-sample-set-regions](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-sample-set-regions?expand=1) |  |
-  | 9 | `gme-8lo.6.4` | [akao-last-note-not-tie](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-last-note-not-tie?expand=1) |  |
-  | 10 | `gme-8lo.6.5` | [akao-note-release](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-note-release?expand=1) |  |
-  | 11 | `gme-8lo.6.3` | [akaosnes-note-release](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akaosnes-note-release?expand=1) |  |
-  | 12 | `gme-8lo.6.6` | [suzukisnes-note-release](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:suzukisnes-note-release?expand=1) |  |
-
-  - Numbers 3 and 6 are built on 1 and 5. Give an agent the number of the first one: it goes into the text of the third.
-    Number 7 mentions number 4 the same way.
-  - Number 8 is the most useful one, so consider opening it first: most FF8 songs lose instruments in current vgmtrans.
-    Number 9 (added 2026-12-26) is one line and restores missing notes in 82 of 443 sequences, so it is a good second.
-    Number 10 (added 2026-12-26) changes the length of most notes in the FF8-era games, so expect questions about it.
-    Number 11 (added 2026-12-26) is the same for the SNES games, mostly FF4 and FF6.
-    Number 12 (added 2026-12-26) is the same for Seiken Densetsu 3, Bahamut Lagoon and Super Mario RPG.
+Nothing to post now. Two more pull requests follow when earlier ones are merged: `gme-8lo.6.2.3` after
+[984](https://github.com/vgmtrans/vgmtrans/pull/984) and `gme-8lo.6.2.6` after [987](https://github.com/vgmtrans/vgmtrans/pull/987).
+Tell an agent when that happens, or when a maintainer comments.
 
 ---
 
@@ -174,3 +151,4 @@ holds the master copy, so ask an agent for changes, or edit it there. Tell an ag
 | Where are the images of FF7 discs 2 and 3? | On `D:`. They have the same songs as disc 1, so the extractor does not need them. "World Crisis" (`61`) and "Staff Roll" (`63`) are on all three discs, in `/MOVIE/STAFF2.BIN`. `52` is "One-Winged Angel": the PSF rip has the same bytes. | `gme-9rr.24` |
 | Is the disc-input proposal posted to vgmtrans? | Yes, 2026-12-26, as [discussion 983](https://github.com/vgmtrans/vgmtrans/discussions/983). No answer from the maintainers yet: do not start `gme-8lo.3` or `gme-8lo.4` before there is one. | `gme-8lo.10` |
 | What should happen to vgmtrans PR #914? | Closed without merging on 2026-12-26. `vgmtrans-shell` already exports a lone AKAO sequence (`sequence export <index> <path>`), so do not propose that change again. | `gme-4tn` |
+| Are the small vgmtrans pull requests open? | Ten of twelve, since 2026-12-26: [984](https://github.com/vgmtrans/vgmtrans/pull/984) to 993, in this order: `gme-8lo.6.2.1`, `gme-8lo.6.2.2`, `gme-8lo.6.2.4`, `gme-8lo.6.2.5`, `gme-1in`, `gme-8lo.6.2.7`, `gme-8lo.6.4`, `gme-8lo.6.5`, `gme-8lo.6.3`, `gme-8lo.6.6`. | `gme-8lo.6.2` |
