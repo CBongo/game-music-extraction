@@ -96,7 +96,8 @@ without a drum table. `FE05` only clears the flag: the voice keeps the last samp
 the earlier instrument doesn't come back. No song in the three games uses `FE05`.
 
 In **FF7** a patch change (`A1`, `F2`) does not end drum mode (`EC`); only `ED` does. Song `61`, voice 20 has `EC`, `A1 2E`
-and then drums.
+and then 90 drum notes, the only case in 94 songs. vgmtrans plays them with program 46 (`gme-8lo.6.2.8`). After `ED` a voice would keep the last
+drum's sample, but every song sets a new one before the next note.
 
 ## Final Fantasy VII
 

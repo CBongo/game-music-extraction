@@ -142,6 +142,11 @@ holds the master copy, so ask an agent for changes, or edit it there. Tell an ag
   1. `python -I tools/upstream-draft.py gme-8lo.6.8`
   2. Paste into [akaosnes-high-notes](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akaosnes-high-notes?expand=1).
 
+- [ ] **Open another small pull request to vgmtrans** (`gme-8lo.6.2.8` P4, asked 2026-12-26; ~2 minutes.) It gives the drums at the start of
+  FF7 "World Crisis" their drum kit back. It doesn't depend on the others, and it can wait too.
+  1. `python -I tools/upstream-draft.py gme-8lo.6.2.8`
+  2. Paste into [akao-ff7-drum-patch](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-ff7-drum-patch?expand=1).
+
 Two more pull requests follow when earlier ones are merged: `gme-8lo.6.2.3` after
 [984](https://github.com/vgmtrans/vgmtrans/pull/984) and `gme-8lo.6.2.6` after [987](https://github.com/vgmtrans/vgmtrans/pull/987).
 Tell an agent when that happens, or when a maintainer comments.
