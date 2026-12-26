@@ -136,7 +136,12 @@ cut the first line into the title field. A draft of a comment has no title, so p
 writes `docs/drafts/<bead>.md` (ignored, a throwaway copy) and warns if something is still to be filled in. The bead
 holds the master copy, so ask an agent for changes, or edit it there. Tell an agent the number of what you posted.
 
-Nothing to post now. Two more pull requests follow when earlier ones are merged: `gme-8lo.6.2.3` after
+- [ ] **Open one small pull request to vgmtrans** (`gme-8lo.6.8` P4, asked 2026-12-26; ~2 minutes.) It removes invalid notes from
+  "Slam Shuffle" and three other SNES songs. No hurry: ten are open already, so it can wait until some are reviewed.
+  1. `python -I tools/upstream-draft.py gme-8lo.6.8`
+  2. Paste into [akaosnes-high-notes](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akaosnes-high-notes?expand=1).
+
+Two more pull requests follow when earlier ones are merged: `gme-8lo.6.2.3` after
 [984](https://github.com/vgmtrans/vgmtrans/pull/984) and `gme-8lo.6.2.6` after [987](https://github.com/vgmtrans/vgmtrans/pull/987).
 Tell an agent when that happens, or when a maintainer comments.
 
