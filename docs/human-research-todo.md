@@ -97,10 +97,10 @@ Paths below that are gitignored exist only on the owner's machine.
   old list. Play `akao/mid/review/66 Unidentified 66.mid` (piano sounds, 120 bpm, about 1:36) and name it. The unused
   soundtrack numbers are 102, 104, 124, 416, 421, 422, 424, 906, 907, 909 and 910.
 
-- [ ] **Which songs are FF7 `0F`, `33`, `42`, `52` and `5F`?** (`gme-9rr.24`, asked 2026-12-26; ~5 minutes.) They are on disc 1 but
+- [ ] **Which songs are FF7 `0F`, `33`, `42` and `5F`?** (`gme-9rr.24`, asked 2026-12-26; ~5 minutes.) They are on disc 1 but
   not in your title list. Play `FF7 .. Unidentified.mid` in `akao/mid/review/` (gitignored, piano sounds) and name them. `33` and `42`
   are only a few notes long and may be sound effects.
-  - `52` is the largest song on the disc and is in the file `LASTMAP.DAT`. The only soundtrack number without a song is 416. Is it that one?
+  They are not on the soundtrack: none of the rips in your PSF collection has them.
 
 - [ ] **Are these SNES songs really in three?** (`gme-9rr.4` P2, asked 2026-12-25.) SNES song data has
   no time signatures. An estimate set these to 3/4, or 6/8 where marked; all others are written in 4/4.
@@ -117,11 +117,6 @@ Paths below that are gitignored exist only on the owner's machine.
   - Which are wrong, which songs are missing (5/4 and 7/8 were not looked for), and which start with a pickup?
 
 ## 3. Files only you have
-
-- [ ] **Where are the images of FF7 discs 2 and 3?** (`gme-9rr.24`, asked 2026-12-26.) Only the US disc 1 image has been
-  found (`psx/ff7/ff7us-disc1.bin` on `I:`), plus some unpacked files of disc 2. Put the others beside it as
-  `ff7us-disc2.bin` and `ff7us-disc3.bin`, or name their paths.
-  - **Why it matters:** "World Crisis" (`61`) and "Staff Roll" (`63`) are not on disc 1, so they must be on one of these.
 
 - [ ] **What should happen to the uncommitted files in this repo?** (Asked 2026-12-25.) About 200 entries
   in `git status` are not from recent agent work, mostly untracked folders such as `nes/*`, `c64/rds/`
@@ -189,3 +184,4 @@ holds the master copy, so ask an agent for changes, or edit it there. Tell an ag
 |---|---|---|
 | Do you have FF9 discs 2-4? | Yes. All 54 missing songs were found on them, plus two that were not listed (`66`, `6A`). Files made before 2026-12-25 for the 54 songs, and for `42`, `68`, `69` and `78`, have the wrong title: do not use them. | `gme-9rr.13` |
 | Is there an FF7 disc image? | Yes, US disc 1, with its unpacked files and most songs already extracted. 83 of 89 songs extract; six are still to be found. | `gme-9rr.23` |
+| Where are the images of FF7 discs 2 and 3? | On `D:`. They have the same songs as disc 1, so the extractor does not need them. "World Crisis" (`61`) and "Staff Roll" (`63`) are on all three discs, in `/MOVIE/STAFF2.BIN`. `52` is "One-Winged Angel": the PSF rip has the same bytes. | `gme-9rr.24` |

@@ -128,7 +128,7 @@ python3 extract_akao.py ff9.yaml /path/to/ff9_disc1.bin
 ```
 
 FF7's songs are inside compressed field and minigame files; `file_path` in `ff7.yaml` names one file for each, and
-`tools/ff7_find_songs.py` finds them on an image. Songs `61` and `63` are not on disc 1.
+`tools/ff7_find_songs.py` finds them on an image. The three US discs have the same songs.
 
 FF9's songs are spread over four discs. `disc` in `ff9.yaml` says which one, the extractor recognizes a disc by the
 name of its executable (`discs`), and it extracts only that disc's songs. Run it once per disc to get all 113.

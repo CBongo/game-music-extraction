@@ -353,6 +353,33 @@
    "WARNING: MusicXML 3E: 80 notes too short or duplicated, left out of the score"
   ]
  },
+ "ff7/61": {
+  "ir": [
+   "b04121772d0b3b6a"
+  ],
+  "mid": [
+   "58dfb1ce658247ef"
+  ],
+  "musicxml": [
+   "36fb4b3f5282095f"
+  ],
+  "score": [
+   {
+    "measures": 166,
+    "notes": 7577,
+    "repeats": 0,
+    "rests": 3292,
+    "ties": 454,
+    "tuplets": 302
+   }
+  ],
+  "txt": [
+   "0d96dc9b1f02aeb5"
+  ],
+  "warnings": [
+   "WARNING: MusicXML 61: 2 notes too short or duplicated, left out of the score"
+  ]
+ },
  "ff8/14": {
   "ir": [
    "ee351f13e1f98bf2"

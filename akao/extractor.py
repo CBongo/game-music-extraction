@@ -281,8 +281,9 @@ class SequenceExtractor:
                     raise ValueError(f"Song {song.id:02X} has no offset/length specified")
                 return self.rom_data[song.offset:song.offset + song.length]
 
-        # FF7: the song is somewhere in a compressed file, which may itself be part of a larger one
-        if isinstance(self.format_handler, AKAOFF7):
+        # FF7: the song is somewhere in a compressed file, which may itself be part of a larger one. Songs with a length
+        # are not compressed
+        if isinstance(self.format_handler, AKAOFF7) and not song.length:
             assert song.file_path, "FF7 songs must have a file_path"
             return self.format_handler.find_song(self._read_file_from_iso(song.file_path)[song.offset or 0:], song.id)
 

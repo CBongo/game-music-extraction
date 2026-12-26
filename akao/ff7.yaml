@@ -4,6 +4,7 @@ console_type: "psx"
 
 # Songs are inside other files on the disc: LZS-compressed field scripts and minigame data. Most are in many files;
 # file_path names one of them. If the song's LZS block is only part of a file, offset says where the block starts.
+# Songs with an offset and a length are not compressed.
 # tools/ff7_find_songs.py lists the songs on an image.
 
 # Tempo calculation (from ff7mus.pl)
@@ -31,7 +32,7 @@ midi_render:
   apply_multiplier: true     # Handle volume_multiplier events
   apply_master_volume: true  # Handle master_volume events
 
-# Not on disc 1: 61 "417 World Crisis", 63 "418 Staff Roll"
+# The three US discs have the same songs
 songs:
   - id: 0x02
     title: "102 Opening - Bombing Mission"
@@ -271,7 +272,7 @@ songs:
     title: "210 Fortress of the Condor"
     file_path: "/MINI/CONDOR3.LZS"
   - id: 0x52
-    title: "Unidentified 52"
+    title: "416 One-Winged Angel"
     file_path: "/FIELD/LASTMAP.DAT"
   - id: 0x53
     title: "401 Shinra Army Wages a Full-Scale Attack"
@@ -312,3 +313,13 @@ songs:
   - id: 0x60
     title: "101 The Prelude"
     file_path: "/FIELD/BLACKBG2.DAT"
+  - id: 0x61
+    title: "417 World Crisis"
+    file_path: "/MOVIE/STAFF2.BIN"
+    offset: 0x3D884
+    length: 0x450C
+  - id: 0x63
+    title: "418 Staff Roll"
+    file_path: "/MOVIE/STAFF2.BIN"
+    offset: 0x42748
+    length: 0x34D4

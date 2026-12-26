@@ -2,9 +2,10 @@
 
     python tools/ff7_find_songs.py IMAGE [--compare DIR]
 
-The songs are inside other files: compressed field scripts, world map files and minigames. Prints, for each song id,
+The songs are inside other files: compressed field scripts, world map files, minigames and the credits. Prints, for each song id,
 its size, a small file that holds it (LZS files first) and the number of files that do. A song with several versions gets a line for
 each. --compare checks them against extracted XX.bin files. Movies and models are not searched.
+The three US discs have the same songs.
 """
 
 import argparse
@@ -19,8 +20,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'akao'))
 from format_psx import Raw2352FileWrapper, decompress_lzs  # noqa: E402 (needs the path above)
 
-FOLDERS = ('FIELD', 'WORLD', 'MINI', 'SOUND', 'STARTUP', 'INIT', 'MENU', 'BATTLE', 'ENEMY6', 'STAGE1', 'STAGE2')
-SKIP = ('.BSX', '.MIM', '.BCX', '.BOT', '.MAP')  # Models, backgrounds and terrain
+FOLDERS = ('FIELD', 'WORLD', 'MINI', 'SOUND', 'STARTUP', 'INIT', 'MENU', 'BATTLE', 'ENEMY6', 'STAGE1', 'STAGE2',
+           'MOVIE', 'SNOVA')  # MOVIE also has programs, such as the credits. SNOVA is only on disc 3
+SKIP = ('.BSX', '.MIM', '.BCX', '.BOT', '.MAP', '.MOV', '.STR')  # Models, backgrounds, terrain and movies
 
 
 def unpack(data: bytes) -> list[tuple[str, bytes]]:
@@ -72,7 +74,8 @@ def main() -> None:
     iso = pycdlib.PyCdlib()
     iso.open_fp(Raw2352FileWrapper(args.image))
     files = []
-    for folder in FOLDERS:
+    present = {child.file_identifier().decode('ascii', 'replace') for child in iso.list_children(iso_path='/')}
+    for folder in sorted(present.intersection(FOLDERS), key=FOLDERS.index):
         for child in iso.list_children(iso_path=f'/{folder}'):
             path = f"/{folder}/{child.file_identifier().decode('ascii', 'replace')}"
             if child.is_file() and not path.split(';')[0].endswith(SKIP):
