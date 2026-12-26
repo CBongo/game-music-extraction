@@ -196,11 +196,11 @@ patch_map:
   0x0E: {gm_patch: -63, transpose: 0, name: "Open Hi Conga"}
   0x0F: {gm_patch: -76, transpose: 0, name: "High Wood Block"}
   0x10: {gm_patch: -64, transpose: 0, name: "Low Conga"}
-  0x11: {gm_patch: 0, transpose: 0, name: "Acoustic Grand Piano"}
+  0x11: {gm_patch: 0, transpose: -1, name: "Acoustic Grand Piano"}
   0x12: {gm_patch: 66, transpose: -1, name: "Tenor Sax"}
   0x13: {gm_patch: 0, transpose: 2, name: "Acoustic Grand Piano"}
-  0x14: {gm_patch: 0, transpose: 0, name: "Acoustic Grand Piano"}
-  0x15: {gm_patch: 45, transpose: 0, name: "Pizzicato Strings"}
+  0x14: {gm_patch: 0, transpose: -1, name: "Acoustic Grand Piano"}
+  0x15: {gm_patch: 45, transpose: 1, name: "Pizzicato Strings"}
   0x16: {gm_patch: 19, transpose: 0, name: "Church Organ"}
   0x17: {gm_patch: 73, transpose: 1, name: "Piccolo"}
   0x18: {gm_patch: 4, transpose: 1, name: "Electric Piano 1"}
@@ -209,11 +209,11 @@ patch_map:
   0x1B: {gm_patch: 54, transpose: 0, name: "Synth Voice"}
   0x1C: {gm_patch: 5, transpose: 0, name: "Electric Piano 2"}
   0x1D: {gm_patch: 21, transpose: 0, name: "Accordion"}
-  0x1E: {gm_patch: 0, transpose: 0, name: "Acoustic Grand Piano"}
+  0x1E: {gm_patch: 0, transpose: -1, name: "Acoustic Grand Piano"}
   0x1F: {gm_patch: -69, transpose: 0, name: "Cabasa"}
   0x20: {gm_patch: -51, transpose: 0, name: "Ride Cymbal 1"}
   0x21: {gm_patch: 10, transpose: 1, name: "Glockenspiel"}
-  0x22: {gm_patch: 0, transpose: 0, name: "Acoustic Grand Piano"}
+  0x22: {gm_patch: 0, transpose: 2, name: "Acoustic Grand Piano"}
   0x23: {gm_patch: 0, transpose: 0, name: "Acoustic Grand Piano"}
   0x24: {gm_patch: 56, transpose: 0, name: "Trumpet"}
   0x25: {gm_patch: -38, transpose: 0, name: "Acoustic Snare"}
@@ -224,15 +224,15 @@ patch_map:
   0x2A: {gm_patch: 0, transpose: 0, name: "Acoustic Grand Piano"}
   0x2B: {gm_patch: 13, transpose: 1, name: "Xylophone"}
   0x2C: {gm_patch: 48, transpose: 1, name: "String Ensemble 1"}
-  0x2D: {gm_patch: 11, transpose: 0, name: "Vibraphone"}
+  0x2D: {gm_patch: 11, transpose: 1, name: "Vibraphone"}
   0x2E: {gm_patch: 0, transpose: 0, name: "Acoustic Grand Piano"}
   0x2F: {gm_patch: 7, transpose: -1, name: "Harpsichord"}
   0x30: {gm_patch: 0, transpose: 0, name: "Acoustic Grand Piano"}
   0x31: {gm_patch: 0, transpose: 0, name: "Acoustic Grand Piano"}
   0x32: {gm_patch: 75, transpose: 1, name: "Pan Flute"}
   0x33: {gm_patch: 0, transpose: 0, name: "Acoustic Grand Piano"}
-  0x34: {gm_patch: 17, transpose: 1, name: "Percussive Organ"}
-  0x35: {gm_patch: 0, transpose: 0, name: "Acoustic Grand Piano"}
+  0x34: {gm_patch: 17, transpose: 0, name: "Percussive Organ"}
+  0x35: {gm_patch: 0, transpose: 2, name: "Acoustic Grand Piano"}
   0x36: {gm_patch: 0, transpose: 0, name: "Acoustic Grand Piano"}
   0x37: {gm_patch: 0, transpose: 0, name: "Acoustic Grand Piano"}
   0x38: {gm_patch: 73, transpose: 0, name: "Piccolo"}
@@ -247,7 +247,7 @@ patch_map:
 # Low patch map for operands < 0x20
 patch_map_low:
   0x00: {gm_patch: 80, transpose: 0, name: "Square Lead"}
-  0x01: {gm_patch: 81, transpose: 0, name: "Saw Lead"}
+  0x01: {gm_patch: 81, transpose: -1, name: "Saw Lead"}
 
 # Song list (from ctmus.pl lines 15-42)
 # time_signature: the data has none, so 4/4 is assumed. The ones given here are estimates from

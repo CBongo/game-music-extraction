@@ -63,9 +63,11 @@ Paths below that are gitignored exist only on the owner's machine.
   - **Short on time?** `13` (6,683 notes), `33`, `37`, `1E`, `35` and `26` cover 87% of the notes.
   - **Why it matters:** nobody has named these samples, so they play as piano and the scores call them piano.
 
-- [ ] **Does the FF6 organ sound an octave too high in our files?** (`gme-0r4.9.3`, asked 2026-12-25; ~5 minutes.) Compare
-  "Dancing Mad 1" (song `3B`) in the game with its extracted MIDI. The organ sample measures an octave below the note we
-  write, but that can be a low organ pipe sounding along with it. If ours is too high, `0x25` in `akao/ff3.yaml` needs `transpose: -1`.
+- [ ] **Do these organs and guitars sound an octave too high in our files?** (`gme-0r4.9.3`, asked 2026-12-25; ~5 minutes for the first.)
+  Compare the song in the game with its extracted MIDI. These samples measure an octave below the note we write (FF6 `1E`: two), but
+  that can be a low organ pipe, or a guitar chord, sounding along with it. If one is too high, its `transpose` in `akao/*.yaml` goes down by 1.
+  - FF6 organ `25`: "Dancing Mad 1" (song `3B`). FF6 distortion guitar `1E`.
+  - FF2 church organ `05`, SoM distortion guitar `14`, CT church organ `16`, FF5 `08` and `1D` (not named).
 
 - [ ] **Judge the eight-case instrument listening batch** (`gme-0r4.7.1.2` P2, asked 2026-11-01). Open
   `instrument-renders/reviewed-native-20261101/listening-batch-final/index.html` (gitignored), mark each

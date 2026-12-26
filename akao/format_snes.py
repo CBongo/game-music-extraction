@@ -34,7 +34,7 @@ def overflowed_note(note: int, transpose: int) -> int:
     lowest 14 bits, so what is left is an ordinary pitch. The sample's own tuning is not included.
     """
     octave, step = divmod((note - transpose - 10) & 0xFF, 12)
-    pitch = PITCH_TABLE[step] << (octave - 4) & 0x3FFF
+    pitch = (PITCH_TABLE[step] << octave >> 4) & 0x3FFF
     return round(69 + 12 * math.log2(pitch / 0x1000)) + transpose if pitch else note
 
 
@@ -993,6 +993,7 @@ class SNESUnified(SequenceFormat):
                     midi_note = event.metadata['table_note'] + 12 * state.transpose_octaves
                 elif midi_note > 127 and self.config.get('pitch_overflows'):
                     midi_note = overflowed_note(midi_note, 12 * state.transpose_octaves)
+                midi_note = min(midi_note, 127)  # A few sound effects go higher
 
                 native_duration = event.duration
 
@@ -1471,7 +1472,7 @@ class SNESUnified(SequenceFormat):
         patch_map_to_use = self.patch_map
 
         # If handler is provided, resolve inst_id through instrument_table
-        if handler and instrument_table:
+        if handler and instrument_table is not None:
             handler_type = handler.get('type', 'inst_table')
             handler_param = handler.get('param', 0)
 

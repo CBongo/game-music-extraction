@@ -157,9 +157,9 @@ patch_map:
   0x00: {gm_patch: 0, transpose: 0, name: "Acoustic Grand Piano"}
   0x01: {gm_patch: 48, transpose: 1, name: "String Ensemble 1"}
   0x02: {gm_patch: 46, transpose: 1, name: "Orchestral Harp"}
-  0x03: {gm_patch: 0, transpose: 0, name: "Acoustic Grand Piano"}
+  0x03: {gm_patch: 0, transpose: -1, name: "Acoustic Grand Piano"}
   0x04: {gm_patch: 0, transpose: 1, name: "Acoustic Grand Piano"}
-  0x05: {gm_patch: 19, transpose: 2, name: "Church Organ"}
+  0x05: {gm_patch: 19, transpose: 0, name: "Church Organ"}
   0x06: {gm_patch: 56, transpose: 0, name: "Trumpet"}
   0x07: {gm_patch: 73, transpose: 1, name: "Piccolo"}
   0x08: {gm_patch: 13, transpose: 0, name: "Xylophone"}
@@ -174,7 +174,7 @@ patch_map:
   0x11: {gm_patch: -42, transpose: 0, name: "Closed Hi-Hat"}     # Percussion
   0x12: {gm_patch: 113, transpose: 0, name: "Agogo"}
   0x13: {gm_patch: -69, transpose: 0, name: "Cabasa"}            # Percussion
-  0x14: {gm_patch: 85, transpose: 0, name: "Lead 6 (voice)"}
+  0x14: {gm_patch: 85, transpose: 1, name: "Lead 6 (voice)"}
   0x15: {gm_patch: 117, transpose: 1, name: "Melodic Tom"}
   0x16: {gm_patch: -72, transpose: 0, name: "Long Whistle"}      # Percussion
 

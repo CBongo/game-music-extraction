@@ -155,7 +155,7 @@ pitch_table:
 patch_map:
   0x00: {gm_patch: 0, transpose: 0, name: "Acoustic Grand Piano"}
   0x01: {gm_patch: 25, transpose: -2, name: "Acoustic Guitar (steel)"}
-  0x02: {gm_patch: 39, transpose: -2, name: "Synth Bass 1"}
+  0x02: {gm_patch: 39, transpose: -3, name: "Synth Bass 1"}
   0x03: {gm_patch: 5, transpose: 0, name: "Electric Piano 1"}
   0x04: {gm_patch: 61, transpose: 0, name: "Brass Section"}
   0x05: {gm_patch: 52, transpose: 0, name: "Choir Aahs"}
@@ -165,12 +165,12 @@ patch_map:
   0x09: {gm_patch: 63, transpose: 0, name: "Synth Brass 1"}
   0x0A: {gm_patch: 37, transpose: -2, name: "Slap Bass 1"}
   0x0B: {gm_patch: 55, transpose: 0, name: "Orchestra Hit"}
-  0x0C: {gm_patch: 73, transpose: 0, name: "Piccolo"}
+  0x0C: {gm_patch: 73, transpose: 1, name: "Piccolo"}
   0x0D: {gm_patch: 21, transpose: 0, name: "Accordion"}
-  0x0E: {gm_patch: 92, transpose: 0, name: "Pad 5 (bowed)"}
-  0x0F: {gm_patch: 18, transpose: 0, name: "Rock Organ"}
-  0x10: {gm_patch: 0, transpose: 0, name: "Acoustic Grand Piano"}
-  0x11: {gm_patch: 4, transpose: 0, name: "Electric Piano 1"}
+  0x0E: {gm_patch: 92, transpose: 1, name: "Pad 5 (bowed)"}
+  0x0F: {gm_patch: 18, transpose: -1, name: "Rock Organ"}
+  0x10: {gm_patch: 0, transpose: 1, name: "Acoustic Grand Piano"}
+  0x11: {gm_patch: 4, transpose: 1, name: "Electric Piano 1"}
   0x12: {gm_patch: 23, transpose: 0, name: "Tango Accordion"}
   0x13: {gm_patch: 48, transpose: 0, name: "String Ensemble 1"}
   0x14: {gm_patch: 30, transpose: -1, name: "Distortion Guitar"}
@@ -182,11 +182,11 @@ patch_map:
   0x1A: {gm_patch: -37, transpose: 0, name: "Side Stick"}     # Percussion
   0x1B: {gm_patch: -39, transpose: 0, name: "Hand Clap"}      # Percussion
   0x1C: {gm_patch: -49, transpose: 0, name: "Crash Cymbal 1"} # Percussion
-  0x1D: {gm_patch: 13, transpose: 0, name: "Xylophone"}
+  0x1D: {gm_patch: 13, transpose: -1, name: "Xylophone"}
   0x1E: {gm_patch: -37, transpose: 0, name: "Side Stick"}     # Percussion
   0x1F: {gm_patch: 0, transpose: 0, name: "Acoustic Grand Piano"}  # Sample 0x1F is mana beast roar
   0x20: {gm_patch: 0, transpose: 0, name: "Acoustic Grand Piano"}
-  0x21: {gm_patch: 8, transpose: 0, name: "Celesta"}
+  0x21: {gm_patch: 8, transpose: 1, name: "Celesta"}
 
 # Song titles (per sommus.pl lines 17-39)
 # time_signature: the data has none, so 4/4 is assumed. The ones given here are estimates from

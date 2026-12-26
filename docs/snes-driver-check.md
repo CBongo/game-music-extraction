@@ -82,10 +82,24 @@ their "before" is too high; and volume was compared at the start of the note, no
 - **SD3 note ticks:** on a tick that starts a note, rest or tie, the driver skips the step of fades and sweeps (`0BA2`), so they last
   longer than written (`updates_on_note_tick`).
 
+## Octaves
+
+The driver's octave numbers say nothing about the octave you hear, because that also depends on the wave length in the sample.
+`tools/snes_octaves.py` measures it from the recorded pitch registers and the samples (`gme-9rr.25`, 2026-12-26). For 27 of 28 melodic FF6
+samples it gives the octave that `ff6_driver_check.py` had measured from recordings; the other is a drum. The `transpose` values in `akao/*.yaml`
+now follow it:
+
+- An instrument that sounds higher than written is always moved: nothing sounds at the written pitch.
+- One that sounds lower is moved if the odd harmonics of the lower note have at least 30% of the power. Below that it is left, because an
+  organ with a quiet low pipe, or a guitar chord, also repeats an octave below the note you would write: FF5 `08`, FF6 `25`, `1E`, `3B`, CT
+  `16`, SoM `14`, and FF2 `05` after moving it down two octaves. FF5 `1D` is right at the limit and was left too.
+- Timpani, toms and other sounds without clear harmonics are left.
+
+In SD3 only the usual sample of each instrument was used. Some SPC files of SD3 were saved before the song's samples were loaded.
+
 ## Not covered
 
-Echo, instruments, and the pitch that sounds. `snes_driver_check.py` prints how our notes and the driver's differ by a fixed interval, but
-nothing here says which octave is right.
+Echo, and which instrument a sample is.
 
 ## Songs
 

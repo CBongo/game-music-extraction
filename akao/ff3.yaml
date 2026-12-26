@@ -179,7 +179,7 @@ patch_map:
   0x08: {gm_patch: 60, transpose: 0, name: "French Horn"}
   0x09: {gm_patch: 80, transpose: 0, name: "Square Lead"}
   0x0A: {gm_patch: 68, transpose: 0, name: "Oboe"}
-  0x0B: {gm_patch: 17, transpose: 0, name: "Drawbar Organ"}
+  0x0B: {gm_patch: 17, transpose: -1, name: "Drawbar Organ"}
   0x0C: {gm_patch: 1, transpose: 0, name: "Bright Acoustic Piano"}
   0x0D: {gm_patch: 48, transpose: 0, name: "String Ensemble 1"}
   0x0E: {gm_patch: 56, transpose: -1, name: "Trumpet"}
@@ -245,7 +245,7 @@ patch_map_low:
   0x02: {gm_patch: 59, transpose: 0, name: "Muted Trumpet"}
   0x03: {gm_patch: 26, transpose: 0, name: "Electric Guitar (jazz)"}
   0x04: {gm_patch: 127, transpose: 3, name: "Gunshot"}
-  0x05: {gm_patch: 98, transpose: 0, name: "FX 3 (crystal)"}
+  0x05: {gm_patch: 98, transpose: 1, name: "FX 3 (crystal)"}
   0x06: {gm_patch: 33, transpose: 1, name: "Acoustic Bass"}
   0x07: {gm_patch: 122, transpose: 0, name: "Seashore"}
 
