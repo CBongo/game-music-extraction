@@ -594,8 +594,9 @@ VOICE:
 	  # begin repeat
 	  $rptcnt[++$rpt] = $op1;
 	  $rptpos[$rpt] = $p + 1;
-	  $rptcur[$rpt] = 0;
+	  $rptcur[$rpt] = 1;  # pass number
 	} elsif ($cmd == 0xe3) {
+	  $rptcur[$rpt]++;
 	  if (--$rptcnt[$rpt] < 0) {
 	    # all done
 	    $rpt--;
@@ -620,9 +621,9 @@ VOICE:
             next;
           }
 	} elsif ($cmd == 0xf5) {
-	  if (++$rptcur[$rpt] == $op1) {
+	  if ($rptcur[$rpt] == $op1) {
 	    $p = (($op2 + $op3 * 256) + $vaddroffset - 0x1c00 - 1) & 0xffff;
-	    $rpt--;
+	    $rpt-- if $rptcnt[$rpt] == 0;  # leaves the loop only on the last play
 	    next;
 	  }
         } elsif (($cmd >= 0xeb && $cmd <= 0xef) || $cmd >= 0xfd) {
