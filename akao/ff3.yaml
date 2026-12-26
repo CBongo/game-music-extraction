@@ -43,6 +43,8 @@ loop_rules:
 # A rest or patch change ends the slur too.
 slur_lookahead: true
 
+pitch_overflows: true  # Notes above the MIDI range sound at what is left of their pitch (0554)
+
 # PHASE 2: Opcode dispatch table - maps opcode bytes to semantic meanings
 # FF3 uses different opcode values than FF2
 opcodes:

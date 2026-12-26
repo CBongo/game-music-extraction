@@ -3,6 +3,7 @@ SNES music format handler for AKAO-based games.
 Supports FF2, FF3, FF5, CT, SD3, SoM via config-driven architecture.
 """
 
+import math
 import struct
 from dataclasses import dataclass, field
 from typing import List, Tuple, Dict, Optional
@@ -20,6 +21,21 @@ from ir_events import (
     make_tie, make_transpose, make_tremolo_off, make_tremolo_on, make_utility_duration, make_vibrato_off,
     make_vibrato_on, make_volume, make_volume_fade, make_volume_multiplier
 )
+
+
+# FF6's pitch register values for the notes of octave 4 (178F)
+PITCH_TABLE = (0x879, 0x8FA, 0x983, 0xA14, 0xAAD, 0xB50, 0xBFC, 0xCB2, 0xD74, 0xE41, 0xF1A, 0x1000)
+
+
+def overflowed_note(note: int, transpose: int) -> int:
+    """MIDI note that sounds for one above 127, before its patch's transpose.
+
+    The driver keeps the key in 8 bits and doubles the pitch for each octave (0554). The sound chip only gets the
+    lowest 14 bits, so what is left is an ordinary pitch. The sample's own tuning is not included.
+    """
+    octave, step = divmod((note - transpose - 10) & 0xFF, 12)
+    pitch = PITCH_TABLE[step] << (octave - 4) & 0x3FFF
+    return round(69 + 12 * math.log2(pitch / 0x1000)) + transpose if pitch else note
 
 
 def snes_addr_to_offset(snes_addr: int, has_header: bool = True) -> int:
@@ -973,6 +989,10 @@ class SNESUnified(SequenceFormat):
                 # Check if we're in percussion mode
                 if state.perc_key:
                     midi_note = state.perc_key
+                elif event.metadata.get('table_note'):
+                    midi_note = event.metadata['table_note'] + 12 * state.transpose_octaves
+                elif midi_note > 127 and self.config.get('pitch_overflows'):
+                    midi_note = overflowed_note(midi_note, 12 * state.transpose_octaves)
 
                 native_duration = event.duration
 
@@ -1586,22 +1606,14 @@ class SNESUnified(SequenceFormat):
                             perc_inst_id, self.instrument_mapping, instrument_table
                         )
 
-                        # Override note if percussion table specifies it (non-zero)
-                        if perc_note != 0:
-                            # Percussion table provides explicit note value
-                            actual_note_num = perc_note % 12  # Extract note within octave
-                            actual_octave_offset = perc_note // 12  # Extract octave offset
-                        else:
-                            # Use original note value
-                            actual_note_num = note_num
-                            actual_octave_offset = 0
-
                         # Create IR event for percussion note
-                        event = make_note(note_offset, actual_note_num, dur)
+                        event = make_note(note_offset, perc_note % 12 if perc_note else note_num, dur)
                         event.metadata = {
                             'pan': None if perc_pan & 0x80 else self._pan_to_midi(perc_pan),
                             'perc_key': resolved_perc_key,  # GM percussion key
-                            'transpose': perc_transpose + actual_octave_offset,  # Apply transpose + octave offset
+                            'transpose': perc_transpose,
+                            # The table's note replaces the voice's note and octave, for a drum without a GM drum key
+                            'table_note': perc_note or None,
                             'track_num': 9,  # MIDI percussion channel
                             'inst_id': perc_inst_id,
                             'program': max(gm_patch, 0),
