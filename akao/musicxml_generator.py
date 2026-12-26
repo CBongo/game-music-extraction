@@ -407,14 +407,37 @@ def estimate_key(parts: List[Part]) -> Optional[int]:
     return scores[0][2]
 
 
-def spell(pitch: int, key: int) -> Tuple[str, int, int]:
+def has_flat_sixth(parts: List[Part], key: int) -> bool:
+    """Whether the key between the 5th and 6th of the major scale is mostly a flat 6th (in C: Ab), not a sharp 5th (G#).
+
+    The notes that sound with it tell: Ab belongs with C, Eb and F, G# with E, B and D.
+    """
+    tonic = key * 7 % 12
+    notes = sorted((note.start, note.end, pitch % 12) for part in parts if not part.percussion
+                   for voice in part.voices for note in voice for pitch in note.pitches)
+    sixths = [(start, end) for start, end, pitch in notes if pitch == (tonic + 8) % 12]
+    company = {0: 1, 3: 1, 5: 1, 4: -1, 11: -1, 2: -1}
+    balance, first = 0, 0
+    longest = max((end - start for start, end, _ in notes), default=0)
+    for start, end in sixths:
+        while notes[first][0] + longest <= start:
+            first += 1
+        for other_start, other_end, pitch in notes[first:]:
+            if other_start >= end:
+                break
+            balance += company.get((pitch - tonic) % 12, 0) * max(0, min(end, other_end) - max(start, other_start))
+    return balance > 0
+
+
+def spell(pitch: int, key: int, flat_sixth: bool = False) -> Tuple[str, int, int]:
     """Spell a MIDI note for a key.
 
     Returns:
         Tuple of (step, alter, octave)
     """
-    # Range of fifths holding the scale plus the usual accidentals (in C: Eb to G#)
-    fifths = next(f for f in range(key - 3, key + 9) if f * 7 % 12 == pitch % 12)
+    # Range of fifths holding the scale plus the usual accidentals (in C: Eb to G#, or Ab to C#)
+    lowest = key - 4 if flat_sixth else key - 3
+    fifths = next(f for f in range(lowest, lowest + 12) if f * 7 % 12 == pitch % 12)
     step = STEPS[(fifths + 1) % 7]
     alter = (fifths + 1) // 7
     return step, alter, (pitch - alter) // 12 - 1
@@ -432,6 +455,7 @@ class MusicXmlGenerator:
         """
         self.format_handler = format_handler
         self.patch_based_tracks = patch_based_tracks
+        self.flat_sixth = False  # Of the song being written, see has_flat_sixth()
 
     def generate(self, song, track_data: Dict, loop_analysis: Dict, output_path: Path):
         """Generate MusicXML from sequence data.
@@ -474,6 +498,7 @@ class MusicXmlGenerator:
             print(f"WARNING: MusicXML {song.id:02X}: {dropped} notes too short or duplicated, "
                   f"left out of the score", file=sys.stderr)
         key = parse_key(song.key) if song.key else estimate_key(parts)
+        self.flat_sixth = has_flat_sixth(parts, key or 0)
 
         root = ET.Element('score-partwise', version='3.1')
         title = song.title if getattr(song, 'title', None) else f"AKAO_{song.id:02X}"
@@ -691,7 +716,7 @@ class MusicXmlGenerator:
                     ET.SubElement(unpitched, 'display-step').text = step
                     ET.SubElement(unpitched, 'display-octave').text = str(octave)
                 else:
-                    step, alter, octave = spell(pitch, key)
+                    step, alter, octave = spell(pitch, key, self.flat_sixth)
                     pitch_elem = ET.SubElement(note_elem, 'pitch')
                     ET.SubElement(pitch_elem, 'step').text = step
                     if alter:
