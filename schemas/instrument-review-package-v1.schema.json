@@ -96,7 +96,7 @@
       }
     },
     "method_context": {
-      "enum": ["isolated_probe", "documentary_assisted"]
+      "enum": ["isolated_probe", "documentary_assisted", "sequence_excerpt"]
     }
   },
   "$defs": {

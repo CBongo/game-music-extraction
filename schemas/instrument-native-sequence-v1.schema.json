@@ -1,0 +1,640 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/CBongo/game-music-extraction/schemas/instrument-native-sequence-v1.schema.json",
+  "title": "One instrument's part of a song, captured from the game's own sound driver",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "source_record_id",
+    "status",
+    "blocking_reasons",
+    "source_context",
+    "capture",
+    "capture_directory",
+    "usage",
+    "excerpt",
+    "calibration",
+    "converter_comparison",
+    "sounding_minus_sequence_semitones",
+    "normalization",
+    "wav",
+    "notes"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "instrument-native-sequence/v1"
+    },
+    "source_record_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "enum": [
+        "ready",
+        "blocked"
+      ]
+    },
+    "blocking_reasons": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "source_context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_record_id",
+        "source_audio_sha256",
+        "capture_context_sha256"
+      ],
+      "properties": {
+        "source_record_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_audio_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "capture_context_sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "capture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "song_id",
+        "rom",
+        "song",
+        "driver_sha256",
+        "mame",
+        "script_sha256",
+        "ipl_source",
+        "conditions",
+        "trace",
+        "wav"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "snes-sequence-capture/v1"
+        },
+        "song_id": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 84
+        },
+        "rom": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "path",
+            "sha256",
+            "header_bytes"
+          ],
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sha256": {
+              "$ref": "#/$defs/sha256"
+            },
+            "header_bytes": {
+              "enum": [
+                0,
+                512
+              ]
+            }
+          }
+        },
+        "song": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "file_offset",
+            "length_bytes",
+            "sha256"
+          ],
+          "properties": {
+            "file_offset": {
+              "type": "integer"
+            },
+            "length_bytes": {
+              "type": "integer"
+            },
+            "sha256": {
+              "$ref": "#/$defs/sha256"
+            }
+          }
+        },
+        "driver_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "mame": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "path",
+            "sha256"
+          ],
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sha256": {
+              "$ref": "#/$defs/sha256"
+            }
+          }
+        },
+        "script_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "ipl_source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "path",
+            "sha256",
+            "offset"
+          ],
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sha256": {
+              "$ref": "#/$defs/sha256"
+            },
+            "offset": {
+              "type": "integer"
+            }
+          }
+        },
+        "conditions": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "seconds",
+            "audible_voices",
+            "echo_removed",
+            "boot_code",
+            "sample_rate"
+          ],
+          "properties": {
+            "seconds": {
+              "type": "number"
+            },
+            "audible_voices": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 7
+              },
+              "minItems": 1
+            },
+            "echo_removed": {
+              "type": "boolean"
+            },
+            "boot_code": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "offset",
+                "bytes_hex"
+              ],
+              "properties": {
+                "offset": {
+                  "type": "integer"
+                },
+                "bytes_hex": {
+                  "type": "string",
+                  "pattern": "^([0-9a-f]{2})+$"
+                }
+              }
+            },
+            "sample_rate": {
+              "type": "integer"
+            }
+          }
+        },
+        "trace": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "file",
+            "sha256"
+          ],
+          "properties": {
+            "file": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sha256": {
+              "$ref": "#/$defs/sha256"
+            }
+          }
+        },
+        "wav": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "file",
+            "sha256"
+          ],
+          "properties": {
+            "file": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sha256": {
+              "$ref": "#/$defs/sha256"
+            }
+          }
+        }
+      }
+    },
+    "capture_directory": {
+      "type": "string",
+      "minLength": 1
+    },
+    "usage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "excerpt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "start_seconds",
+        "duration_seconds",
+        "voices",
+        "srcn",
+        "envelope_registers",
+        "master_volume"
+      ],
+      "properties": {
+        "start_seconds": {
+          "type": "number"
+        },
+        "duration_seconds": {
+          "type": "number"
+        },
+        "voices": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "srcn": {
+          "type": "integer"
+        },
+        "envelope_registers": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "master_volume": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          }
+        }
+      }
+    },
+    "calibration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sample_id",
+        "status",
+        "hz_per_register_unit",
+        "measurements"
+      ],
+      "properties": {
+        "sample_id": {
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "calibrated",
+            "abstain"
+          ]
+        },
+        "hz_per_register_unit": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "measurements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "pitch_register",
+              "status",
+              "f0_hz",
+              "evidence",
+              "render_manifest"
+            ],
+            "properties": {
+              "pitch_register": {
+                "type": "integer"
+              },
+              "status": {
+                "enum": [
+                  "calibrated",
+                  "abstain"
+                ]
+              },
+              "f0_hz": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "evidence": {
+                "type": "string",
+                "minLength": 1
+              },
+              "render_manifest": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "path",
+                  "sha256"
+                ],
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "sha256": {
+                    "$ref": "#/$defs/sha256"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "converter_comparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "matched_notes",
+        "first_mismatch_per_voice",
+        "origin_seconds"
+      ],
+      "properties": {
+        "matched_notes": {
+          "type": "integer"
+        },
+        "first_mismatch_per_voice": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "voice",
+              "index",
+              "native_seconds"
+            ],
+            "properties": {
+              "voice": {
+                "type": "integer"
+              },
+              "index": {
+                "type": "integer"
+              },
+              "native_seconds": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "origin_seconds": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "start_error_seconds": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "median": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "median",
+            "max"
+          ]
+        },
+        "gate_native_minus_converter_seconds": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "median": {
+              "type": "number"
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "median",
+            "min",
+            "max"
+          ]
+        }
+      }
+    },
+    "sounding_minus_sequence_semitones": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "median": {
+          "type": "number"
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "median",
+        "min",
+        "max"
+      ]
+    },
+    "normalization": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "wav": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "sha256"
+      ],
+      "properties": {
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "event_id",
+          "voice",
+          "slurred",
+          "start_seconds",
+          "duration_seconds",
+          "pitch_register",
+          "volume_left_right",
+          "driver_key",
+          "command_file_offset"
+        ],
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "voice": {
+            "type": "integer"
+          },
+          "slurred": {
+            "type": "boolean"
+          },
+          "start_seconds": {
+            "type": "number"
+          },
+          "duration_seconds": {
+            "type": "number"
+          },
+          "pitch_register": {
+            "type": "integer"
+          },
+          "volume_left_right": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "driver_key": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "command_file_offset": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "sounding_midi_note": {
+            "type": "number"
+          },
+          "sequence_note": {
+            "type": "integer"
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "ready"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "blocking_reasons": {
+            "maxItems": 0
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "blocking_reasons": {
+            "minItems": 1
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

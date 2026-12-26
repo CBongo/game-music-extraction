@@ -55,7 +55,7 @@
       "minLength": 1
     },
     "method_context": {
-      "enum": ["isolated_probe", "documentary_assisted"],
+      "enum": ["isolated_probe", "documentary_assisted", "sequence_excerpt"],
       "default": "isolated_probe"
     },
     "judgment_id": {

@@ -25,10 +25,58 @@ are rejected by the recipe renderer rather than silently dropped.
 
 `instrument_analysis.usage_timing.audit_usage_timing()` integrates the conductor
 tempo map across note gates and exposes blocking reasons. A real Prelude decode
-produced five instrument records and 1,459 occurrences. Every record remains
-blocked for source-complete rendering: effects are incompletely normalized,
-sample sounding pitch is ungrounded, and some pitch contexts are incomplete.
+produced five instrument records and 1,459 occurrences. Every record is
+blocked for source-complete rendering from the converter's data alone: effects
+are incompletely normalized, sample sounding pitch is ungrounded, and some pitch
+contexts are incomplete. The capture below gets these from the driver instead.
 The ignored evidence is in `instrument-renders/ff3-usage-timing-20261031/`.
+
+## Capture an FF6 instrument from the game's own driver
+
+`instrument_analysis.snes_sequence` makes the source audio, the source manifest and the recipe for one instrument
+of one song:
+
+```bash
+python -m instrument_analysis.snes_sequence <rom> <usage.json> --song 1 --sample 0x1b --seconds 10 \
+    --program 46 --program 24 --output instrument-renders/<new folder>
+```
+
+`usage.json` comes from `snes/ff3/ff3mus.pl --instrument-usage`. MAME, FluidSynth, the SoundFont and the boot ROM
+source default to the `GME_*` variables. The excerpt starts at the instrument's first note. `--program` also renders
+General MIDI candidates and builds a blind review package.
+
+1. **Capture.** MAME runs the game's sound loader and driver from the pinned ROM. Only the boot code is replaced, to
+   start the song. `snes/capture_sequence.lua` logs every S-DSP register write and every note command. The driver code
+   and song data in SPC RAM must equal the ROM's. Voices of other instruments get volume 0 and the echo volume is
+   0; the driver still runs all of it, so timing doesn't change.
+2. **Bind.** Each played note is matched to a usage occurrence by the ROM address of its command, not by time.
+3. **Ground the pitch.** The sample is played alone at two pitch registers an octave apart. Its pitch counts as
+   measured only if the frequency doubles too. Sounding pitch is then the logged register times that ratio.
+4. **Write the recipe.** Key-on and key-off times, pitch writes (vibrato, slides, slurs) and volume writes become
+   event times and curves. A slurred group has one key-on, so it is one event.
+
+`source.json` ([schema](../schemas/instrument-native-sequence-v1.schema.json)) always records what was found.
+`recipe.json` is written only when `blocking_reasons` is empty. Reasons include noise, pitch modulation, an envelope
+or master volume that changes, pitch movement beyond the bend range, another instrument on the same voices, notes
+that differ from the usage record, and a pitch that can't be measured.
+
+What the comparison leaves out, on both sides: echo and panning. The envelope is not in the recipe either, because
+it is part of the instrument being compared. A SoundFont instrument has its own.
+
+Results for the Prelude (song 1), in the ignored folder `instrument-renders/ff3-prelude-native-20261225/`:
+
+| Sample | Part | Result | Sounding minus sequence note |
+|---|---|---|---|
+| `1B` | harp | ready | 0 |
+| `07` | flute | ready, with slurs and vibrato | +12 |
+| `0D` | strings | ready | 0 |
+| `06` | choir | ready | 0 |
+| `2C` | bass | blocked: `sounding_pitch_not_grounded` | not known |
+
+The first four agree with the hand-set `transpose` values in `akao/ff3.yaml`. All 345 notes compared, over about the
+first 60 seconds, have the ROM addresses the converter gave. The driver plays 0.1% slower than the converter's
+tempo; apart from that, note starts agree within 10 ms. That is normal for a driver that works in 4.9 ms ticks.
+This covers one song, and doesn't show how often other songs would be blocked.
 
 ## Render a candidate preview
 
@@ -74,6 +122,10 @@ driver's envelopes, modulation, effect buses, timing, or mix.
 
 ## Review and correct the audio
 
+A package with sequence previews needs a source manifest with the same
+`capture_context_sha256`; its judgments are marked `sequence_excerpt` and stay out
+of the isolated-probe benchmark.
+
 Use the preview WAV and manifest as a candidate in the hash-bound manual review
 workflow described in [`instrument-review.md`](instrument-review.md). Keep the
 audition blind where possible, and use the review page's manual audio controls;
@@ -83,8 +135,8 @@ must produce a newly rendered candidate WAV and manifest, which should be
 reviewed again. Do not report a judgment on corrected audio until the reviewer
 has actually auditioned that new render.
 
-There is no demonstrated native sequence accuracy or held-out game sequence
-accuracy result for this workflow. Keep recipe construction assumptions,
+Apart from the Prelude capture above, there is no native sequence accuracy result
+for this workflow, and no held-out game result. Keep recipe construction assumptions,
 candidate renders, and human preferences separate from accuracy claims.
 
 ## Rerender and review a correction

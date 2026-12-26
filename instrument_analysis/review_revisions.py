@@ -98,6 +98,8 @@ def build_review_revision(parent_package_dir, imported_judgment_path, recipe_pat
     components = [{k:c[k] for k in ('semitone_offset','residual_cents','relative_level_db')} for c in components]
     corrected = deepcopy(recipe)
     corrected['source'] = {'path':str(source_manifest),'sha256':_hash(source_manifest)}
+    if 'source_sequence_audio' in corrected['provenance']:
+        corrected['provenance']['source_sequence_audio']['path'] = str(source_audio)
     corrected['correction'] = {'parent_package_id':parent['package_id'],'parent_judgment_id':identity,
         'base_recipe_sha256':recipe_hash,'correction_semantics':'absolute override relative to original source recipe; not additive to parent candidate','candidate_octave_adjustment':octave,'component_offsets':components,
         'audition_status':'rendered_pending_review','component_mapping':'preserve ordered cents/levels when component count agrees; otherwise explicit zero cents/equal levels'}

@@ -72,6 +72,14 @@ Paths below that are gitignored exist only on the owner's machine.
   - **Why it matters:** without real judgments the instrument ranker has no accuracy figure and its
     thresholds can't be set. Agents must not make these labels up.
 
+- [ ] **Compare FF6 Prelude instruments with General MIDI** (`gme-0r4.9.2`, asked 2026-12-25; ~10 minutes.) In
+  `instrument-renders/ff3-prelude-native-20261225/` (gitignored), open `review/package/index.html` in the folders `harp`,
+  `flute`, `strings` and `choir`. Each has 10 seconds of one instrument, played by the game's own driver, and two General
+  MIDI versions of the same notes. Pick the closer one, and say if any is in the wrong octave.
+  - Echo and panning are left out of both sides on purpose.
+  - Download the judgment and tell an agent where the file is.
+  - **Why it matters:** the pitches and times are measured, but nobody has heard the result.
+
 ## 2. Things you know and the data doesn't
 
 - [ ] **Are these SNES songs really in three?** (`gme-9rr.4` P2, asked 2026-12-25.) SNES song data has

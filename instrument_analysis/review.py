@@ -139,6 +139,7 @@ def build_review_package(spec_path, output_dir):
             raise ValueError('documentary branch review requires its origin binding and evaluation context')
         candidates = []
         seen = set()
+        sequence_excerpt = False
         for entry in spec.get('candidates', []):
             cid = entry.get('candidate_id')
             if not isinstance(cid, str) or not cid or cid in seen:
@@ -175,8 +176,12 @@ def build_review_package(spec_path, output_dir):
                     for key in ('analysis','diagnostics'):
                         if render_manifest.get('input',{}).get(key,{}).get('sha256') != spec[key]['sha256']:
                             raise ValueError('composite render ' + key + ' hash mismatch')
-                if render_manifest.get('schema_version') == 'instrument-sequence-preview/v1' and not spec.get('revision'):
-                    raise ValueError('sequence preview requires explicit review revision provenance')
+                if render_manifest.get('schema_version') == 'instrument-sequence-preview/v1':
+                    captured = render_manifest.get('provenance', {}).get('source_context', {}).get('capture_context_sha256')
+                    if captured and captured == facts['source'].get('source_context', {}).get('capture_context_sha256'):
+                        sequence_excerpt = True
+                    elif not spec.get('revision'):
+                        raise ValueError('sequence preview requires a bound source capture or explicit review revision provenance')
                 for key in ('wav', 'midi'):
                     meta = render_manifest.get(key, {})
                     artifact = _local_file(provenance_path, meta.get('file'), 'composite ' + key)
@@ -230,6 +235,8 @@ def build_review_package(spec_path, output_dir):
                 raise ValueError('documentary origin binding source/status mismatch')
             manifest['origin_review'] = {'binding_sha256': _hash(origin_path), 'artifact': origin_file}
             manifest['method_context'] = 'documentary_assisted'
+        elif sequence_excerpt:
+            manifest['method_context'] = 'sequence_excerpt'
         if spec.get('revision'):
             manifest['revision'] = spec['revision']
             references(spec['revision'], spec_path.parent)
@@ -369,6 +376,8 @@ el('download').onclick=()=>{if(!el('reviewer').value.trim())throw Error('Reviewe
 // Manifest is local and fetched only on explicit download because its ID binds this HTML.
 el('status').textContent='Downloading asks you to select this package manifest.json to bind the judgment.';const download=el('download').onclick;el('download').onclick=async()=>{try{const handle=await new Promise(resolve=>{let input=document.createElement('input');input.type='file';input.accept='.json';input.onchange=()=>resolve(input.files[0]);input.click();});const m=JSON.parse(await handle.text());const comparable=v=>{let c=JSON.parse(JSON.stringify(v));delete c.package_id;delete c.artifacts['index.html'];return c;};const stable=v=>Array.isArray(v)?'['+v.map(stable).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+stable(v[k])).join(',')+'}':JSON.stringify(v);if(stable(comparable(m))!==stable(comparable(M)))throw Error('Wrong manifest for this review page');PACKAGE_ID=m.package_id;download();}catch(e){el('status').textContent=String(e);}};let PACKAGE_ID=null;
 </script>'''.replace('DATA', data)
+    if manifest.get('method_context') == 'sequence_excerpt' and not manifest.get('revision'):
+        page = page.replace('No full sequence/effect rendering.', 'One instrument of a captured song excerpt, without echo or panning; see the revealed source for what was removed.')
     if manifest.get('revision'):
         page = page.replace('No full sequence/effect rendering.', 'Correction rerender against explicitly bound source context; see revealed recipe for supported timing and effects.')
     return page
