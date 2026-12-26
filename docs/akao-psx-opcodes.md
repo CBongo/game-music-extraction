@@ -2,7 +2,7 @@
 
 Operand counts and behavior for the opcodes that were unclear, or that GME and vgmtrans read
 differently, in Final Fantasy VIII, Final Fantasy IX and Chrono Cross (CC). Everything here comes from
-the drivers in the game executables. FF7 has not been checked: no FF7 image was available.
+the drivers in the game executables. FF7 has an older opcode set and its own section below.
 
 **Method.** Each handler was run in a small MIPS interpreter, and the bytes it consumed were compared
 with the game's own length table. Every nonzero table entry matched (table value = opcode byte +
@@ -79,6 +79,28 @@ its length table says 0, and `FE1F` (`8001B20C`, 0 operands) ends the track if t
 GME has no Vagrant Story configuration.
 
 GME does not implement `FE07`, or `FE0E`/`FE0F` in FF9 and CC. No song in the three games uses them.
+
+## Final Fantasy VII
+
+Read from `SCUS_941.63` (`gme-9rr.23`) by static reading only; nothing was run. Length table `80049948`, durations `80049C28`, handler
+table `80049AA8`, look-ahead `800318BC`, notes `80030E7C`. The length table matches `ff7mus.pl` and GME. There are no `FE` subcodes.
+
+- **Notes:** `00`-`83` are notes, `84`-`8E` ties, `8F`-`9F` rests. A note is released 2 ticks early unless a tie follows
+  or `CC` or `D0` is on. The look-ahead ends both at `CB`, `CD`, `D1`, `DB`, `8F`-`99` and the end of the track.
+- **`E0`-`E7`, `FA`-`FC`, `FF`** (`80033A70`) end the track. `FC` is not a patch change here.
+- **`D0`** (`80032D58`): notes keep their full length, but each starts anew. FF8's `D0` does nothing.
+- **`AA`** (`80031FC0`): pan 0-127, used without the later games' offset of 64; the center is 64.
+- **`C9`, `F0`, `F1`** count like the later games' `C9`, `FE08`, `FE09`. `F1` changes the loop level only when it jumps.
+- **`EC`** (`800334EC`): drum mode, with a relative pointer to 12 entries of 5 bytes: sample, key, expression (16 bits,
+  `127 << 7` is full) and pan. A drum note (`8003107C`) replaces the voice's expression and pan with the entry's.
+- **`F2`** (`80032274`): patch change that keeps the current release. `EF` (`80033818`): jump if a value set by the game is at least the operand; no song uses it.
+- **`F4`-`F7`**: play a second voice with another sample at the same time, and set or fade the balance between the two.
+  Only song `0A` uses them. **`F8`, `F9`**: alternate between two voices. GME reads all of these but does not play them.
+- **Start values** (`80029CC0`): track volume 127, expression 127, pan 64, transpose 0, sample 20.
+
+Compared with vgmtrans over the 92 songs of disc 1, about 124,000 melodic notes have the same time and pitch. The
+differences: vgmtrans reads `83` as a tie (18 notes in `25` and `54`), holds the last note of a slur 2 ticks too long, and stops at `F5`
+in `0A` when the file has no PSF album tag to tell it the driver version.
 
 ## Transpose in the SNES drivers
 

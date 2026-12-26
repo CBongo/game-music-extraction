@@ -68,6 +68,7 @@ The AKAO extractor uses a two-pass architecture:
   `written_duration` (full length, used for notation)
 - **Note velocity**: the loudest level (on PSX expression x track volume) reached while the note sounds, ties
   included, because many notes start silent and fade in. On PSX, Pass 2 leaves out notes still at 0, which are never heard
+- **FF7 drums**: each of the 12 drums sets the voice's expression and pan, which stay until the next command
 - **Pan (SNES)**: `pan_range: 255` in the YAML file if the driver uses all 8 bits (0x80 = center), otherwise 7 bits.
   In CT each drum of the percussion table also sets the voice's pan.
   `VoicePan` steps fades and sweeps (`pan_sweep`) tick by tick; in SD3 not on the tick of a note (`updates_on_note_tick`)
@@ -76,8 +77,8 @@ The AKAO extractor uses a two-pass architecture:
   describes each one. `_next_event()` runs loops and jumps for both the loop analyzer and Pass 2
 - **Slurs (FF6, CT, SD3, PSX)**: the driver looks ahead to the next note, so the last note of a slur is released early
   like any other (`Pass2State.end_slur()`, `slur_lookahead` in the SNES YAML files). A rest ends the slur, and so does a
-  patch change in FF6 and CT, but not a slur that began just before it. On PSX, the `FD` rest leaves the slur on. FF7 uses
-  the PSX rules unchecked. In CT a patch change also breaks a tie (`patch_breaks_tie`)
+  patch change in FF6 and CT, but not a slur that began just before it. On PSX, the `FD` rest leaves the slur on. In FF7
+  every rest ends the slur, and `D0` holds notes to their full length until `D1` (the IR's roll). In CT a patch change also breaks a tie (`patch_breaks_tie`)
 - **Checked against the drivers**: all SNES songs match note for note in MAME (`docs/snes-driver-check.md`,
   `docs/ff6-driver-check.md`). Rerun `tools/snes_driver_check.py` or `tools/ff6_driver_check.py` after changing SNES timing
 - **Gate**: notes are released 2 ticks early, in FF2 (`0937`) and SD3 (`0CFA`) 1 tick (`gate_time`). The drivers test for
@@ -125,6 +126,9 @@ python3 extract_akao.py ff9.yaml /path/to/ff9_disc1.bin --song 0x22
 cd akao
 python3 extract_akao.py ff9.yaml /path/to/ff9_disc1.bin
 ```
+
+FF7's songs are inside compressed field and minigame files; `file_path` in `ff7.yaml` names one file for each, and
+`tools/ff7_find_songs.py` finds them on an image. Songs `61` and `63` are not on disc 1.
 
 FF9's songs are spread over four discs. `disc` in `ff9.yaml` says which one, the extractor recognizes a disc by the
 name of its executable (`discs`), and it extracts only that disc's songs. Run it once per disc to get all 113.

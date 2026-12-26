@@ -13,6 +13,7 @@ root. Paths come from arguments; the usage is at the top of each file.
 | The same for CT, FF2, FF5, SD3 and SoM songs (notes, times, lengths)? | `snes_driver_check.py` |
 | Do volume and pan of the SNES songs match the driver's? | `snes_level_check.py` |
 | Do the operand counts in a PSX config match the game? | `akao_opcode_lengths.py` |
+| Which songs are on an FF7 disc, and in which files? | `ff7_find_songs.py` |
 | Put a drafted issue, pull request or comment on the clipboard; which drafts does the to-do list miss? | `upstream-draft.py <bead>`, `--audit` |
 | Which git worktrees are finished and can go? | `worktree-sweep.sh` |
 

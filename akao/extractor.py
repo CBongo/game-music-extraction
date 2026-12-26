@@ -51,15 +51,7 @@ class SequenceExtractor:
         self.sector_size: Optional[int]
         self.raw_sector_size: Optional[int]
 
-        # Check for directory-based loading (FF7 pre-extracted files)
-        if 'akao_directory' in self.config:
-            # Directory-based: No ISO/ROM loading needed
-            self.iso = None
-            self.sector_size = None
-            self.raw_sector_size = None
-            self.rom_data = b''  # Empty, won't be used
-            print(f"Using pre-extracted AKAO files from: {self.config['akao_directory']}")
-        elif self.console_type == 'snes':
+        if self.console_type == 'snes':
             # SNES ROMs are simple binary files, no ISO needed
             self.iso = None
             self.sector_size = None
@@ -253,17 +245,6 @@ class SequenceExtractor:
 
     def extract_sequence_data(self, song: SongMetadata) -> bytes:
         """Extract raw sequence data from source file."""
-        # Check for directory-based loading (FF7 pre-extracted .bin files)
-        if 'akao_directory' in self.config:
-            akao_dir = Path(self.config['akao_directory'])
-            bin_file = akao_dir / f"{song.id:02x}.bin"
-
-            if not bin_file.exists():
-                raise FileNotFoundError(f"AKAO file not found: {bin_file}")
-
-            with open(bin_file, 'rb') as f:
-                return f.read()
-
         # SNES ROMs: read directly from ROM using song pointer table
         if self.console_type == 'snes':
             # Get offset and length from format handler's song pointer table
@@ -299,6 +280,11 @@ class SequenceExtractor:
                 if song.offset is None or song.length is None:
                     raise ValueError(f"Song {song.id:02X} has no offset/length specified")
                 return self.rom_data[song.offset:song.offset + song.length]
+
+        # FF7: the song is somewhere in a compressed file, which may itself be part of a larger one
+        if isinstance(self.format_handler, AKAOFF7):
+            assert song.file_path, "FF7 songs must have a file_path"
+            return self.format_handler.find_song(self._read_file_from_iso(song.file_path)[song.offset or 0:], song.id)
 
         # PSX: Check if song specifies a file path with offset
         if song.file_path:

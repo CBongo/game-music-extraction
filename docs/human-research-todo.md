@@ -90,6 +90,11 @@ Paths below that are gitignored exist only on the owner's machine.
   old list. Play `akao/mid/review/66 Unidentified 66.mid` (piano sounds, 120 bpm, about 1:36) and name it. The unused
   soundtrack numbers are 102, 104, 124, 416, 421, 422, 424, 906, 907, 909 and 910.
 
+- [ ] **Which songs are FF7 `0F`, `33`, `42`, `52` and `5F`?** (`gme-9rr.24`, asked 2026-12-26; ~5 minutes.) They are on disc 1 but
+  not in your title list. Play `FF7 .. Unidentified.mid` in `akao/mid/review/` (gitignored, piano sounds) and name them. `33` and `42`
+  are only a few notes long and may be sound effects.
+  - `52` is the largest song on the disc and is in the file `LASTMAP.DAT`. The only soundtrack number without a song is 416. Is it that one?
+
 - [ ] **Are these SNES songs really in three?** (`gme-9rr.4` P2, asked 2026-12-25.) SNES song data has
   no time signatures. An estimate set these to 3/4, or 6/8 where marked; all others are written in 4/4.
   On PSX songs, which state their metre, it made no wrong call but missed 3 of 22. Choosing between 3/4
@@ -105,6 +110,11 @@ Paths below that are gitignored exist only on the owner's machine.
   - Which are wrong, which songs are missing (5/4 and 7/8 were not looked for), and which start with a pickup?
 
 ## 3. Files only you have
+
+- [ ] **Where are the images of FF7 discs 2 and 3?** (`gme-9rr.24`, asked 2026-12-26.) Only the US disc 1 image has been
+  found (`psx/ff7/ff7us-disc1.bin` on `I:`), plus some unpacked files of disc 2. Put the others beside it as
+  `ff7us-disc2.bin` and `ff7us-disc3.bin`, or name their paths.
+  - **Why it matters:** "World Crisis" (`61`) and "Staff Roll" (`63`) are not on disc 1, so they must be on one of these.
 
 - [ ] **What should happen to the uncommitted files in this repo?** (Asked 2026-12-25.) About 200 entries
   in `git status` are not from recent agent work, mostly untracked folders such as `nes/*`, `c64/rds/`

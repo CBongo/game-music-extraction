@@ -25,7 +25,7 @@ from ir_events import (
     make_volume, make_volume_fade, make_pan, make_pan_fade,
     make_patch_change, make_time_signature, make_loop_start, make_loop_end, make_loop_branch, make_loop_break, make_goto,
     make_vibrato_on, make_vibrato_off, make_tremolo_on, make_tremolo_off,
-    make_slur_on, make_slur_off, make_utility_duration, make_fixed_duration, make_transpose, make_master_volume, make_percussion_mode_on, make_percussion_mode_off, make_halt, make_unknown
+    make_slur_on, make_slur_off, make_roll_on, make_roll_off, make_utility_duration, make_fixed_duration, make_transpose, make_master_volume, make_percussion_mode_on, make_percussion_mode_off, make_halt, make_unknown
 )
 
 
@@ -36,6 +36,30 @@ def signed_byte(value: int) -> int:
 def pan_to_midi(value: int) -> int:
     """Convert a pan operand to 0-127. The driver adds 64 and keeps 8 bits, so it goes a little beyond both ends."""
     return max(0, min(127, (value + 64 & 0xFF) - 64))
+
+
+def decompress_lzs(data: bytes) -> bytes:
+    """Decompress an FF7 LZS file: a 4-byte length, then groups of 8 items led by a flag byte."""
+    end = min(len(data), 4 + struct.unpack_from('<I', data)[0])
+    out = bytearray()
+    p = 4
+    while p < end:
+        flags = data[p] | 0x100
+        p += 1
+        while flags > 1 and p < end:
+            if flags & 1:  # A byte as it is
+                out.append(data[p])
+                p += 1
+            else:  # A copy from a 4096-byte ring buffer, which starts out as zeros
+                if p + 1 >= end:
+                    break
+                offset, length = data[p] | (data[p + 1] & 0xF0) << 4, (data[p + 1] & 0xF) + 3
+                p += 2
+                distance = (len(out) - 18 - offset) & 0xFFF or 0x1000
+                for _ in range(length):
+                    out.append(out[-distance] if distance <= len(out) else 0)
+            flags >>= 1
+    return bytes(out)
 
 
 class Raw2352FileWrapper(io.BufferedIOBase):
@@ -402,6 +426,12 @@ class AKAOBase(SequenceFormat):
                 if state.percussion_mode:
                     # The game's drum key, which selects an entry in the song's drum table
                     key = (state.octave if self.DRUM_OCTAVE is None else self.DRUM_OCTAVE) * 12 + note_num
+                    if state.drums:
+                        # The voice keeps these levels until something else sets them (FF7 800312DC)
+                        expression.value, pan = state.drums[note_num]
+                        if pan != state.current_pan:
+                            state.current_pan = pan
+                            state.midi_events.append(self._make_controller_event(state.total_time, 10, pan))
                 else:
                     key = state.octave * 12 + note_num + state.transpose_notes
                 key = max(0, min(127, key))
@@ -646,6 +676,7 @@ class AKAOBase(SequenceFormat):
 
             elif event.type == IREventType.PERCUSSION_MODE_ON:
                 state.percussion_mode = True
+                state.drums = event.metadata.get('drums')
                 state.i += 1
 
             elif event.type == IREventType.PERCUSSION_MODE_OFF:
@@ -1374,25 +1405,40 @@ class AKAOFF7(AKAOBase):
     - Direct tempo opcode (0xE8) instead of FE 00
     """
 
-    # Drum kits have 12 entries, one per note name (per vgmtrans; not checked against FF7).
-    # This octave only puts them in the GM drum range.
+    # Drum kits have 12 entries, one per note name. This octave only puts them in the GM drum range.
     DRUM_OCTAVE = 3
+
+    HALTS = {0xA0, *range(0xE0, 0xE8), 0xFA, 0xFB, 0xFC, 0xFF}  # All but A0 are unused opcodes, which end the track
 
     # Opcode names (FF7-specific)
     OPCODE_NAMES = {
         0xA0: 'Halt', 0xA1: 'Program Change',
-        0xA2: 'Utility Duration', 0xA3: 'Set Track Vol',
+        0xA2: 'Utility Duration', 0xA3: 'Set Track Vol', 0xA4: 'Pitch Slide',
         0xA5: 'Set Octave', 0xA6: 'Inc Octave', 0xA7: 'Dec Octave',
         0xA8: 'Set Expression', 0xA9: 'Expression Fade',
-        0xAA: 'Set Pan', 0xAB: 'Pan Fade',
-        0xC8: 'Begin Repeat', 0xC9: 'End Repeat', 0xCA: 'Repeat Always',
-        0xCC: 'Slur on', 0xCD: 'Slur off',
-        0xE8: 'Set Tempo', 0xE9: 'Tempo Fade',
+        0xAA: 'Set Pan', 0xAB: 'Pan Fade', 0xAC: 'Noise Clock',
+        0xAD: 'Set Attack', 0xAE: 'Set Decay', 0xAF: 'Set Sustain Level', 0xB0: 'Set Decay and SusLvl',
+        0xB1: 'Set Sustain Rate', 0xB2: 'Set Release', 0xB3: 'Reset ADSR',
+        0xB4: 'Vibrato On', 0xB5: 'Vibrato Depth', 0xB6: 'Vibrato Off', 0xB7: 'Set Attack Mode',
+        0xB8: 'Tremolo On', 0xB9: 'Tremolo Depth', 0xBA: 'Tremolo Off', 0xBB: 'Set Sustain Rate Mode',
+        0xBC: 'Ping-pong On', 0xBD: 'Ping-pong Depth', 0xBE: 'Ping-pong Off', 0xBF: 'Set Release Mode',
+        0xC0: 'Set Transpose', 0xC1: 'Change Transpose', 0xC2: 'Reverb On', 0xC3: 'Reverb Off',
+        0xC4: 'Noise On', 0xC5: 'Noise Off', 0xC6: 'FM On', 0xC7: 'FM Off',
+        0xC8: 'Begin Repeat', 0xC9: 'End Repeat', 0xCA: 'Repeat Always', 0xCB: 'Effects Off',
+        0xCC: 'Slur on', 0xCD: 'Slur off', 0xCE: 'Noise On, Delayed', 0xCF: 'Noise Toggle Delay',
+        0xD0: 'Full Length Notes On', 0xD1: 'Full Length Notes Off',
+        0xD2: 'FM On, Delayed', 0xD3: 'FM Toggle Delay',
+        0xD4: 'Vibrato Active', 0xD5: 'Vibrato Inactive', 0xD6: 'Tremolo Active', 0xD7: 'Tremolo Inactive',
+        0xD8: 'Set Detune', 0xD9: 'Change Detune', 0xDA: 'Portamento On', 0xDB: 'Portamento Off',
+        0xDC: 'Fixed Duration', 0xDD: 'Vibrato Fade', 0xDE: 'Tremolo Fade', 0xDF: 'Ping-pong Fade',
+        0xE8: 'Set Tempo', 0xE9: 'Tempo Fade', 0xEA: 'Set Reverb Depth', 0xEB: 'Reverb Depth Fade',
         0xEC: 'Percussion Mode On', 0xED: 'Percussion Mode Off',
-        0xEE: 'Goto', 0xF0: 'Conditional Repeat',
-        0xF1: 'Conditional Repeat', 0xFC: 'Extended Patch Change',
+        0xEE: 'Goto', 0xEF: 'Goto If Game Asks', 0xF0: 'Conditional Repeat',
+        0xF1: 'Conditional Repeat', 0xF2: 'Patch Change Without Release', 0xF3: 'Unknown Flag',
+        0xF4: 'Second Voice On', 0xF5: 'Second Voice Off', 0xF6: 'Second Voice Balance',
+        0xF7: 'Second Voice Balance Fade', 0xF8: 'Alternate Voice On', 0xF9: 'Alternate Voice Off',
         0xFD: 'Time Signature', 0xFE: 'Measure #',
-        0xFF: 'Halt'
+        **dict.fromkeys(HALTS, 'Halt')
     }
 
     # Default values
@@ -1420,8 +1466,7 @@ class AKAOFF7(AKAOBase):
             0x03, 0x20, 0x10, 0x08, 0x04
         ])
 
-        # Opcode length table (from ff7mus.pl lines 163-198)
-        # Base table for opcodes 0xA0-0xFF (96 entries)
+        # Opcode length table for 0xA0-0xFF, the same as in the game (SCUS_941.63, 80049948)
         self.oplen = [
             0,2,2,2,3,2,1,1,  # A0-A7
             2,3,2,3,2,2,2,2,  # A8-AF
@@ -1437,7 +1482,7 @@ class AKAOFF7(AKAOBase):
             2,1,0,0,0,3,3,0   # F8-FF
         ]
 
-        # FF7-specific overrides (from ff7mus.pl lines 176-198)
+        # The game's zeros are opcodes its look-ahead code treats specially. These lengths are from their handlers
         self.oplen[0xA0-0xA0] = 1  # halt
         self.oplen[0xC9-0xA0] = 2  # end repeat (has count operand)
         self.oplen[0xCA-0xA0] = 1  # repeat always
@@ -1454,7 +1499,7 @@ class AKAOFF7(AKAOBase):
         self.oplen[0xF1-0xA0] = 4  # conditional repeat
         self.oplen[0xFA-0xA0] = 1  # halt
         self.oplen[0xFB-0xA0] = 1  # halt
-        self.oplen[0xFC-0xA0] = 1  # extended patch change
+        self.oplen[0xFC-0xA0] = 1  # halt
         self.oplen[0xFF-0xA0] = 1  # halt
 
         # Note encoding
@@ -1521,6 +1566,22 @@ class AKAOFF7(AKAOBase):
 
         return track_offsets
 
+    @staticmethod
+    def find_song(data: bytes, song_id: int) -> bytes:
+        """Return a song from an LZS file that contains it."""
+        content = decompress_lzs(data)
+        start = content.find(b'AKAO' + struct.pack('<H', song_id))
+        if start < 0:
+            raise ValueError(f"Song {song_id:02X} is not in this file")
+        length, = struct.unpack_from('<H', content, start + 6)
+        return content[start:start + 0x10 + length]
+
+    @staticmethod
+    def _read_drums(data: bytes, table: int) -> List[Tuple[float, int]]:
+        """Read the expression and pan of the 12 drums. The sample and its key come first in each entry."""
+        entries = data[table:table + 60].ljust(60, b'\0')
+        return [(level / (127 << 7), pan_to_midi(pan)) for _, _, level, pan in struct.iter_unpack('<BBhB', entries)]
+
     def _parse_track_pass1(self, data: bytes, offset: int, track_num: int,
                           instrument_table: List[int], vaddroffset: int = 0,
                           track_boundaries: Optional[Dict[int, Tuple[int, int]]] = None,
@@ -1572,7 +1633,7 @@ class AKAOFF7(AKAOBase):
                 line += f"{' '.join(f'{b:02X}' for b in operands):<12}{self.OPCODE_NAMES.get(cmd, f'Unknown_{cmd:02X}')}"
 
                 # Process opcode
-                if cmd in (0xA0, 0xFF):  # Halt
+                if cmd in self.HALTS:
                     ir_events.append(make_halt(p-oplen))
                     if furthest_target < p:
                         disasm.append(line)
@@ -1600,6 +1661,8 @@ class AKAOFF7(AKAOBase):
                     ir_events.append(make_volume(p-oplen, signed_byte(operands[0]) / 127.0, operands))
                 elif cmd == 0xA9 and len(operands) >= 2:  # Expression fade
                     ir_events.append(make_volume_fade(p-oplen, operands[0] or 256, signed_byte(operands[1]) / 127.0, operands))
+                elif cmd == 0xAA and operands:  # Pan
+                    ir_events.append(make_pan(p-oplen, pan_to_midi(operands[0]), operands))
                 elif cmd == 0xAB and len(operands) >= 2:  # Pan fade
                     ir_events.append(make_pan_fade(p-oplen, operands[0] or 256, pan_to_midi(operands[1]), operands))
                 elif cmd == 0xC8:  # Begin repeat
@@ -1619,8 +1682,11 @@ class AKAOFF7(AKAOBase):
                     ir_events.append(make(p-oplen, operands[0] or 256, target, operands))
                 elif cmd == 0xCC:  # Slur on
                     ir_events.append(make_slur_on(p-oplen))
-                elif cmd == 0xCD:  # Slur off
+                elif cmd == 0xD0:  # Notes keep their full length, but each one starts anew
+                    ir_events.append(make_roll_on(p-oplen))
+                elif cmd in (0xCB, 0xCD, 0xD1, 0xDB):  # The look-ahead (800318BC) ends CC and D0 at any of these
                     ir_events.append(make_slur_off(p-oplen))
+                    ir_events.append(make_roll_off(p-oplen))
                 elif cmd == 0xE8 and len(operands) >= 2:  # Tempo
                     tempo_raw = operands[0] | (operands[1] << 8)
                     bpm = (60_000_000.0 * tempo_raw) / self.tempo_factor
@@ -1631,8 +1697,10 @@ class AKAOFF7(AKAOBase):
                     bpm = (60_000_000.0 * tempo_raw) / self.tempo_factor
                     line += f" to ~{int(bpm)} bpm"
                     ir_events.append(make_tempo_fade(p-oplen, operands[0], bpm, operands))
-                elif cmd == 0xEC:  # Percussion mode on
-                    ir_events.append(make_percussion_mode_on(p-oplen))
+                elif cmd == 0xEC and len(operands) >= 2:  # Percussion mode on
+                    table = p + struct.unpack('<h', bytes(operands))[0]
+                    line += f" ${table:04X}"
+                    ir_events.append(make_percussion_mode_on(p-oplen, self._read_drums(data, table), operands))
                 elif cmd == 0xED:  # Percussion mode off
                     ir_events.append(make_percussion_mode_off(p-oplen))
                 elif cmd == 0xEE and len(operands) >= 2:  # Goto

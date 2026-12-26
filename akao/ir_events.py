@@ -5,7 +5,7 @@ Represents parsed music data before loop expansion and MIDI generation.
 """
 
 from dataclasses import dataclass, field
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Tuple
 from enum import Enum
 
 
@@ -519,9 +519,17 @@ def make_roll_off(offset: int) -> IREvent:
     return IREvent(type=IREventType.ROLL_OFF, offset=offset)
 
 
-def make_percussion_mode_on(offset: int) -> IREvent:
-    """Create a percussion mode on event."""
-    return IREvent(type=IREventType.PERCUSSION_MODE_ON, offset=offset)
+def make_percussion_mode_on(offset: int, drums: Optional[List[Tuple[float, int]]] = None,
+                            operands: Optional[List[int]] = None) -> IREvent:
+    """Create a percussion mode on event.
+
+    Args:
+        offset: Byte offset of the opcode
+        drums: Expression and pan (0-127) that each drum gives the voice, if the drum kit sets them (FF7)
+        operands: Raw operand bytes
+    """
+    return IREvent(type=IREventType.PERCUSSION_MODE_ON, offset=offset, operands=operands or [],
+                   metadata={'drums': drums} if drums else {})
 
 
 def make_percussion_mode_off(offset: int) -> IREvent:
