@@ -9,7 +9,8 @@ quiet low pipe, or a guitar chord, and a listener may hear the higher octave.
 
 Usage: python tools/snes_octaves.py GAME ROM TRACES SPCS [--jobs 8]
   GAME is ct, ff2, ff3 (FF6), ff5, sd3 or som. TRACES is the output folder of snes_driver_check.py or, for ff3, of
-  ff6_driver_check.py. SPCS is the folder made by snes_make_spc.py.
+  ff6_driver_check.py. SPCS is the folder made by snes_make_spc.py. SPC files from elsewhere won't do: saved
+  while playing the game, they hold the samples in another order, so the sample numbers in the traces don't fit them.
 """
 import argparse
 from array import array
@@ -34,6 +35,7 @@ from instrument_analysis.snes_sequence import read_trace  # noqa: E402
 from snes_driver_check import GAMES  # noqa: E402
 
 LOW = 0x40  # Added to the IDs of patch_map_low
+SPC_SIZE = 0x10200  # Of the files of snes_make_spc.py. Others have more tags at the end
 
 
 def decode_brr(memory: bytes, start: int, loop: int) -> tuple[list, int | None]:
@@ -75,6 +77,8 @@ def scan(game: str, config: str, rom: Path, traces: Path, spcs: Path, song: int)
         played[note["voice"]].append((note["on"], note["command_offset"], note))
     _, pairs = compare(played, {v: [(n["time"], n["offset"], n) for n in items] for v, items in ours["notes"].items()})
     memory = spc.read_bytes()
+    if len(memory) != SPC_SIZE:
+        raise ValueError(f"{spc} was not made by snes_make_spc.py")
     memory, directory = memory[0x100:0x10100], memory[0x10100 + 0x5D] * 256
     used, samples = defaultdict(Counter), {}
     for _, (_, _, note), (_, _, event) in pairs:

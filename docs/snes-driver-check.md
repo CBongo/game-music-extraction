@@ -95,7 +95,9 @@ now follow it:
   `16`, SoM `14`, and FF2 `05` after moving it down two octaves. FF5 `1D` is right at the limit and was left too.
 - Timpani, toms and other sounds without clear harmonics are left.
 
-In SD3 only the usual sample of each instrument was used. Some SPC files of SD3 were saved before the song's samples were loaded.
+The samples must come from SPC files made by `tools/snes_make_spc.py`. The game's loader keeps samples of the previous song, so a file
+saved while playing can hold them in another order than the traces have. The first measurement used such files; measured again with our
+own (`gme-8lo.6.9`), all `transpose` values were confirmed, and each SD3 instrument has one sample in all songs, drums aside. SD3 `32` (12 notes) gave no stable reading.
 
 ## Not covered
 
