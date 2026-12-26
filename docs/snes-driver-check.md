@@ -38,10 +38,37 @@ This was measured in MAME, not on a console.
 - **FF2 tempo fades:** the first two operands of `D2` are the length of a fade (`0CF4`). They were ignored. Songs `11` and `2A`.
 - **FF2 short notes:** the driver counts the ratio of `DE` down from the tick on which the note starts (`0915`), so those notes end one tick earlier.
 
+## Volume and pan
+
+`tools/snes_level_check.py` compares the velocity and pan of our notes with the volumes that the driver writes to the sound chip
+(`gme-9rr.19`). Notes that are off, before and after the fixes, of the notes that sound:
+
+| Game | Notes | Pan before | Pan now | Volume before | Volume now |
+|---|---|---|---|---|---|
+| Chrono Trigger | 111,020 | 32,163 | 32,018 | 4,677 | 544 |
+| FF2 (FF4) | 78,355 | 35,450 | 19 | 4,827 | 400 |
+| FF5 | 103,150 | 74,617 | 358 | 5,231 | 373 |
+| FF6 | 148,157 | 2,015 | 1,092 | 11,665 | 1,076 |
+| Seiken Densetsu 3 | 201,398 | 90,426 | 3,006 | 6,996 | 2,754 |
+| Secret of Mana | 113,977 | 32,257 | 4,398 | 23 | 61 |
+
+The two columns were not measured in quite the same way: before, pan was compared with a straight line, but FF5 and SD3 have a curve, so
+their "before" is too high; and volume was compared at the start of the note, now at its loudest. Fixed:
+
+- **Volume fades (all games):** notes jumped to the end of the fade and then went past it. They now follow the fade, and a note gets the
+  loudest level that it reaches, as on PSX. 5,770 FF6 notes and 2,487 FF5 notes were silent because of this.
+- **Pan scale:** FF2, FF5, SD3 and Secret of Mana use 0-255 with the center at 128 (`pan_range`). We halved only values above 127, so notes a little to
+  the left came out far right. FF6 and CT use 7 bits.
+- **FF2 fades:** the first two operands of `F2` and `F3` are the length of the fade (`0D57`, `0DB1`).
+- **Pan fades (all SNES games):** a new pan command ends a running fade.
+
+Known causes of the rest: CT drums take their pan from the drum table (`gme-9rr.20`), SD3's `E3` and `E9` are not
+played (`gme-9rr.21`), nor are pan sweeps (`gme-9rr.22`).
+
 ## Not covered
 
-Volume, panning, echo, instruments, and the pitch that sounds. The tool prints how our notes and the driver's differ by a fixed interval, but
-nothing here says which octave is right. In FF2, `F2` and `F3` also have a fade length that we ignore (`gme-9rr.19`).
+Echo, instruments, and the pitch that sounds. `snes_driver_check.py` prints how our notes and the driver's differ by a fixed interval, but
+nothing here says which octave is right.
 
 ## Songs
 

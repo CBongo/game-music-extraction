@@ -373,6 +373,8 @@ class SequenceFormat(ABC):
                     'tempo': step_value
                 })
             elif event_type == 'controller':
+                if events and events[-1]['value'] == int(step_value):
+                    continue
                 events.append({
                     'type': 'controller',
                     'time': step_time,
@@ -473,26 +475,18 @@ class MidiRenderStrategy(ABC):
 
     @abstractmethod
     def handle_volume_fade(self, state: 'Pass2State',
-                          start_volume: int, target_volume: int,
                           start_scaled: int, target_scaled: int,
-                          fade_duration_midi: int, fade_duration_native: int,
-                          generate_fade_events_fn,
-                          calculate_fade_delta_fn) -> List[Dict]:
+                          fade_duration_midi: int, generate_fade_events_fn) -> List[Dict]:
         """Handle VOLUME_FADE IR event, return MIDI events to emit.
 
-        For velocity strategy: Activates internal fade state on state directly
-        For controller strategies: Returns interpolated CC events
+        Controller strategies return interpolated CC events. With the velocity strategy, notes follow the level.
 
         Args:
-            state: Current Pass2 state (may be modified by velocity strategy)
-            start_volume: Starting volume value (IR range)
-            target_volume: Target volume value (IR range)
+            state: Current Pass2 state
             start_scaled: Starting volume (MIDI 0-127)
             target_scaled: Target volume (MIDI 0-127)
             fade_duration_midi: Fade duration in MIDI ticks
-            fade_duration_native: Fade duration in native ticks
             generate_fade_events_fn: Function to generate interpolated events
-            calculate_fade_delta_fn: Function to calculate fade delta per tick
 
         Returns:
             List of MIDI event dicts to emit (empty for velocity strategy)
@@ -519,18 +513,9 @@ class VelocityStrategy(MidiRenderStrategy):
         return []
 
     def handle_volume_fade(self, state: 'Pass2State',
-                          start_volume: int, target_volume: int,
                           start_scaled: int, target_scaled: int,
-                          fade_duration_midi: int, fade_duration_native: int,
-                          generate_fade_events_fn,
-                          calculate_fade_delta_fn) -> List[Dict]:
-        # Activate internal fade state directly
-        state.volume_fade_active = True
-        state.volume_fade_target = float(target_volume)
-        state.volume_fade_delta = calculate_fade_delta_fn(
-            start_volume, target_volume, fade_duration_native)
-        state.volume_fade_ticks_remaining = fade_duration_native
-        return []  # No controller events
+                          fade_duration_midi: int, generate_fade_events_fn) -> List[Dict]:
+        return []  # No controller events: the notes follow the level
 
 
 class ExpressionStrategy(MidiRenderStrategy):
@@ -566,12 +551,9 @@ class ExpressionStrategy(MidiRenderStrategy):
         }]
 
     def handle_volume_fade(self, state: 'Pass2State',
-                          start_volume: int, target_volume: int,
                           start_scaled: int, target_scaled: int,
-                          fade_duration_midi: int, fade_duration_native: int,
-                          generate_fade_events_fn,
-                          calculate_fade_delta_fn) -> List[Dict]:
-        # Generate CC11 fade events (ignore native duration and delta fn)
+                          fade_duration_midi: int, generate_fade_events_fn) -> List[Dict]:
+        # Generate CC11 fade events
         return generate_fade_events_fn(
             'controller', start_scaled, target_scaled,
             fade_duration_midi, state.total_time,
@@ -612,12 +594,9 @@ class CC7Strategy(MidiRenderStrategy):
         }]
 
     def handle_volume_fade(self, state: 'Pass2State',
-                          start_volume: int, target_volume: int,
                           start_scaled: int, target_scaled: int,
-                          fade_duration_midi: int, fade_duration_native: int,
-                          generate_fade_events_fn,
-                          calculate_fade_delta_fn) -> List[Dict]:
-        # Generate CC7 fade events (ignore native duration and delta fn)
+                          fade_duration_midi: int, generate_fade_events_fn) -> List[Dict]:
+        # Generate CC7 fade events
         return generate_fade_events_fn(
             'controller', start_scaled, target_scaled,
             fade_duration_midi, state.total_time,
@@ -718,6 +697,23 @@ def merge_tempos(tracks: List[List[Dict]], default_tempo: float) -> None:
 
 
 @dataclass
+class FadingLevel:
+    """A level that commands set at once or fade over time (1.0 = full)."""
+    value: float
+    step: float = 0.0  # Change per native tick
+    ticks: int = 0  # Native ticks left in the fade
+
+    def fade(self, target: float, ticks: int) -> None:
+        self.step = (target - self.value) / ticks
+        self.ticks = ticks
+
+    def advance(self, ticks: int) -> None:
+        ticks = min(ticks, self.ticks)
+        self.value += self.step * ticks
+        self.ticks -= ticks
+
+
+@dataclass
 class Pass2State:
     """Mutable state for Pass 2 MIDI event generation.
 
@@ -740,7 +736,6 @@ class Pass2State:
     # Playback state (mutable)
     total_time: int = 0
     octave: int = 4
-    velocity: int = 100
     tempo: float = 120.0  # BPM
     current_pan: int = 64
     program: int = 0  # GM program last selected
@@ -755,10 +750,7 @@ class Pass2State:
     volume_multiplier: float = 1.0
 
     # Volume fade state (mutable) - BOTH PSX AND SNES
-    volume_fade_active: bool = False
-    volume_fade_target: float = 0.0
-    volume_fade_delta: float = 0.0
-    volume_fade_ticks_remaining: int = 0
+    pan_fade_end: int = 0  # MIDI ticks
 
     # Articulation state (mutable)
     slur_enabled: bool = False
@@ -790,6 +782,15 @@ class Pass2State:
             assert event.duration is not None, "Note events must have duration"
             event = replace(event, duration=self.lengths.take(event.duration))
         return event
+
+    def cancel_pan_fade(self) -> None:
+        """Drop what is left of a running pan fade: any new pan command replaces it."""
+        if self.pan_fade_end <= self.total_time:
+            return
+        self.current_pan = next(e['value'] for e in reversed(self.midi_events)
+                                if e.get('controller') == 10 and e['time'] <= self.total_time)
+        self.midi_events = [e for e in self.midi_events if e.get('controller') != 10 or e['time'] < self.total_time]
+        self.pan_fade_end = 0
 
     def begin_slur(self) -> None:
         """Turn on a slur."""

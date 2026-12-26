@@ -102,6 +102,9 @@ default_tempo: 120
 default_octave: 4
 default_velocity: 100
 
+# Pan operands go from 0 (left) to 255 (right)
+pan_range: 255
+
 # Duration table
 duration_table:
   address: 0xC41D7E  # spcbase + 0x192f where spcbase = C4/044F

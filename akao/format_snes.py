@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from typing import List, Tuple, Dict, Optional
 
 # Import base classes
-from format_base import SequenceFormat, NOTE_NAMES, Pass2State, create_render_strategy, linear_to_midi
+from format_base import FadingLevel, SequenceFormat, NOTE_NAMES, Pass2State, create_render_strategy, linear_to_midi
 
 # Import IR event classes
 from ir_events import (
@@ -272,7 +272,6 @@ class SNESUnified(SequenceFormat):
             Dict mapping opcode byte -> dispatch config with keys:
                 'semantic': str - what this opcode does (e.g., 'tempo', 'octave_set')
                 'params': int - number of operand bytes
-                'value_param': int - which operand contains the value (for simple ops)
                 'handler': str - special handler name if needed
         """
         dispatch = {}
@@ -289,7 +288,6 @@ class SNESUnified(SequenceFormat):
             dispatch[opcode] = {
                 'semantic': op_config.get('semantic', 'unknown'),
                 'params': op_config.get('params', 0),
-                'value_param': op_config.get('value_param', 0),
                 'handler': op_config.get('handler', None),
                 'restore_octave': op_config.get('restore_octave', False),
                 'steps_per_semitone': op_config.get('steps_per_semitone', 1)
@@ -603,25 +601,9 @@ class SNESUnified(SequenceFormat):
         return percussion_entries
 
 
-    def _calculate_fade_delta(self, start_value, target_value, duration_ticks):
-        """Calculate per-tick delta for parameter fade (SPC-style).
-
-        This implements the SPC fade algorithm:
-        delta = (target - start) / duration
-
-        Used for VOLUME_FADE, PAN_FADE, TEMPO_FADE, and other gradual parameter changes.
-
-        Args:
-            start_value: Current parameter value (any range)
-            target_value: Target parameter value (same range as start)
-            duration_ticks: Fade duration in native ticks
-
-        Returns:
-            float: Delta to add/subtract per tick
-        """
-        if duration_ticks <= 0:
-            return 0.0
-        return float(target_value - start_value) / float(duration_ticks)
+    def _pan_to_midi(self, value: int) -> int:
+        """Convert a pan operand to 0 (left) - 127 (right). The drivers use all 8 bits (0x80 = center) or only 7."""
+        return round(value * 127 / 255) if self.config.get('pan_range') == 255 else value & 0x7F
 
     def _scale_volume_to_midi(self, ir_volume, volume_multiplier, master_volume, velocity_scale):
         """Scale IR volume (0-255) to MIDI (0-127) with sqrt curve for GM compatibility.
@@ -766,7 +748,6 @@ class SNESUnified(SequenceFormat):
 
             # Playback state from defaults
             octave=self.default_octave,
-            velocity=self.default_velocity,
             tempo=self.default_tempo,
             gate_time=self.gate_time,
 
@@ -774,6 +755,19 @@ class SNESUnified(SequenceFormat):
             current_voice_num=start_voice_num,
             ir_events=all_track_data['tracks'][start_voice_num]['ir_events']
         )
+
+        level = FadingLevel(self.default_velocity / 255)
+
+        def midi_level(value: float) -> int:
+            return self._scale_volume_to_midi(value * 255, state.volume_multiplier, state.master_volume, state.velocity_scale)
+
+        def advance(ticks: int, note: Optional[Dict] = None) -> None:
+            """Let time pass. A sounding note gets the loudest level it reaches as its velocity,
+            because many notes start silent and fade in."""
+            level.advance(ticks)
+            if note:
+                note['velocity'] = max(note['velocity'], render_strategy.get_note_velocity(state, midi_level(level.value)))
+            state.total_time += ticks * state.tick_scale
 
         loops = self._new_loop_state()
         endless_jump_times: Dict[Tuple[int, int], int] = {}
@@ -837,7 +831,7 @@ class SNESUnified(SequenceFormat):
                 state.last_length = native_duration
 
                 # Calculate MIDI velocity using helper method
-                adjusted_velocity = self._scale_volume_to_midi(state.velocity, state.volume_multiplier, state.master_volume, state.velocity_scale)
+                adjusted_velocity = midi_level(level.value)
 
                 # Use render strategy to determine note velocity and preamble events
                 assert state.render_strategy is not None, "render_strategy must be initialized"
@@ -859,16 +853,7 @@ class SNESUnified(SequenceFormat):
                 })
 
                 # ALWAYS advance time by FULL MIDI duration (unmodified by staccato/gate)
-                state.total_time += midi_dur
-
-                # Advance fade states by this event's duration (native ticks)
-                if state.volume_fade_active and state.volume_fade_ticks_remaining > 0:
-                    ticks_to_advance = min(native_duration, state.volume_fade_ticks_remaining)
-                    state.velocity = int(state.velocity + state.volume_fade_delta * ticks_to_advance)
-                    state.volume_fade_ticks_remaining -= ticks_to_advance
-                    if state.volume_fade_ticks_remaining <= 0:
-                        state.velocity = int(state.volume_fade_target)  # Snap to target
-                        state.volume_fade_active = False
+                advance(native_duration, state.midi_events[-1])
 
                 state.i += 1
 
@@ -876,20 +861,8 @@ class SNESUnified(SequenceFormat):
                 if self.slur_lookahead:
                     state.end_slur()
                 # Rest just advances time
-                # Scale native duration to MIDI ticks
                 assert event.duration is not None, "REST event must have duration"
-                native_duration = event.duration
-                midi_dur = native_duration * state.tick_scale
-                state.total_time += midi_dur
-
-                # Advance fade states by this event's duration (native ticks)
-                if state.volume_fade_active and state.volume_fade_ticks_remaining > 0:
-                    ticks_to_advance = min(native_duration, state.volume_fade_ticks_remaining)
-                    state.velocity = int(state.velocity + state.volume_fade_delta * ticks_to_advance)
-                    state.volume_fade_ticks_remaining -= ticks_to_advance
-                    if state.volume_fade_ticks_remaining <= 0:
-                        state.velocity = int(state.volume_fade_target)  # Snap to target
-                        state.volume_fade_active = False
+                advance(event.duration)
 
                 state.i += 1
 
@@ -905,16 +878,7 @@ class SNESUnified(SequenceFormat):
                     note['duration'] = self._sounding_ticks(state, native_duration, earlier) * state.tick_scale
                     note['written_duration'] += tie_dur
                 state.last_length = native_duration
-                state.total_time += tie_dur
-
-                # Advance fade states by this event's duration (native ticks)
-                if state.volume_fade_active and state.volume_fade_ticks_remaining > 0:
-                    ticks_to_advance = min(native_duration, state.volume_fade_ticks_remaining)
-                    state.velocity = int(state.velocity + state.volume_fade_delta * ticks_to_advance)
-                    state.volume_fade_ticks_remaining -= ticks_to_advance
-                    if state.volume_fade_ticks_remaining <= 0:
-                        state.velocity = int(state.volume_fade_target)  # Snap to target
-                        state.volume_fade_active = False
+                advance(native_duration, note)
 
                 state.i += 1
 
@@ -978,22 +942,16 @@ class SNESUnified(SequenceFormat):
             elif event.type == IREventType.VOLUME:
                 # IR stores normalized value (0.0-1.0 float)
                 assert event.value is not None, "VOLUME event must have value"
-                state.velocity = int(event.value * 255)
-
-                # Cancel any active volume fade (immediate volume change overrides fade)
-                state.volume_fade_active = False
-
-                # Use render strategy to handle volume event
-                assert state.render_strategy is not None, "render_strategy must be initialized"
-                scaled_value = self._scale_volume_to_midi(state.velocity, state.volume_multiplier, state.master_volume, state.velocity_scale)
-                volume_events = state.render_strategy.handle_volume_event(state, state.velocity, scaled_value)
-                state.midi_events.extend(volume_events)
+                level = FadingLevel(event.value)  # Ends any fade
+                state.midi_events.extend(render_strategy.handle_volume_event(
+                    state, int(event.value * 255), midi_level(level.value)))
 
                 state.i += 1
 
             elif event.type == IREventType.PAN:
                 # Update current pan value
                 assert event.value is not None, "PAN event must have value"
+                state.cancel_pan_fade()
                 state.current_pan = int(event.value)
                 # Generate immediate MIDI CC 10 pan event
                 state.midi_events.append({
@@ -1008,33 +966,17 @@ class SNESUnified(SequenceFormat):
                 # Volume fade - behavior depends on strategy
                 assert event.duration is not None and event.value is not None, "VOLUME_FADE must have duration and value"
 
-                target_volume_ir = int(event.value * 255)  # IR value (0.0-1.0) → 0-255
-                fade_duration_native = event.duration  # Native ticks
-                fade_duration_midi = fade_duration_native * state.tick_scale  # Convert to MIDI ticks
-                start_volume_ir = state.velocity  # Current velocity state (IR value 0-255)
-
-                # Scale BOTH start and target to MIDI range with multipliers
-                start_volume_midi = self._scale_volume_to_midi(start_volume_ir, state.volume_multiplier, state.master_volume, state.velocity_scale)
-                target_volume_midi = self._scale_volume_to_midi(target_volume_ir, state.volume_multiplier, state.master_volume, state.velocity_scale)
-
-                # Use render strategy to handle volume fade
-                assert state.render_strategy is not None, "render_strategy must be initialized"
-                fade_events = state.render_strategy.handle_volume_fade(
-                    state, start_volume_ir, target_volume_ir,
-                    start_volume_midi, target_volume_midi,
-                    fade_duration_midi, fade_duration_native,
-                    self._generate_fade_events, self._calculate_fade_delta
-                )
-                state.midi_events.extend(fade_events)
-
-                # Update velocity state to target (IR value) for all strategies
-                state.velocity = int(target_volume_ir)
+                state.midi_events.extend(render_strategy.handle_volume_fade(
+                    state, midi_level(level.value), midi_level(event.value), event.duration * state.tick_scale,
+                    self._generate_fade_events))
+                level.fade(event.value, event.duration)
 
                 state.i += 1
 
             elif event.type == IREventType.PAN_FADE:
                 # Pan fade - generate CC 10 events at 2-tick intervals
                 assert event.duration is not None and event.value is not None, "PAN_FADE must have duration and value"
+                state.cancel_pan_fade()
                 fade_duration = event.duration * state.tick_scale  # Convert to MIDI ticks
                 target_pan = event.value
                 start_pan = state.current_pan
@@ -1048,6 +990,7 @@ class SNESUnified(SequenceFormat):
 
                 # Update current pan to target
                 state.current_pan = int(target_pan)
+                state.pan_fade_end = state.total_time + fade_duration
                 state.i += 1
 
             elif event.type == IREventType.SLUR_ON:
@@ -1593,14 +1536,8 @@ class SNESUnified(SequenceFormat):
                 handler = op_info.get('handler') if op_info else None
 
                 if semantic == "tempo" and len(operands) >= 1:
-                    # Tempo change - operand index varies by game
-                    # Use value_param if specified, otherwise default to operand 0
-                    value_idx = op_info.get('value_param', 0) if op_info else 0
-                    if len(operands) > value_idx:
-                        tempo = operands[value_idx]
-                        bpm = self._calculate_bpm(tempo)
-                        event = make_tempo(p, bpm, operands)
-                        ir_events.append(event)
+                    tempo = operands[0]
+                    ir_events.append(make_tempo(p, self._calculate_bpm(tempo), operands))
 
                 elif semantic == "tempo_fade" and len(operands) >= 2:
                     # Operands: duration (one byte, in FF2 two, low byte first) and target tempo
@@ -1657,29 +1594,19 @@ class SNESUnified(SequenceFormat):
                     ir_events.append(event)
 
                 elif semantic == "volume" and len(operands) >= 1:
-                    # Voice Volume - operand index varies by game
-                    # Use value_param if specified, otherwise use last operand
-                    value_idx = op_info.get('value_param', len(operands) - 1) if op_info else len(operands) - 1
-                    if len(operands) > value_idx:
-                        # Normalize volume to 0.0-1.0 range for IR
-                        # Games use different ranges: FF2=255, CT=127, etc.
-                        raw_volume = operands[value_idx]
-                        volume_range = self.config.get('volume_range', 255)
-                        normalized_volume = raw_volume / volume_range
-
-                        # Store normalized value in IR
-                        event = make_volume(p, normalized_volume, operands)
-                        ir_events.append(event)
+                    # Normalize volume to 0.0-1.0 range for IR
+                    # Games use different ranges: FF2=255, CT=127, etc.
+                    ir_events.append(make_volume(p, operands[0] / self.config.get('volume_range', 255), operands))
 
                 elif semantic == "volume_fade" and len(operands) >= 2:
-                    # Volume Fade - duration and target volume
-                    # Operands: [duration, target_volume]
+                    # Operands: duration (one byte, in FF2 two, low byte first) and target volume
                     # Normalize target volume to 0.0-1.0 range for IR (same as VOLUME opcode)
-                    duration = operands[0]
-                    raw_target_volume = operands[1]
+                    duration = int.from_bytes(operands[:-1], 'little')
+                    raw_target_volume = operands[-1]
                     volume_range = self.config.get('volume_range', 255)
                     normalized_target_volume = raw_target_volume / volume_range
-                    event = make_volume_fade(p, duration, normalized_target_volume, operands)
+                    event = (make_volume_fade(p, duration, normalized_target_volume, operands) if duration
+                             else make_volume(p, normalized_target_volume, operands))
                     ir_events.append(event)
 
                 elif semantic == "expression":
@@ -1717,28 +1644,13 @@ class SNESUnified(SequenceFormat):
                         ir_events.append(event)
 
                 elif semantic == "pan" and len(operands) >= 1:
-                    # Voice Pan/Balance
-                    # Use value_param if specified, otherwise use last operand
-                    value_idx = op_info.get('value_param', len(operands) - 1) if op_info else len(operands) - 1
-                    if len(operands) > value_idx:
-                        # Pan: 0=left, 64=center, 127=right (MIDI convention)
-                        # SNES uses 0-127 scale, so map directly or scale if needed
-                        pan = operands[value_idx]
-                        # Some games may use 0-255 scale, check if > 127
-                        if pan > 127:
-                            pan = pan >> 1  # Scale from 0-255 to 0-127
-                        event = make_pan(p, pan, operands)
-                        ir_events.append(event)
+                    ir_events.append(make_pan(p, self._pan_to_midi(operands[0]), operands))
 
                 elif semantic == "pan_fade" and len(operands) >= 2:
-                    # Pan Fade - duration and target pan
-                    # Operands: [duration, target_pan]
-                    duration = operands[0]
-                    target_pan = operands[1]
-                    # Scale if needed (some games may use 0-255)
-                    if target_pan > 127:
-                        target_pan = target_pan >> 1
-                    event = make_pan_fade(p, duration, target_pan, operands)
+                    # Operands: duration (one byte, in FF2 two, low byte first) and target pan
+                    duration = int.from_bytes(operands[:-1], 'little')
+                    target_pan = self._pan_to_midi(operands[-1])
+                    event = make_pan_fade(p, duration, target_pan, operands) if duration else make_pan(p, target_pan, operands)
                     ir_events.append(event)
 
                 elif semantic == "loop_start" and len(operands) >= 1:

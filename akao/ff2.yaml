@@ -73,8 +73,8 @@ opcodes:
   0xEF: {semantic: "pitchmod_off"}    # Disable Pitchmod (per ff2mus.pl)
   0xF0: {semantic: "loop_end"}        # End repeat
   0xF1: {semantic: "halt"}            # Halt (end of track)
-  0xF2: {semantic: "volume", value_param: 2}  # Voice volume (operand 2 = volume)
-  0xF3: {semantic: "pan", value_param: 2}     # Voice Balance (operand 2 = pan) (per ff2mus.pl)
+  0xF2: {semantic: "volume_fade"}     # Operands: fade length (2 bytes, 0 = at once), volume (0D57)
+  0xF3: {semantic: "pan_fade"}        # Operands: fade length (2 bytes, 0 = at once), pan (0DB1)
   0xF4: {semantic: "goto"}            # Goto address
   0xF5: {semantic: "loop_break"}      # Conditional jump/selective repeat
   0xF6: {semantic: "goto_indexed"}    # Goto 0760+X (per ff2mus.pl)
@@ -99,6 +99,9 @@ tempo_resolution: 256     # 8-bit tempo operands (range 0-255)
 default_tempo: 255
 default_octave: 4
 default_velocity: 64
+
+# Pan operands go from 0 (left) to 255 (right)
+pan_range: 255
 
 # Volume value range in ROM (for IR normalization to 0-255)
 # FF2 uses 8-bit volume values (0x00-0xFF), already at max range

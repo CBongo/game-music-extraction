@@ -55,6 +55,13 @@ def extracted(rom: Path, song_id: int, game: str = "ff3"):
             previous, tempo = time, value
         return total + (tick - previous) * 60 / 96 / tempo
 
+    for items in events.values():
+        pan = 64
+        for event in sorted(items, key=lambda e: e["time"]):
+            if event.get("controller") == 10:
+                pan = event["value"]
+            elif event["type"] == "note":
+                event["pan"] = pan
     notes = {v: [e for e in items if e["type"] == "note"] for v, items in events.items()}
     # A song that doesn't loop has no length of its own, and ends with its last note
     end = length * 2 or max((n["time"] + n["written_duration"] for items in notes.values() for n in items), default=0)

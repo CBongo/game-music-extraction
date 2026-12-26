@@ -6,7 +6,6 @@ Supports FF7, FF8, FF9, Chrono Cross via config-driven architecture.
 import io
 import struct
 import sys
-from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Tuple, Dict, Optional, TYPE_CHECKING
 
@@ -16,7 +15,7 @@ if TYPE_CHECKING:
     from extractor import SequenceExtractor
 
 # Import base classes
-from format_base import SequenceFormat, NOTE_NAMES, Pass2State, create_render_strategy, linear_to_midi
+from format_base import FadingLevel, SequenceFormat, NOTE_NAMES, Pass2State, create_render_strategy, linear_to_midi
 
 # Import IR event classes
 from ir_events import (
@@ -28,23 +27,6 @@ from ir_events import (
     make_vibrato_on, make_vibrato_off, make_tremolo_on, make_tremolo_off,
     make_slur_on, make_slur_off, make_utility_duration, make_fixed_duration, make_transpose, make_master_volume, make_percussion_mode_on, make_percussion_mode_off, make_halt, make_unknown
 )
-
-
-@dataclass
-class FadingLevel:
-    """A level that commands set at once or fade over time (1.0 = full)."""
-    value: float
-    step: float = 0.0  # Change per native tick
-    ticks: int = 0  # Native ticks left in the fade
-
-    def fade(self, target: float, ticks: int) -> None:
-        self.step = (target - self.value) / ticks
-        self.ticks = ticks
-
-    def advance(self, ticks: int) -> None:
-        ticks = min(ticks, self.ticks)
-        self.value += self.step * ticks
-        self.ticks -= ticks
 
 
 def signed_byte(value: int) -> int:
@@ -584,8 +566,7 @@ class AKAOBase(SequenceFormat):
                 if state.midi_strategy != 'velocity':
                     assert state.render_strategy is not None, "render_strategy must be initialized"
                     state.midi_events.extend(state.render_strategy.handle_volume_fade(
-                        state, start, target, start, target, event.duration * state.tick_scale, event.duration,
-                        self._generate_fade_events, None))
+                        state, start, target, event.duration * state.tick_scale, self._generate_fade_events))
                 state.i += 1
 
             elif event.type == IREventType.PAN_FADE:
