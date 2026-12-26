@@ -1,5 +1,6 @@
 # Final Fantasy VIII: sample set -> sample -> octaves by which its notes sound higher than the game writes them.
 # Written by tools/akao_octaves.py --write; see docs/akao-psx-instruments.md
+0: {13: 2}
 11: {66: -1, 72: 1}
 12: {67: 1, 71: -1, 82: 1}
 13: {70: -1, 72: 1, 80: 1}

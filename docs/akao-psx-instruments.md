@@ -55,12 +55,17 @@ two octaves off, or an odd interval that may be a wrong measurement. `--list -12
 samples that sound an octave low, with the songs that use them.
 
 Scores and MIDI files show the octave that sounds. `akao/*_octaves.yaml`, written by `tools/akao_octaves.py --write`, lists
-the samples to move: 77 in FF8, 131 in FF9 and 328 in CC (2026-12-26). The `.ir` files keep the game's key. Not moved:
+the samples to move: 39 in FF7, 78 in FF8, 131 in FF9 and 328 in CC (2026-12-26). The `.ir` files keep the game's key. Not moved:
 
-- samples two or three octaves off (FF8 11 samples, FF9 9, CC 21). Most rest on one song each, and some would put a part
-  where nobody could play it
+- samples two or three octaves off, unless the loop is a single wave, whose length gives the pitch exactly. Most of the others
+  rest on one song each, and some would put a part where nobody could play it
 - samples whose low octave is weak (an organ with a quiet low pipe, a guitar chord), and moves out of the range E1 to C7
-- FF7, which has not been measured
+
+FF7 has no unity keys. `INSTR.DAT` holds 64 bytes per instrument: start, loop, ADSR and the pitch registers of 12 notes, which are
+those of key 72. The driver shifts them by the octave (`8003145C`-`800314A0`), as vgmtrans does. "One-Winged Angel" loads
+`INSTR2` over instruments 53-58. By notes played, 41% sound as written, 25% an octave higher, 4% two octaves higher, 5% an
+octave lower and 3% two octaves lower. 21% have no clear pitch, nearly all of them drums and effects played outside the drum
+kit. In all 94 songs, 38% of the melodic notes moved.
 
 ## Voices that double another voice
 

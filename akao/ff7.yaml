@@ -1,6 +1,8 @@
 game: "Final Fantasy VII"
 format: "akao_ff7"
 console_type: "psx"
+octave_file: "ff7_octaves.yaml"  # See tools/akao_octaves.py
+sample_sets: {0x52: 1}  # Songs that load INSTR2 over instruments 53-58
 
 # Songs are inside other files on the disc: LZS-compressed field scripts and minigame data. Most are in many files;
 # file_path names one of them. If the song's LZS block is only part of a file, offset says where the block starts.

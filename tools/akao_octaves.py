@@ -2,21 +2,23 @@
 
     python tools/akao_octaves.py CONFIG IMAGE [--top N] [--list SEMITONES] [--write FILE] [--more-discs IMAGE ...]
 
-CONFIG is akao/ff8.yaml, ff9.yaml or chrono_cross.yaml. Drums are left out. The offset belongs to the sample,
+CONFIG is akao/ff7.yaml, ff8.yaml, ff9.yaml or chrono_cross.yaml. Drums are left out. The offset belongs to the sample,
 whatever key plays it, so each sample is measured once and weighted by the notes that use it in all songs.
 --top keeps only the most used samples. --list -12 also lists the samples that sound an octave low.
 --write saves the octaves by which to move the notes of each sample, for the extractor (akao/GAME_octaves.yaml). A sample
 that sounds lower than written is only moved if the odd harmonics of the lower note have 30% of the power: an organ with a
 quiet low pipe, or a guitar chord, also repeats an octave below the note you would write. All samples of a key split
-instrument move together. Moves of more than one octave, or out of the range E1 to C7, are left out: most rest on one song,
-and some put a part where nobody could play it.
+instrument move together. Moves out of the range E1 to C7 are left out, and so are moves of more than one octave,
+unless the sample's loop is a single wave, whose length gives the pitch exactly.
 --more-discs names the other discs of FF9, for their songs. The samples are all on the first.
 """
 
 import argparse
 import contextlib
+import hashlib
 import io
 import math
+import struct
 import sys
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
@@ -36,6 +38,31 @@ ATTACK = 0.05  # Seconds to skip
 KEY = 60
 LOW_SHARE = 0.3  # See --write
 RANGE = range(28, 97)  # Low E of a bass to C7
+
+
+def read_ff7_samples(extractor: SequenceExtractor) -> Dict[int, Dict[int, Dict]]:
+    """Read FF7's samples in the form of read_sample_sets(): INSTR as set 0, and INSTR2, from instrument 53, as set 1.
+
+    An instrument has 64 bytes: start, loop, ADSR and the pitch registers of the 12 notes from key 72 (8003145C).
+    """
+    sets: Dict[int, Dict[int, Dict]] = {}
+    for number, (name, first) in enumerate((('INSTR', 0), ('INSTR2', 53))):
+        table = extractor._read_file_from_iso(f'/SOUND/{name}.DAT')
+        block = extractor._read_file_from_iso(f'/SOUND/{name}.ALL')
+        address, size = struct.unpack_from('<2I', block)
+        samples = sets[number] = {}
+        for i in range(len(table) // 64):
+            start, loop, pitch = struct.unpack_from('<II8xI', table, i * 64)
+            if not address <= start < address + size:
+                continue
+            begin = end = 16 + start - address
+            while end + 16 <= len(block):
+                end += 16
+                if block[end - 15] & 1:  # End flag
+                    break
+            samples[first + i] = {'data': block[begin:end], 'loop': loop - start, 'unity': 72, 'tune': pitch / 0x1000,
+                                  'hash': hashlib.md5(block[begin:end] + struct.pack('<I', pitch)).hexdigest()}
+    return sets
 
 
 def find_period(signal: List[float]) -> Optional[float]:
@@ -87,8 +114,8 @@ def find_octave(signal: List[float]) -> Tuple[Optional[float], float]:
     return 12 * math.log2(PERIOD / period), odd
 
 
-def measure(sample: Dict) -> Tuple[Optional[int], float]:
-    """Measure the whole semitones between the written note and the sound, and odd_share()."""
+def measure(sample: Dict) -> Tuple[Optional[int], float, bool]:
+    """Measure the whole semitones between the written note and the sound, odd_share(), and whether the loop is one wave."""
     rate = 44100 * sample['tune'] * 2 ** ((KEY - sample['unity']) / 12)
     step = rate / (440 * 2 ** ((KEY - 69) / 12)) / PERIOD
     looped = sample['data'][-15] & 2 and 0 <= sample['loop'] < len(sample['data'])
@@ -107,14 +134,17 @@ def measure(sample: Dict) -> Tuple[Optional[int], float]:
         following = pcm[index + 1] if index + 1 < len(pcm) else pcm[min(loop, len(pcm) - 1)]
         signal.append(pcm[index] + (following - pcm[index]) * (pos - index))
     if len(signal) < WINDOW // 2:
-        return None, 0
+        return None, 0, False
     offset, odd = find_octave(signal)
-    return None if offset is None else round(offset), odd
+    if offset is None:
+        return None, odd, False
+    wave = PERIOD * step / 2 ** (offset / 12)
+    return round(offset), odd, bool(looped) and round((whole - loop) / wave) == 1
 
 
-def octaves_to_move(offset: Optional[int], odd: float) -> int:
+def octaves_to_move(offset: Optional[int], odd: float, one_wave: bool) -> int:
     """Octaves by which to move the notes of a sample."""
-    if offset not in (-12, 12) or (offset < 0 and odd < LOW_SHARE):
+    if offset is None or offset % 12 or (offset < 0 and odd < LOW_SHARE) or (abs(offset) > 12 and not one_wave):
         return 0
     return offset // 12
 
@@ -155,7 +185,9 @@ def main() -> None:
     if args.write and args.top:
         parser.error('--write needs all samples')
 
-    sets = read_sample_sets(args.image)
+    with contextlib.redirect_stdout(io.StringIO()):
+        first = SequenceExtractor(args.config, str(args.image))
+    sets = read_ff7_samples(first) if first.config['format'] == 'akao_ff7' else read_sample_sets(args.image)
     notes: Counter = Counter()
     samples: Dict[str, Dict] = {}
     places = defaultdict(set)
@@ -184,7 +216,7 @@ def main() -> None:
     chosen = [name for name, _ in notes.most_common(args.top)]
     with ProcessPoolExecutor() as pool:
         measured = dict(zip(chosen, pool.map(measure, [samples[name] for name in chosen], chunksize=8)))
-    offsets = {name: offset for name, (offset, _) in measured.items()}
+    offsets = {name: offset for name, (offset, _, _) in measured.items()}
     total = sum(notes[name] for name in chosen)
     by_offset: Counter = Counter()
     for name in chosen:

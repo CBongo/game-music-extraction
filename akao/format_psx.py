@@ -308,7 +308,19 @@ class AKAOBase(SequenceFormat):
 
     def _octaves_above_key(self, header: Dict, state: Pass2State, key: int) -> int:
         """Octaves by which a melodic note sounds above the game's key (below if negative)."""
-        return 0
+        return self.sample_octaves.get(header['sample_set'], {}).get(self._find_sample(header, state, key), 0)
+
+    def _find_sample(self, header: Dict, state: Pass2State, key: int) -> Optional[int]:
+        """Find the sample that plays a note, numbered within the song's sample set."""
+        raise NotImplementedError
+
+    @staticmethod
+    def _read_octaves(config: Dict) -> Dict[int, Dict[int, int]]:
+        """Read sample set -> sample -> octaves by which it sounds above the game's key."""
+        if 'octave_file' not in config:
+            return {}
+        with open(Path(__file__).with_name(config['octave_file']), encoding='utf-8') as f:
+            return yaml.safe_load(f)
 
     def _parse_track_pass2(self, all_track_data: Dict, start_voice_num: int,
                           target_loop_time: int = 0) -> List[Dict]:
@@ -830,11 +842,7 @@ class AKAONewStyle(AKAOBase):
             with open(Path(__file__).with_name(config['instrument_file']), encoding='utf-8') as f:
                 self.gm_instruments = yaml.safe_load(f)
 
-        # Sample set -> sample -> octaves by which it sounds above the game's key
-        self.sample_octaves: Dict[int, Dict[int, int]] = {}
-        if 'octave_file' in config:
-            with open(Path(__file__).with_name(config['octave_file']), encoding='utf-8') as f:
-                self.sample_octaves = yaml.safe_load(f)
+        self.sample_octaves = self._read_octaves(config)
 
         # Build opcode dispatch table from config
         self.opcode_dispatch = self._build_opcode_dispatch()
@@ -883,12 +891,8 @@ class AKAONewStyle(AKAOBase):
             return -max(1, key)  # FF8 and FF9 drum keys mostly follow GM
         return gm or 0
 
-    def _octaves_above_key(self, header: Dict, state: Pass2State, key: int) -> int:
-        """Octaves by which a melodic note sounds above the game's key (see AKAOBase)."""
-        return self.sample_octaves.get(header['sample_set'], {}).get(self._find_sample(header, state, key), 0)
-
     def _find_sample(self, header: Dict, state: Pass2State, key: int) -> Optional[int]:
-        """Find the sample that plays a note, numbered within the song's sample set."""
+        """Find the sample that plays a note (see AKAOBase)."""
         split, number = state.instrument
         if state.percussion_mode:
             return header['drum_samples'].get(key)
@@ -1475,6 +1479,7 @@ class AKAOFF7(AKAOBase):
         self.default_tempo = config.get('default_tempo', 255)
         self.default_octave = config.get('default_octave', 4)
         self.default_velocity = config.get('default_velocity', 100)
+        self.sample_octaves = self._read_octaves(config)
 
         # Tempo calculation
         self.tempo_factor = config.get('tempo_factor', 13107200000)
@@ -1555,8 +1560,13 @@ class AKAOFF7(AKAOBase):
             'length': length,
             'voice_mask': voice_mask,
             'voice_count': voice_count,
-            'track_offsets': track_offsets
+            'track_offsets': track_offsets,
+            'sample_set': self.config.get('sample_sets', {}).get(song_id_from_header, 0)
         }
+
+    def _find_sample(self, header: Dict, state: Pass2State, key: int) -> Optional[int]:
+        """Find the sample that plays a note (see AKAOBase)."""
+        return None if state.percussion_mode else state.instrument[1]
 
     def get_track_offsets(self, data: bytes, header: Dict) -> List[int]:
         """Calculate voice/track offsets from FF7 header.

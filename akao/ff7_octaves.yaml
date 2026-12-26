@@ -1,0 +1,4 @@
+# Final Fantasy VII: sample set -> sample -> octaves by which its notes sound higher than the game writes them.
+# Written by tools/akao_octaves.py --write; see docs/akao-psx-instruments.md
+0: {0: 1, 1: 1, 2: 1, 8: 2, 11: 1, 12: 1, 18: 1, 19: 2, 20: 2, 21: 2, 22: 2, 24: 1, 25: 1, 28: -2, 32: 1, 35: 1, 40: 1, 43: -1, 46: 1, 49: -1, 52: 1, 56: 1, 57: -1, 58: 1, 60: 1, 61: 1, 62: 1, 63: 1, 73: -1, 76: -1, 83: 1, 84: 1, 86: -1, 87: 1}
+1: {35: 1, 40: 1, 46: 1, 49: -1, 52: 1}
