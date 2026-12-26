@@ -88,6 +88,9 @@ The AKAO extractor uses a two-pass architecture:
   `merge_tempos()` turns those of all voices into one list
 - **Channels**: Pass 2 marks drum notes with `percussion`; `MidiGenerator._assign_channels()` picks channels.
   Each melodic voice gets its own, 15 to a MIDI port (over half the PSX songs need two ports); drums use channel 10
+- **Staccato in scores**: `mark_staccato()` writes three or more short notes in a row, each at most half as long as the time to the next, as
+  longer notes with a dot. MIDI keeps the played lengths
+- **Keys in scores**: estimated by `estimate_key()`; `key: "D major"` on a song in the YAML file replaces the estimate
 - **Repeats in scores**: MusicXML writes intro + one loop with repeat barlines when all voices repeat
   together (`find_repeat()`), otherwise intro + 2 loops. MIDI always has intro + 2 loops
 

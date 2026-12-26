@@ -28,6 +28,8 @@ TRIPLET = {ticks * 2 // 3: value for ticks, value in STRAIGHT.items() if ticks %
 # Major scale position of each pitch class on the line of fifths (C = 0)
 STEPS = 'FCGDAEB'
 
+STACCATO_RUN = 3  # Fewer short notes in a row are written as they are
+
 SHIFT = 8  # Echo voices and some loops run up to this many ticks late
 
 # GM drum note -> (display step, display octave, x notehead)
@@ -65,6 +67,7 @@ class ScoreNote:
     start: int
     end: int
     pitches: List[int]
+    staccato: bool = False
 
 
 @dataclass
@@ -224,7 +227,6 @@ def quantize(part: Part, measures: List[Measure]) -> int:
 
     chords: Dict[Tuple[int, int], List[int]] = defaultdict(list)
     dropped = 0
-    used = set()
     if part.percussion:
         # One voice: a drum lasts to the next hit or beat, however long the game holds it
         hits = sorted({snap(start) for start, _, _ in part.notes} | {final})
@@ -233,7 +235,6 @@ def quantize(part: Part, measures: List[Measure]) -> int:
             if first < final:
                 cell = cell_of(first)
                 last = min(hits[bisect_right(hits, first)], cell + lengths[cell])
-                used.update(t for t in (first, last) if t < final)
                 chords[(first, last)].append(pitch)
     for start, end, pitch in [] if part.percussion else part.notes:
         first, last = snap(start), snap(end)
@@ -242,9 +243,22 @@ def quantize(part: Part, measures: List[Measure]) -> int:
         if last <= first:
             dropped += 1
             continue
-        used.update(t for t in (first, last) if t < final)
         chords[(first, last)].append(pitch)
 
+    for (start, end), pitches in sorted(chords.items()):
+        note = ScoreNote(start, end, sorted(set(pitches)))
+        dropped += len(pitches) - len(note.pitches)
+        for voice in part.voices:
+            if voice[-1].end <= start:
+                voice.append(note)
+                break
+        else:
+            part.voices.append([note])
+    if not part.percussion:
+        for voice in part.voices:
+            mark_staccato(voice, measures)
+
+    used = {t for voice in part.voices for note in voice for t in (note.start, note.end) if t < final}
     for time in used:
         start = cell_of(time)
         if not grids[start][1] or time == start:
@@ -256,17 +270,40 @@ def quantize(part: Part, measures: List[Measure]) -> int:
                 part.triplet_cells[start if time < half else half] = QUARTER // 2
         else:
             part.triplet_cells[start] = lengths[start]
-
-    for (start, end), pitches in sorted(chords.items()):
-        note = ScoreNote(start, end, sorted(set(pitches)))
-        dropped += len(pitches) - len(note.pitches)
-        for voice in part.voices:
-            if voice[-1].end <= start:
-                voice.append(note)
-                break
-        else:
-            part.voices.append([note])
     return dropped
+
+
+def mark_staccato(voice: List[ScoreNote], measures: List[Measure]):
+    """Write runs of short notes with rests between them as longer notes with a dot, in place."""
+    bars = [measure.start for measure in measures]
+
+    def fits(note: ScoreNote, ticks: int) -> bool:
+        """Whether one plain note of this length can stand here and is at least twice as long as the sound."""
+        if (note.end - note.start) * 2 > ticks or ticks > QUARTER:
+            return False
+        measure = measures[bisect_right(bars, note.start) - 1]
+        offset = note.start - measure.start
+        if offset % ticks or offset + ticks > measure.length:
+            return False
+        # A plain value, or an eighth or 16th of a triplet
+        return STRAIGHT.get(ticks, ('', 1))[1] == 0 or ticks in (32, 16)
+
+    run: List[Tuple[ScoreNote, int]] = []
+    for note, following in zip(voice, [*voice[1:], None]):
+        ticks = following.start - note.start if following else 0
+        if fits(note, ticks):
+            run.append((note, ticks))
+            continue
+        if run and run[-1][0].start + run[-1][1] == note.start:
+            # The last note of a run is followed by a longer rest
+            ticks = run[-1][1]
+            if fits(note, ticks) and (not following or note.start + ticks <= following.start):
+                run.append((note, ticks))
+        if len(run) >= STACCATO_RUN:
+            for short, length in run:
+                short.end = short.start + length
+                short.staccato = True
+        run = []
 
 
 def split_duration(start: int, end: int, measure: Measure,
@@ -324,11 +361,28 @@ def split_duration(start: int, end: int, measure: Measure,
     return pieces
 
 
-def choose_clef(pitches: List[int]) -> Tuple[str, str]:
-    """Pick the clef (sign, line) that needs the fewest ledger lines."""
+def choose_clef(pitches: List[int]) -> Tuple[str, str, int]:
+    """Pick the clef (sign, line, octave change) that needs the fewest ledger lines.
+
+    The bass clef an octave down must at least halve what is outside the staff, because it is less familiar.
+    """
     treble = sum(max(60 - p, p - 81, 0) for p in pitches)
     bass = sum(max(40 - p, p - 60, 0) for p in pitches)
-    return ('F', '4') if bass < treble else ('G', '2')
+    low_bass = sum(max(28 - p, p - 48, 0) for p in pitches)
+    if low_bass * 2 < bass < treble:
+        return 'F', '4', -1
+    return ('F', '4', 0) if bass < treble else ('G', '2', 0)
+
+
+def parse_key(name: str) -> int:
+    """Number of sharps (negative for flats) of a key such as "D major" or "Bb minor"."""
+    tonic, mode = name.split()
+    if mode not in ('major', 'minor') or tonic[0] not in STEPS or tonic[1:] not in ('', '#', 'b'):
+        raise ValueError(f"Unknown key {name!r}")
+    fifths = STEPS.index(tonic[0]) - 1 + {'': 0, '#': 7, 'b': -7}[tonic[1:]] - (3 if mode == 'minor' else 0)
+    if abs(fifths) > 7:
+        raise ValueError(f"No key signature for {name!r}")
+    return fifths
 
 
 def estimate_key(parts: List[Part]) -> Optional[int]:
@@ -419,7 +473,7 @@ class MusicXmlGenerator:
         if dropped:
             print(f"WARNING: MusicXML {song.id:02X}: {dropped} notes too short or duplicated, "
                   f"left out of the score", file=sys.stderr)
-        key = estimate_key(parts)
+        key = parse_key(song.key) if song.key else estimate_key(parts)
 
         root = ET.Element('score-partwise', version='3.1')
         title = song.title if getattr(song, 'title', None) else f"AKAO_{song.id:02X}"
@@ -542,7 +596,7 @@ class MusicXmlGenerator:
     def _write_part(self, part_elem: ET.Element, part_id: str, part: Part, measures: List[Measure],
                     key: Optional[int], tempos: List[Tuple[int, int]]):
         """Write all measures of one part."""
-        sign, line = choose_clef([p for voice in part.voices for note in voice for p in note.pitches])
+        sign, line, octave_change = choose_clef([p for voice in part.voices for note in voice for p in note.pitches])
         cursors = [0] * len(part.voices)
 
         for number, measure in enumerate(measures, 1):
@@ -563,6 +617,8 @@ class MusicXmlGenerator:
                     ET.SubElement(clef, 'sign').text = 'percussion' if part.percussion else sign
                     if not part.percussion:
                         ET.SubElement(clef, 'line').text = line
+                        if octave_change:
+                            ET.SubElement(clef, 'clef-octave-change').text = str(octave_change)
 
             stop = measure.start + measure.length
             for time, bpm in tempos:
@@ -672,9 +728,12 @@ class MusicXmlGenerator:
                         tuplet.append('start')
                     if i == len(pieces) - 1 or pieces[i + 1][2] != triplet:
                         tuplet.append('stop')
-                if ties or tuplet:
+                staccato = note is not None and note.staccato and not chord_idx
+                if ties or tuplet or staccato:
                     notations = ET.SubElement(note_elem, 'notations')
                     for tie in ties:
                         ET.SubElement(notations, 'tied', type=tie)
                     for kind in tuplet:
                         ET.SubElement(notations, 'tuplet', type=kind)
+                    if staccato:
+                        ET.SubElement(ET.SubElement(notations, 'articulations'), 'staccato')

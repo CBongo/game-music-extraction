@@ -34,16 +34,16 @@
    "de8a2a91acba0331"
   ],
   "musicxml": [
-   "ed9a1b531e58a403"
+   "899943f01187d6b8"
   ],
   "score": [
    {
     "measures": 11,
     "notes": 359,
     "repeats": 1,
-    "rests": 146,
+    "rests": 101,
     "ties": 26,
-    "tuplets": 121
+    "tuplets": 108
    }
   ],
   "txt": [
@@ -59,7 +59,7 @@
    "5543bc4b3b4f75fc"
   ],
   "musicxml": [
-   "ee37462928eba9a2"
+   "0e3f9aa7765d2678"
   ],
   "score": [
    {
@@ -109,16 +109,16 @@
    "f8b00c209b3d8a0d"
   ],
   "musicxml": [
-   "c5cbf1c398b867a0"
+   "7e40b95d07cb72e8"
   ],
   "score": [
    {
     "measures": 16,
     "notes": 709,
     "repeats": 1,
-    "rests": 409,
+    "rests": 227,
     "ties": 4,
-    "tuplets": 302
+    "tuplets": 210
    }
   ],
   "txt": [
@@ -134,7 +134,7 @@
    "2a596829d1f7c831"
   ],
   "musicxml": [
-   "82ea5656b9082327"
+   "6406922d5de72ae3"
   ],
   "score": [
    {
@@ -159,14 +159,14 @@
    "83813d813cb8178a"
   ],
   "musicxml": [
-   "2a69fbe8cbc0d389"
+   "62d4aba43238ab16"
   ],
   "score": [
    {
     "measures": 37,
     "notes": 2275,
     "repeats": 1,
-    "rests": 185,
+    "rests": 113,
     "ties": 78,
     "tuplets": 206
    }
@@ -184,16 +184,16 @@
    "b41834f34c7d8d9c"
   ],
   "musicxml": [
-   "fccbc0dddf58e35f"
+   "4f8348b8fdb78727"
   ],
   "score": [
    {
     "measures": 250,
     "notes": 5375,
     "repeats": 0,
-    "rests": 2596,
+    "rests": 1932,
     "ties": 456,
-    "tuplets": 739
+    "tuplets": 490
    }
   ],
   "txt": [
@@ -209,14 +209,14 @@
    "fc9f45b81b6fdecc"
   ],
   "musicxml": [
-   "039d988b8ada444a"
+   "3dce81f51a385372"
   ],
   "score": [
    {
     "measures": 57,
     "notes": 754,
     "repeats": 1,
-    "rests": 608,
+    "rests": 468,
     "ties": 60,
     "tuplets": 0
    }
@@ -234,14 +234,14 @@
    "555a9da07f57c221"
   ],
   "musicxml": [
-   "d05e04e25de1ebc3"
+   "ad8196b7d2e1ef9d"
   ],
   "score": [
    {
     "measures": 23,
     "notes": 900,
     "repeats": 1,
-    "rests": 153,
+    "rests": 95,
     "ties": 65,
     "tuplets": 22
    }
@@ -259,16 +259,16 @@
    "0344e4cdea53f2d3"
   ],
   "musicxml": [
-   "349485825b8b8443"
+   "b136d14df305eabd"
   ],
   "score": [
    {
     "measures": 115,
     "notes": 6468,
     "repeats": 1,
-    "rests": 3207,
+    "rests": 1587,
     "ties": 287,
-    "tuplets": 2542
+    "tuplets": 2001
    }
   ],
   "txt": [
@@ -284,14 +284,14 @@
    "063488e376f5c35f"
   ],
   "musicxml": [
-   "490e6a7e1ccac4a1"
+   "50c7f1c5cea4f9d8"
   ],
   "score": [
    {
     "measures": 60,
     "notes": 2972,
     "repeats": 1,
-    "rests": 2083,
+    "rests": 1605,
     "ties": 210,
     "tuplets": 362
    }
@@ -309,14 +309,14 @@
    "8c7c6084f455e01c"
   ],
   "musicxml": [
-   "869edf75b2b65e91"
+   "890c0eda816515ab"
   ],
   "score": [
    {
     "measures": 46,
     "notes": 2013,
     "repeats": 1,
-    "rests": 1095,
+    "rests": 423,
     "ties": 231,
     "tuplets": 0
    }
@@ -334,14 +334,14 @@
    "e66ff02f2648b211"
   ],
   "musicxml": [
-   "9efae386d5641114"
+   "2fd5896775746587"
   ],
   "score": [
    {
     "measures": 24,
     "notes": 1456,
     "repeats": 1,
-    "rests": 608,
+    "rests": 434,
     "ties": 64,
     "tuplets": 0
    }
@@ -361,14 +361,14 @@
    "58dfb1ce658247ef"
   ],
   "musicxml": [
-   "36fb4b3f5282095f"
+   "d09d7c750cae4e63"
   ],
   "score": [
    {
     "measures": 166,
     "notes": 7577,
     "repeats": 0,
-    "rests": 3292,
+    "rests": 3209,
     "ties": 454,
     "tuplets": 302
    }
@@ -388,14 +388,14 @@
    "7b3a760ac3109562"
   ],
   "musicxml": [
-   "9378572b2e6720c9"
+   "12c1b22af55e8727"
   ],
   "score": [
    {
     "measures": 82,
     "notes": 1599,
     "repeats": 1,
-    "rests": 2611,
+    "rests": 2175,
     "ties": 65,
     "tuplets": 22
    }
@@ -438,7 +438,7 @@
    "735835abb7f83481"
   ],
   "musicxml": [
-   "c9769e45c7f0ca82"
+   "9ededa516cbeb4a3"
   ],
   "score": [
    {
@@ -488,16 +488,16 @@
    "5bb4784fd00a98fd"
   ],
   "musicxml": [
-   "deca56af4c9a8571"
+   "357a923afc52d37e"
   ],
   "score": [
    {
     "measures": 11,
     "notes": 535,
     "repeats": 1,
-    "rests": 175,
+    "rests": 163,
     "ties": 32,
-    "tuplets": 19
+    "tuplets": 15
    }
   ],
   "txt": [
@@ -565,7 +565,7 @@
    "d3bc101e76f38443"
   ],
   "musicxml": [
-   "07d84d7bfb9eafa4"
+   "235d3faf9c690bcd"
   ],
   "score": [
    {
@@ -590,16 +590,16 @@
    "e158dad991dcf882"
   ],
   "musicxml": [
-   "28d9ce8d0b9cec0c"
+   "1b5d7474e07a9812"
   ],
   "score": [
    {
     "measures": 130,
     "notes": 3876,
     "repeats": 1,
-    "rests": 3900,
+    "rests": 2795,
     "ties": 240,
-    "tuplets": 22
+    "tuplets": 18
    }
   ],
   "txt": [
@@ -615,14 +615,14 @@
    "169880f59000ff3b"
   ],
   "musicxml": [
-   "436d26e49e1cbd29"
+   "a1ecdd891133c030"
   ],
   "score": [
    {
     "measures": 44,
     "notes": 1444,
     "repeats": 1,
-    "rests": 437,
+    "rests": 399,
     "ties": 67,
     "tuplets": 4
    }
@@ -640,7 +640,7 @@
    "ca7df66622c37c91"
   ],
   "musicxml": [
-   "f16616dfca351ae9"
+   "0f869c45ce903f16"
   ],
   "score": [
    {

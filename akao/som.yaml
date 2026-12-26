@@ -205,7 +205,7 @@ songs:
   - {id: 0x0A, title: "What the Forest Taught Me"}
   - {id: 0x0B, title: "Eternal Recurrance"}
   - {id: 0x0C, title: "Oracle"}
-  - {id: 0x0D, title: "Tell a Strange Tale"}
+  - {id: 0x0D, title: "Tell a Strange Tale", key: "D major"}
   - {id: 0x0E, title: "The Boy Aims for Wild Fields"}
   - {id: 0x0F, title: "Rose and Ghost"}
   - {id: 0x10, title: "Did You See the Sea"}
