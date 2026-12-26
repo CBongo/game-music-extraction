@@ -70,13 +70,14 @@ def _boot_code(song_id: int) -> bytes:
 
 
 def run_capture(scratch: Path, stage: Path, cart: bytes, *, mame: Path, ipl: bytes, seconds: float, driver: dict,
-                driver_bytes: int, song_bytes: int, dry: bool = False, muted: int = 0, wav: bool = True) -> None:
+                driver_bytes: int, song_bytes: int, dry: bool = False, muted: int = 0, wav: bool = True,
+                script: Path = _SCRIPT, extra_env: dict | None = None) -> None:
     """Run a cartridge in MAME with snes/capture_sequence.lua. Writes trace.txt, and capture.wav if asked, to stage."""
     (scratch / "roms" / "snes").mkdir(parents=True)
     (scratch / "roms" / "snes" / "spc700.rom").write_bytes(ipl)
     (scratch / "song.sfc").write_bytes(cart)
     argv = [str(mame), "snes", "-noreadconfig", "-nowriteconfig", "-rompath", str(scratch / "roms"),
-            "-cart", str(scratch / "song.sfc"), "-autoboot_script", str(_SCRIPT), "-autoboot_delay", "0",
+            "-cart", str(scratch / "song.sfc"), "-autoboot_script", str(script), "-autoboot_delay", "0",
             "-video", "none", "-sound", "none", "-nothrottle", "-samplerate", str(SAMPLE_RATE)]
     if wav:
         argv += ["-wavwrite", str(stage / "capture.wav")]
@@ -87,7 +88,7 @@ def run_capture(scratch: Path, stage: Path, cart: bytes, *, mame: Path, ipl: byt
     env = dict(os.environ, GME_SEQ_TRACE=str(stage / "trace.txt"), GME_SEQ_SECONDS=str(seconds),
                GME_SEQ_DRY=str(int(dry)), GME_SEQ_MUTED_VOICES=str(muted),
                GME_SEQ_DRIVER_BYTES=str(driver_bytes), GME_SEQ_SONG_BYTES=str(song_bytes),
-               **{f"GME_SEQ_NOTE_{name.upper()}": str(value) for name, value in driver.items()})
+               **{f"GME_SEQ_NOTE_{name.upper()}": str(value) for name, value in driver.items()}, **(extra_env or {}))
     run = subprocess.run(argv, cwd=scratch, env=env, capture_output=True, text=True, check=False,
                          timeout=60 + 2 * seconds)
     if run.returncode or not (stage / "trace.txt").is_file():

@@ -57,7 +57,8 @@ def boot_code(game: dict, song: int) -> bytes:
     return code + call(game["call"]) + b"\xdb"
 
 
-def capture(game: dict, rom: Path, song: int, data: bytes, address: int, folder: Path, seconds: float, mame, ipl) -> None:
+def boot_cart(game: dict, rom: Path, song: int) -> bytes:
+    """The game with its reset code replaced by boot_code()."""
     payload = rom.read_bytes()
     cart = bytearray(payload[len(payload) % 1024:])
     lorom = game["init"] < 0xC00000
@@ -65,10 +66,15 @@ def capture(game: dict, rom: Path, song: int, data: bytes, address: int, folder:
     offset = reset - 0x8000 if lorom else reset
     code = boot_code(game, song)
     cart[offset:offset + len(code)] = code
+    return bytes(cart)
+
+
+def capture(game: dict, rom: Path, song: int, data: bytes, address: int, folder: Path, seconds: float, mame, ipl) -> None:
+    cart = boot_cart(game, rom, song)
     with tempfile.TemporaryDirectory(prefix="gme-") as scratch:
         stage = Path(scratch) / "publish"
         stage.mkdir()
-        run_capture(Path(scratch), stage, bytes(cart), mame=mame, ipl=ipl, seconds=seconds, wav=False,
+        run_capture(Path(scratch), stage, cart, mame=mame, ipl=ipl, seconds=seconds, wav=False,
                     driver={**game["note"], "song": address}, driver_bytes=16, song_bytes=len(data))
         read_trace((stage / "trace.txt").read_text(encoding="ascii"), game["note"]["pc"], address)
         shutil.rmtree(folder, ignore_errors=True)

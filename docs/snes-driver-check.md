@@ -38,6 +38,12 @@ This was measured in MAME, not on a console.
 - **FF2 tempo fades:** the first two operands of `D2` are the length of a fade (`0CF4`). They were ignored. Songs `11` and `2A`.
 - **FF2 short notes:** the driver counts the ratio of `DE` down from the tick on which the note starts (`0915`), so those notes end one tick earlier.
 
+## SPC files
+
+`tools/snes_make_spc.py` saves the sound CPU at a song's first key-on, with the same start code, and writes an SPC file
+(`gme-8lo.6.3`). With `--check` it loads the file back into MAME, with the main CPU stopped, and compares the notes with the cartridge's.
+A file starts at the first note, so a rest at the start of a song is lost. Game-triggered jumps are not taken, because no game is running.
+
 ## Volume and pan
 
 `tools/snes_level_check.py` compares the velocity and pan of our notes with the volumes that the driver writes to the sound chip

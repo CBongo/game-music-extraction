@@ -9,6 +9,7 @@
 SHELL_EXE is vgmtrans-shell: configure vgmtrans with -DENABLE_SHELL=ON and build the target vgmtrans-shell.
 377 sequences export in well under a minute. Corpus files hold game data, so keep DIR outside the repository
 or in an ignored folder. `lengths` compares melodic notes with the same time and pitch, in 48ths of a quarter note.
+Our drum notes are left out, because the two number drums differently.
 OUT may hold several games: name one with --game (the config's name, such as ff8).
 """
 
@@ -53,7 +54,7 @@ def export(exe: str, corpus: Path, out: Path) -> None:
         return path.stem, {'exported': midi.exists(), 'unknown': unknown, 'exit': result.returncode}
 
     with ThreadPoolExecutor(8) as pool:
-        results = dict(pool.map(run, sorted(corpus.glob('*.bin'))))
+        results = dict(pool.map(run, sorted(p for p in corpus.iterdir() if p.suffix in ('.bin', '.spc'))))
     (out / 'summary.json').write_text(json.dumps(results, indent=1))
     print(f"{len(results)} sequences, {sum(r['exported'] for r in results.values())} exported")
     print('not exported:', [name for name, r in results.items() if not r['exported']])
@@ -106,8 +107,8 @@ def midi_facts(path: Path) -> str:
     return f"{notes} notes, last at {end}, tempo {'yes' if 0x51 in metas else 'no'}, metre {'yes' if 0x58 in metas else 'no'}"
 
 
-def note_lengths(path: Path, skip_drums: bool) -> dict:
-    """Lengths of the notes at each (time, pitch), in 48ths of a quarter note."""
+def note_lengths(path: Path, skip_drums: bool, pitches: int) -> dict:
+    """Lengths of the notes at each (time, pitch modulo `pitches`), in 48ths of a quarter note."""
     scale = 48 / struct.unpack('>H', path.read_bytes()[12:14])[0]
     held, notes = defaultdict(list), defaultdict(list)
     for track, time, status, data in midi_events(path):
@@ -118,11 +119,11 @@ def note_lengths(path: Path, skip_drums: bool) -> dict:
             held[key].append(time)
         elif held[key]:
             start = held[key].pop(0)
-            notes[start * scale, data[0]].append((time - start) * scale)
+            notes[start * scale, data[0] % pitches].append((time - start) * scale)
     return notes
 
 
-def compare_lengths(ours: Path, out: Path, game: str) -> None:
+def compare_lengths(ours: Path, out: Path, game: str, pitches: int) -> None:
     total = Counter()
     files = [(path, path.stem.rpartition('_')) for path in sorted(out.glob('*.mid'))]
     for path, (config, _, song) in files:
@@ -132,7 +133,10 @@ def compare_lengths(ours: Path, out: Path, game: str) -> None:
         if not our_files:
             total['songs without a file of ours'] += 1
             continue
-        a, b = note_lengths(our_files[0], True), note_lengths(path, False)
+        a, b = note_lengths(our_files[0], True, pitches), note_lengths(path, False, pitches)
+        last = max((time for time, _ in b), default=0)
+        total['only in ours, before the last note of vgmtrans'] += sum(
+            len(lengths) for key, lengths in a.items() if key not in b and key[0] <= last)
         end = max((time + length for (time, _), lengths in b.items() for length in lengths), default=0)
         differences, examples = Counter(), {}
         for key in a.keys() & b.keys():
@@ -190,12 +194,13 @@ def main() -> None:
     sub.add_argument('ours', type=Path)
     sub.add_argument('out', type=Path)
     sub.add_argument('--game', default='')
+    sub.add_argument('--any-octave', action='store_true', help='needed for SNES: we move some instruments by octaves')
     options = parser.parse_args()
 
     if options.command == 'compare':
         compare(options.old, options.new)
     elif options.command == 'lengths':
-        compare_lengths(options.ours, options.out, options.game)
+        compare_lengths(options.ours, options.out, options.game, 12 if options.any_octave else 128)
     elif options.command == 'export':
         options.out.mkdir(parents=True, exist_ok=True)
         export(options.exe, options.corpus, options.out)
