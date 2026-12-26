@@ -79,8 +79,8 @@ def capture_ff6_sequence(rom_path, song_id: int, *, seconds: float, mame_path, i
     voices = sorted(set(voices))
     if not voices or any(type(v) is not int or not 0 <= v <= 7 for v in voices):
         raise ValueError("voices must be integers from 0 through 7")
-    if type(seconds) not in (int, float) or not 0 < seconds <= 600:
-        raise ValueError("seconds must be positive and at most 600")
+    if type(seconds) not in (int, float) or not 0 < seconds <= 1200:
+        raise ValueError("seconds must be positive and at most 1200")
     rom, mame, ipl_source = (Path(p).resolve(strict=True) for p in (rom_path, _resolve_mame(mame_path), ipl_source_path))
     payload, header_bytes = _read_rom(rom)
     _, driver = _block(payload, DRIVER_BLOCK)

@@ -76,7 +76,7 @@ Results for the Prelude (song 1), in the ignored folder `instrument-renders/ff3-
 The first four agree with the hand-set `transpose` values in `akao/ff3.yaml`. All 345 notes compared, over about the
 first 60 seconds, have the ROM addresses the converter gave. The driver plays 0.1% slower than the converter's
 tempo; apart from that, note starts agree within 10 ms. That is normal for a driver that works in 4.9 ms ticks.
-This covers one song, and doesn't show how often other songs would be blocked.
+[A check of all songs](ff6-driver-check.md) found 206 of 424 melodic parts that a recipe can express.
 
 ## Render a candidate preview
 

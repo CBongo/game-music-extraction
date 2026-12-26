@@ -71,6 +71,7 @@ class SNESUnified(SequenceFormat):
         self.spc_load_address = config.get('spc_load_address', 0x2000)
         self.note_divisor = config.get('note_divisor', 15)
         self.loop_rules = config.get('loop_rules', {})
+        self.slur_lookahead = config.get('slur_lookahead', False)
         self.first_opcode = config.get('first_opcode', 0xD2)
         self.tie_note_value = config.get('tie_note_value', 12)
         self.rest_note_value = config.get('rest_note_value', 13)
@@ -831,6 +832,7 @@ class SNESUnified(SequenceFormat):
                 state.midi_events.append({
                     'type': 'note',
                     'time': state.total_time,
+                    'offset': event.offset,  # Source address, for checks against the driver
                     'duration': gate_adjusted_dur,  # Adjusted for articulation
                     'written_duration': midi_dur,  # Full length, for notation
                     'percussion': bool(state.perc_key),
@@ -854,6 +856,8 @@ class SNESUnified(SequenceFormat):
                 state.i += 1
 
             elif event.type == IREventType.REST:
+                if self.slur_lookahead:
+                    state.end_slur()
                 # Rest just advances time
                 # Scale native duration to MIDI ticks
                 assert event.duration is not None, "REST event must have duration"
@@ -908,25 +912,21 @@ class SNESUnified(SequenceFormat):
                 state.i += 1
 
             elif event.type == IREventType.TEMPO_FADE:
-                # Tempo fade - generate state.tempo events at 2-tick intervals
+                # All voices share the tempo, so merge_tempos() works out the fade
                 assert event.duration is not None and event.value is not None, "TEMPO_FADE must have duration and value"
-                fade_duration = event.duration * state.tick_scale  # Convert to MIDI ticks
-                target_tempo = event.value
-                start_tempo = state.tempo
-
-                # Generate interpolated state.tempo events
-                fade_events = self._generate_fade_events(
-                    'tempo', start_tempo, target_tempo, fade_duration, state.total_time
-                )
-                state.midi_events.extend(fade_events)
-
-                # Update current state.tempo to target
-                state.tempo = target_tempo
+                state.midi_events.append({
+                    'type': 'tempo_fade',
+                    'time': state.total_time,
+                    'duration': event.duration * state.tick_scale,
+                    'tempo': event.value
+                })
                 state.i += 1
 
             elif event.type == IREventType.PATCH_CHANGE:
                 # Patch change
                 assert event.gm_patch is not None, "PATCH_CHANGE event must have gm_patch"
+                if self.slur_lookahead:
+                    state.end_slur()
                 if event.gm_patch < 0:
                     # Percussion mode
                     state.perc_key = abs(event.gm_patch)
@@ -1043,6 +1043,8 @@ class SNESUnified(SequenceFormat):
                 state.i += 1
 
             elif event.type == IREventType.SLUR_OFF:
+                if self.slur_lookahead:
+                    state.end_slur(roll=False)
                 state.slur_enabled = False
                 # Emit MIDI CC 68 (legato pedal) = 0
                 state.midi_events.append({
@@ -1058,6 +1060,8 @@ class SNESUnified(SequenceFormat):
                 state.i += 1
 
             elif event.type == IREventType.ROLL_OFF:
+                if self.slur_lookahead:
+                    state.end_slur(slur=False)
                 state.roll_enabled = False
                 state.i += 1
 
@@ -1120,6 +1124,8 @@ class SNESUnified(SequenceFormat):
                 state.ir_events = all_track_data['tracks'][state.current_voice_num]['ir_events']
 
             elif event.type == IREventType.HALT:
+                if self.slur_lookahead:
+                    state.end_slur()
                 # End of track
                 break
 

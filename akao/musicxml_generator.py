@@ -14,7 +14,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
-from format_base import GM_DRUMS, GM_INSTRUMENTS
+from format_base import GM_DRUMS, GM_INSTRUMENTS, merge_tempos
 from output_generators import organize_by_patch, time_signatures
 
 QUARTER = 96  # MIDI ticks per quarter note; also the MusicXML divisions value
@@ -396,6 +396,8 @@ class MusicXmlGenerator:
         for voice_num in sorted(track_data['tracks'].keys()):
             events = self.format_handler._parse_track_pass2(track_data, voice_num, target_time)
             parsed_tracks.append({'voice_num': voice_num, 'events': events})
+
+        merge_tempos([track['events'] for track in parsed_tracks], self.format_handler.default_tempo)
 
         parts = self._make_parts(parsed_tracks)
         all_events = [e for t in parsed_tracks for e in t['events']]

@@ -71,6 +71,10 @@ The AKAO extractor uses a two-pass architecture:
 - **Loop playback**: Target time = intro_time + 2 × loop_time (in native ticks)
 - **Loop rules**: The drivers count and leave loops differently; `loop_rules` in the SNES YAML files
   describes each one. `_next_event()` runs loops and jumps for both the loop analyzer and Pass 2
+- **Slurs (FF6, CT)**: the driver looks ahead to the next note, so the last note of a slur is released 2 ticks early
+  like any other, and a rest or patch change ends the slur (`slur_lookahead` in the YAML, `Pass2State.end_slur()`)
+- **Tempo (SNES)**: all voices share it, and any tempo command cancels a running fade. Pass 2 records the commands;
+  `merge_tempos()` turns those of all voices into one list
 - **Channels**: Pass 2 marks drum notes with `percussion`; `MidiGenerator._assign_channels()` picks channels.
   Each melodic voice gets its own, 15 to a MIDI port (over half the PSX songs need two ports); drums use channel 10
 - **Repeats in scores**: MusicXML writes intro + one loop with repeat barlines when all voices repeat

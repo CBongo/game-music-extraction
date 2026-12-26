@@ -39,6 +39,10 @@ loop_rules:
   branch_counter: "loop_end"  # Counts per loop, at each loop end
   branch_exits: true          # Jumping on the last play leaves the loop
 
+# The driver looks ahead to the next note, so the last note of a slur is released as usual.
+# A rest or patch change ends the slur too.
+slur_lookahead: true
+
 # PHASE 2: Opcode dispatch table - maps opcode bytes to semantic meanings
 # FF3 uses different opcode values than FF2
 opcodes:

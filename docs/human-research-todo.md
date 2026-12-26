@@ -66,6 +66,10 @@ Paths below that are gitignored exist only on the owner's machine.
   4. What would you fix first?
   - **Why it matters:** this sets the order of the remaining work under `gme-9rr`.
 
+- [ ] **Does the FF6 organ sound an octave too high in our files?** (`gme-0r4.9.3`, asked 2026-12-25; ~5 minutes.) Compare
+  "Dancing Mad 1" (song `3B`) in the game with its extracted MIDI. The organ sample measures an octave below the note we
+  write, but that can be a low organ pipe sounding along with it. If ours is too high, `0x25` in `akao/ff3.yaml` needs `transpose: -1`.
+
 - [ ] **Judge the eight-case instrument listening batch** (`gme-0r4.7.1.2` P2, asked 2026-11-01). Open
   `instrument-renders/reviewed-native-20261101/listening-batch-final/index.html` (gitignored), mark each
   candidate acceptable or not, save `candidate-reviews.json`, and tell an agent where it is.

@@ -11,7 +11,7 @@ from typing import Dict, List, Optional, Tuple
 from midiutil import MIDIFile
 from midiutil.MidiFile import GenericEvent, writeVarLength
 
-from format_base import GM_INSTRUMENTS
+from format_base import GM_INSTRUMENTS, merge_tempos
 from ir_events import IREventType
 
 
@@ -318,6 +318,8 @@ class MidiGenerator:
                     })
                 except Exception as e:
                     raise Exception(f"Failed parsing track {voice_num}: {e}") from e
+
+            merge_tempos([track['events'] for track in parsed_tracks], self.format_handler.default_tempo)
 
             if self.patch_based_tracks:
                 # Organize by patch

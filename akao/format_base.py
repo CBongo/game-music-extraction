@@ -687,6 +687,34 @@ class NoteLengths:
         return self.last
 
 
+def merge_tempos(tracks: List[List[Dict]], default_tempo: float) -> None:
+    """Replace the tempo commands of all voices by one list of tempo changes, in the first track.
+
+    The voices share one tempo: a fade starts at the current tempo, whichever voice set it, and
+    any later tempo command cancels it (FF6 driver, 11AF and 11B8).
+    """
+    commands = sorted((e for track in tracks for e in track if e['type'] in ('tempo', 'tempo_fade')),
+                      key=lambda e: e['time'])
+    if not any(e['type'] == 'tempo_fade' for e in commands):
+        return
+    for track in tracks:
+        track[:] = [e for e in track if e['type'] not in ('tempo', 'tempo_fade')]
+    tempos: Dict[int, float] = {}
+    current = default_tempo
+    for index, command in enumerate(commands):
+        start, target = command['time'], command['tempo']
+        if command['type'] == 'tempo' or not command['duration']:
+            tempos[start] = current = target
+            continue
+        cancelled = commands[index + 1]['time'] if index + 1 < len(commands) else math.inf
+        initial, steps = current, command['duration'] // 2  # One step for each native tick
+        for step in range(steps + 1):
+            if start + step * 2 >= cancelled:
+                break
+            tempos[start + step * 2] = current = initial + (target - initial) * step / steps
+    tracks[0].extend({'type': 'tempo', 'time': time, 'tempo': tempo} for time, tempo in sorted(tempos.items()))
+
+
 @dataclass
 class Pass2State:
     """Mutable state for Pass 2 MIDI event generation.
@@ -756,6 +784,20 @@ class Pass2State:
             assert event.duration is not None, "Note events must have duration"
             event = replace(event, duration=self.lengths.take(event.duration))
         return event
+
+    def end_slur(self, slur: bool = True, roll: bool = True) -> None:
+        """End a slur, a roll or both, and release the note before it as usual.
+
+        The driver looks ahead to the next note, so the last note of a slur is not held.
+        """
+        held = self.slur_enabled or self.roll_enabled
+        self.slur_enabled = self.slur_enabled and not slur
+        self.roll_enabled = self.roll_enabled and not roll
+        if not held or self.slur_enabled or self.roll_enabled:
+            return
+        last = next((e for e in reversed(self.midi_events) if e['type'] == 'note'), None)
+        if last and last['time'] + last['duration'] == self.total_time:
+            last['duration'] -= self.gate_time * self.tick_scale
 
     def apply_transpose(self, event: IREvent) -> None:
         """Execute a TRANSPOSE event."""
