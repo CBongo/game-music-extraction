@@ -14,7 +14,7 @@ Applies to Final Fantasy VIII, Final Fantasy IX and Chrono Cross (CC).
   16 pointers, relative to `+0x20` of the table, to 8-byte regions `sample, lowest key, highest key, ...`,
   ended by a zero word.
 - Drum mode (`FE04`) uses the table at `+0x34` (also relative): 8 bytes per key, starting with the sample
-  and the key at which to play it.
+  and the key at which to play it. A patch change ends drum mode, except in FF7 (`docs/akao-psx-opcodes.md`).
 - A sample plays at `44100 Hz x tune x 2^((key - unity key) / 12)`. Pitches measured from clips made this
   way land on whole semitones.
 

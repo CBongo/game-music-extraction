@@ -157,6 +157,7 @@ class AKAOBase(SequenceFormat):
     default_velocity = 100
     default_tempo = 120
     DRUM_OCTAVE: Optional[int] = None  # Octave given to drum notes when the driver ignores the octave
+    PATCH_ENDS_DRUMS = True  # A patch change turns drum mode off (FF8 8001CAEC, FF9 8005F3E8, CC 80054610)
     DOUBLE_CHORUS = 127  # CC 93 for a voice with a detuned double, which is as loud as the voice itself
 
     # Attributes that subclasses must initialize
@@ -515,6 +516,8 @@ class AKAOBase(SequenceFormat):
             elif event.type == IREventType.PATCH_CHANGE:
                 assert event.inst_id is not None, "PATCH_CHANGE event must have inst_id"
                 state.instrument = (event.metadata['split'], event.inst_id)
+                if self.PATCH_ENDS_DRUMS:
+                    state.percussion_mode = False
                 state.i += 1
 
             elif event.type == IREventType.TEMPO:
@@ -1407,6 +1410,7 @@ class AKAOFF7(AKAOBase):
 
     # Drum kits have 12 entries, one per note name. This octave only puts them in the GM drum range.
     DRUM_OCTAVE = 3
+    PATCH_ENDS_DRUMS = False  # Each drum note loads its own sample (800310CC)
 
     HALTS = {0xA0, *range(0xE0, 0xE8), 0xFA, 0xFB, 0xFC, 0xFF}  # All but A0 are unused opcodes, which end the track
 

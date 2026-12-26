@@ -325,6 +325,7 @@
                     "global_transpose_semitones": { "type": "integer" },
                     "track_transpose_semitones": { "type": "integer" },
                     "ramp_transpose_semitones": { "type": "integer" },
+                    "track_detune_cents": { "type": "number", "description": "Detune the driver applies to the pitch of this note." },
                     "sample_tuning_semitones": { "type": "number" },
                     "sounding_midi_note": { "type": "number", "minimum": 0, "maximum": 127 },
                     "provenance": { "$ref": "#/$defs/provenance" }

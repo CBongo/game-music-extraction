@@ -52,6 +52,15 @@ sub select_patch {
         $track->{pending_effects} = [];
     }
 }
+# Drop the latest commands of one kind from the context of later notes, when the driver cancels them.
+sub forget_effects {
+    my ($self, %a) = @_;
+    my $track = $self->_track(\%a);
+    my $context = $track->{effect_context};
+    my @keep = grep { $context->{$_}{semantic} ne $a{semantic} } @{$track->{effect_context_order}};
+    $track->{effect_context} = { map { $_ => $context->{$_} } @keep };
+    $track->{effect_context_order} = \@keep;
+}
 sub clear_patch {
     my ($self, %a) = @_;
     my $track = $self->_track(\%a);
@@ -75,7 +84,7 @@ sub note {
     return unless $track->{identity};
     my %n = map { exists $a{$_} ? ($_ => $a{$_}) : () }
         qw(raw_sequence_note sounding_midi_note octave_state global_transpose_semitones
-           track_transpose_semitones ramp_transpose_semitones sample_tuning_semitones
+           track_transpose_semitones ramp_transpose_semitones track_detune_cents sample_tuning_semitones
            pitch_context_complete event_index duration);
     $n{pitch_context_complete} = $n{pitch_context_complete}
         ? JSON::PP::true : JSON::PP::false if exists $n{pitch_context_complete};
@@ -125,7 +134,7 @@ sub effect {
     $fx{time} = { value => $a{time}, unit => 'midi_tick', timebase => $self->{timebase} } if defined $a{time};
     $fx{provenance} = $self->_provenance($a{offset});
     if (($a{semantic} // '') =~ /^(vibrato|pitch_bend|portamento|transpose|detune)$/
-        || ($a{context_key} // '') =~ /^(noise|pitchmod|sound_effect)$/) {
+        || ($a{context_key} // '') =~ /^(noise|pitchmod|sound_effect|random_pitch)$/) {
         $track->{pitch_context_changed} = 1;
     }
     my $key = exists $a{context_key} ? _key($a{context_key}) : _key($a{raw_opcode});

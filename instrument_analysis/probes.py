@@ -44,7 +44,7 @@ def plan_source_probes(bundle: dict[str,Any], *, standard_notes=(48,60,72),
                 count=min(max_usage_notes,len(ordered))
                 index=(len(ordered)-1)//2 if count==1 else round(i*(len(ordered)-1)/(count-1))
                 candidate=ordered[index]
-                signature=tuple(candidate.get(k) for k in ('raw_sequence_note','global_transpose_semitones','track_transpose_semitones','ramp_transpose_semitones','sample_tuning_semitones'))
+                signature=tuple(candidate.get(k) for k in ('raw_sequence_note','global_transpose_semitones','track_transpose_semitones','ramp_transpose_semitones','track_detune_cents','sample_tuning_semitones'))
                 if not any(signature==entry[0] for entry in chosen):
                     chosen.append((signature,candidate))
         entries=[(n,'usage_quantile') for _,n in chosen]

@@ -156,10 +156,11 @@ FF3 uses its unfiltered song slot table for source IDs; its existing MIDI mappin
 still uses the legacy table behavior. Low direct patch commands retain unresolved
 `direct-command-N` identities. Chrono Cross distinguishes A1 individual articulations
 from FE14 key-split slots, including when their operand bytes match. FE04/FE05 drum
-mode has a separate sequence-scoped drum identity. An ambiguous patch change while
-drum mode is active receives an unresolved identity and is ineligible for pitch
-calibration. Returning from drum mode without a known melodic selection does not
-invent one. Both decoders open binary sources in raw mode, preserving byte offsets
+mode has a separate sequence-scoped drum identity. As in the driver, A1 and FE14 end
+drum mode, and FE05 leaves the voice on the last sample it loaded, normally the last
+drum's, instead of restoring the earlier instrument. After FE05 with no sample loaded
+there is no identity, and notes are left out. A patch change also drops earlier
+envelope commands from the effect context, because the driver reloads the envelope. Both decoders open binary sources in raw mode, preserving byte offsets
 on Windows.
 
 The schema permits raw note occurrences without `sounding_midi_note`, and retains
@@ -196,9 +197,15 @@ absolute/relative transpose, matching the v3.2 handlers in local vgmtrans
 `AkaoSeq.cpp` (`EVENT_TRANSPOSE_ABS` / `EVENT_TRANSPOSE_REL`). This state is source
 pitch behavior and does not include curated patch octave adjustments.
 
+`track_detune_cents` holds the Chrono Cross detune (D8/D9) in cents, computed as the
+driver does; `calibrate_usage` adds it to the sounding note.
+
 `pitch_context_complete` marks notes eligible for a static pitch join. Active
-vibrato, noise, pitch modulation, unresolved detune/bends, and unknown pitch
-commands prevent a complete context. FF3 portamento and SFX invalidate later
+vibrato, noise, pitch modulation, and unknown pitch commands prevent a complete
+context. In Chrono Cross so do a slide (A4, the next note only), portamento (DA, until
+DB or a rest), random pitch (E1), and a jump set by the game or a call (FE07, FE0E,
+FE0F), which the decoder does not follow and no song uses. Vibrato curves are not
+modeled. About 7% of the melodic notes are left out for one of these reasons, mostly vibrato. FF3 portamento and SFX invalidate later
 static-pitch eligibility conservatively until the track resets. A tied note
 crossing a captured pitch-control change is also ineligible. The flag does not
 establish sample tuning or guarantee that the decoder models every hardware

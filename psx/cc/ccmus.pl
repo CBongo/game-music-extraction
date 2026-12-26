@@ -41,6 +41,9 @@ use lib "$FindBin::Bin/../../lib";
 	   0xDF => 'Ping-pong Fade',
 	   0xFF => 'Halt');
 
+# Commands the disassembly doesn't name, but whose effect on the pitch is known (docs/akao-psx-opcodes.md)
+%usage_known = map { $_ => 1 } 0xA4, 0xCB, 0xCD, 0xD0, 0xD1, 0xDA .. 0xDC, 0xE1, 0xE2, 0xE4 .. 0xE6;
+
 %feoptext = (0x00 => 'Set Tempo', 0x01 => 'Tempo Fade',
 	     0x02 => 'Set Reverb Vol', 0x03 => 'Reverb Vol Fade',
 	     0x04 => 'Perc Mode On', 0x05 => 'Perc Mode Off',
@@ -199,6 +202,7 @@ foreach $fname (sort @fnames) {
   printf OUT "Percussion data offset: %8x\n", $percdata;
   print OUT "\n";
 
+  my (@vptroffs, @vptrs);
   for ($v = 0, $vp = 0x20; $v < 32; $v++) {
     if ($vmask[$v]) {
       $vptroffs[$v] = &getpsx("v", $vp, 2);
@@ -240,8 +244,10 @@ VOICE:
     my $perckey = 0;   # key to use for percussion
     my $event_index = 0;
     my $usage_transpose = 0;
-    my ($usage_vibrato, $usage_noise, $usage_pitchmod, $usage_bend, $usage_unresolved) = (0) x 5;
-    my $usage_melodic_patch;
+    my ($usage_vibrato, $usage_noise, $usage_pitchmod, $usage_unresolved) = (0) x 4;
+    # Detune, a slide for the next note only (A4), portamento and random pitch
+    my ($usage_detune, $usage_slide, $usage_portamento, $usage_random) = (0) x 4;
+    my $usage_loaded_patch;  # The sample the voice loaded last, which it keeps after FE05
     my $usage_drum = 0;
     $usage_capture->begin_track(sequence_id => $id, track_id => $v)
       if $usage_capture;
@@ -253,13 +259,9 @@ VOICE:
     push @$e, ['control_change', 0, $vchan, 0, 0]; # bank 0
     
     printf OUT "Voice %02x:\n", $v;
-	my $next_vptr = 0;
-	for (my $n = $v + 1;  $n < @vptrs; $n++) {
-		$next_vptr = $vptrs[$n];
-		last if $next_vptr;
-	}
-	$next_vptr ||= $len;  # end of last voice = end of file
-
+	# A voice ends at the next voice or table in the file, or at the end of the file
+	my ($next_vptr) = sort { $a <=> $b } grep { $_ > $vptrs[$v] } grep(defined, @vptrs),
+		($patchdata ? 0x10 + $patchdata : ()), ($percdata ? 0x14 + $percdata : ()), $len;
     for ($p = $vptrs[$v]; $p && $p < $next_vptr; ) {
 		my $event_offset = $p;
 		$cmd = &getpsx("C", $p++, 1);
@@ -295,10 +297,18 @@ VOICE:
 					raw_sequence_note => 12 * $octave + $notenum,
 					octave_state => $octave, time => $totaltime, duration => $dur,
                     track_transpose_semitones => $usage_transpose,
-                    pitch_context_complete => !($usage_vibrato || $usage_noise || $usage_pitchmod || $usage_bend || $usage_unresolved || $usage_drum),
+                    track_detune_cents => _usage_detune_cents($usage_detune),
+                    pitch_context_complete => !($usage_vibrato || $usage_noise || $usage_pitchmod || $usage_slide
+                        || $usage_portamento || $usage_random || $usage_unresolved || $usage_drum),
 					event_index => $this_event_index,
 					offset => $event_offset + 0x20,
 				) if $usage_capture;
+				$usage_slide = 0;
+				if ($usage_capture && $usage_drum) {
+				  # A drum note loads the sample named first in its table entry (80053498)
+				  my $art = &getpsx("C", 0x14 + $percdata + 8 * (12 * $octave + $notenum), 1);
+				  $usage_loaded_patch = _usage_articulation($id, $v, $art);
+				}
 
 			} elsif ($notenum == 12) {
 				print OUT "Tie          ";
@@ -308,7 +318,9 @@ VOICE:
 				$usage_capture->tie(
 					sequence_id => $id, track_id => $v, duration => $dur,
 				) if $usage_capture;
+				$usage_slide = 0;
 			} else {
+				$usage_portamento = 0;  # 8005397C
 				print OUT "Rest         ";
 			}
 			printf OUT "Dur %02X\n", $dur;
@@ -363,6 +375,7 @@ VOICE:
                     source_instrument_id => "sequence-$id:drumkit",
                     offset => $event_offset + 0x20,
                 );
+                $usage_capture->forget_effects(sequence_id => $id, track_id => $v, semantic => 'envelope_change');
                 $usage_capture->effect(
                     sequence_id => $id, track_id => $v, raw_opcode => '0xFE04',
                     raw_operands => \@op, semantic => 'other', normalized => {percussion_mode => 1},
@@ -371,10 +384,10 @@ VOICE:
                 );
             } elsif ($usage_capture && $op1 == 0x05) {
                 $usage_drum = 0;
-                if ($usage_melodic_patch) {
-                    $usage_capture->select_patch(%$usage_melodic_patch, offset => $event_offset + 0x20);
+                # The driver only clears the drum flag (80055724)
+                if ($usage_loaded_patch) {
+                    $usage_capture->select_patch(%$usage_loaded_patch, offset => $event_offset + 0x20);
                 } else {
-                    $usage_unresolved = 1;
                     $usage_capture->clear_patch(sequence_id => $id, track_id => $v);
                 }
                 $usage_capture->effect(
@@ -388,16 +401,15 @@ VOICE:
 				# CC exposes the patch-table slot but this decoder does not resolve the
 				# patchdata table, so keep the ID sequence-scoped and raw.
 				my $source_instrument_id = "sequence-$id:patch-slot-$op[0]";
-                $usage_melodic_patch = {sequence_id => $id, track_id => $v,
-                    source_instrument_id => $source_instrument_id,
-                    source_patch_command => $op[0], song_local_slot => $op[0]};
-                $usage_unresolved = 1 if $usage_drum;
+                $usage_loaded_patch = undef;  # Depends on the next note's key
+                $usage_drum = 0;  # Every patch change ends drum mode (80054728)
 				$usage_capture->select_patch(
 					sequence_id => $id, track_id => $v,
-					source_instrument_id => $usage_drum ? "sequence-$id:unresolved-drum-patch-$op[0]" : $source_instrument_id,
+					source_instrument_id => $source_instrument_id,
 					source_patch_command => $op[0], song_local_slot => $op[0],
 					offset => $event_offset + 0x20,
 				);
+				$usage_capture->forget_effects(sequence_id => $id, track_id => $v, semantic => 'envelope_change');
 				$usage_capture->effect(
 					sequence_id => $id, track_id => $v,
 					raw_opcode => sprintf("0xFE%02X", $op1),
@@ -407,6 +419,8 @@ VOICE:
 					offset => $event_offset + 0x20,
 				);
 			} elsif ($usage_capture) {
+				# Jumps set by the game and calls are not followed here. No song uses them
+				$usage_unresolved = 1 if $op1 == 0x07 || $op1 == 0x0E || $op1 == 0x0F;
 				my $semantic = _usage_effect_semantic(0xFE00 | $op1);
 				if (defined $semantic) {
 					$usage_capture->effect(
@@ -453,16 +467,10 @@ VOICE:
 			} elsif ($usage_capture && $cmd == 0xA1 && @op) {
 			  # A1 selects an individual articulation, unlike FE14's key-split slot.
 			  # Keep it sequence-scoped until the associated sample set is joined.
-			  my $source_instrument_id = "sequence-$id:articulation-$op[0]";
-              $usage_melodic_patch = {sequence_id => $id, track_id => $v,
-                  source_instrument_id => $source_instrument_id, source_patch_command => $op[0]};
-              $usage_unresolved = 1 if $usage_drum;
-			  $usage_capture->select_patch(
-				sequence_id => $id, track_id => $v,
-				source_instrument_id => $usage_drum ? "sequence-$id:unresolved-drum-articulation-$op[0]" : $source_instrument_id,
-				source_patch_command => $op[0],
-				offset => $event_offset + 0x20,
-			  );
+			  $usage_loaded_patch = _usage_articulation($id, $v, $op[0]);
+			  $usage_drum = 0;  # Every patch change ends drum mode (80054610)
+			  $usage_capture->select_patch(%$usage_loaded_patch, offset => $event_offset + 0x20);
+			  $usage_capture->forget_effects(sequence_id => $id, track_id => $v, semantic => 'envelope_change');
 			  $usage_capture->effect(
 				sequence_id => $id, track_id => $v,
 				raw_opcode => sprintf("0x%02X", $cmd),
@@ -500,12 +508,24 @@ VOICE:
                 $usage_noise = 0 if $cmd == 0xC5;
                 $usage_pitchmod = 1 if $cmd == 0xC6;
                 $usage_pitchmod = 0 if $cmd == 0xC7;
-                $usage_bend = @op && $op[0] != 0 if $cmd == 0xD8;
-                $usage_bend = 1 if $cmd == 0xD9;
-                $usage_unresolved = 1 unless $oplen > 0 && exists $optext{$cmd};
+                $usage_vibrato = $usage_noise = $usage_pitchmod = $usage_portamento = 0 if $cmd == 0xCB;  # 800558D4
+                $usage_detune = unpack('c', pack('C', $op[0])) if $cmd == 0xD8;
+                $usage_detune += unpack('c', pack('C', $op[0])) if $cmd == 0xD9;
+                $usage_slide = $op[1] if $cmd == 0xA4;
+                $usage_portamento = 1 if $cmd == 0xDA;
+                $usage_portamento = 0 if $cmd == 0xDB;
+                $usage_random = $op[0] if $cmd == 0xE1;
+                $usage_random = 0 if $cmd == 0xE2;
+                $usage_unresolved = 1 unless $usage_known{$cmd} || $oplen > 0 && exists $optext{$cmd};
+                $usage_capture->forget_effects(sequence_id => $id, track_id => $v, semantic => 'envelope_change')
+                    if $cmd == 0xB3;
 				my $semantic = _usage_effect_semantic($cmd);
 				if (defined $semantic) {
 					my %normalized;
+                    if ($cmd == 0xD8 || $cmd == 0xD9) {
+                        %normalized = (scope => 'track', unit => 'cent', operation => $cmd == 0xD8 ? 'set' : 'add',
+                            value => _usage_detune_cents($usage_detune));
+                    }
                     if (($cmd == 0xC0 || $cmd == 0xC1) && @op) {
                         %normalized = (scope => 'track', unit => 'semitone',
                             operation => $cmd == 0xC0 ? 'set' : 'add', value => $usage_transpose);
@@ -552,6 +572,20 @@ sub getpsx {
          substr($buf, $start, $len);
 }
 
+sub _usage_articulation {
+    my ($id, $v, $art) = @_;
+    return {sequence_id => $id, track_id => $v,
+            source_instrument_id => "sequence-$id:articulation-$art", source_patch_command => $art};
+}
+
+# The driver multiplies the pitch by the low byte of the detune (800532A0)
+sub _usage_detune_cents {
+    my ($detune) = @_;
+    my $low = $detune & 0xFF;
+    return 0 unless $low;
+    return 1200 * log($low < 128 ? 1 + $low / 128 : $low / 256) / log(2);
+}
+
 sub _usage_context_key {
     my ($opcode) = @_;
     return 'vibrato' if $opcode == 0xB4 || $opcode == 0xB6 || $opcode == 0xD4 || $opcode == 0xD5;
@@ -559,7 +593,9 @@ sub _usage_context_key {
     return 'noise' if $opcode == 0xC4 || $opcode == 0xC5;
     return 'pitchmod' if $opcode == 0xC6 || $opcode == 0xC7;
     return 'transpose' if $opcode == 0xC0 || $opcode == 0xC1;
-    return 'pitch_bend' if $opcode == 0xD8 || $opcode == 0xD9;
+    return 'detune' if $opcode == 0xD8 || $opcode == 0xD9;
+    return 'portamento' if $opcode == 0xDA || $opcode == 0xDB;
+    return 'random_pitch' if $opcode == 0xE1 || $opcode == 0xE2;
     return $opcode;
 }
 
@@ -570,7 +606,10 @@ sub _usage_effect_semantic {
 		$opcode == 0xD4 || $opcode == 0xD5 || $opcode == 0xDD;
 	return 'tremolo' if $opcode == 0xB8 || $opcode == 0xB9 || $opcode == 0xBA ||
 		$opcode == 0xD6 || $opcode == 0xD7 || $opcode == 0xDE;
-	return 'pitch_bend' if $opcode == 0xD8 || $opcode == 0xD9;
+	return 'detune' if $opcode == 0xD8 || $opcode == 0xD9;
+	return 'pitch_bend' if $opcode == 0xA4;
+	return 'portamento' if $opcode == 0xDA || $opcode == 0xDB;
+	return 'other' if $opcode == 0xCB || $opcode == 0xE1 || $opcode == 0xE2;
 	return 'transpose' if $opcode == 0xC0 || $opcode == 0xC1;
 	return 'other' if $opcode >= 0xC2 && $opcode <= 0xC7;
 	return undef;

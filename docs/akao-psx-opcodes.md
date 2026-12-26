@@ -24,8 +24,10 @@ that **ends the track**.
 
 | Opcode | FF8 | FF9 | CC | Meaning |
 |---|---|---|---|---|
+| `A1` | 1 `8001CA74` | 1 `8005F370` | 1 `800545CC` | Select one sample. Ends drum mode and split mode |
 | `A2` | 1 `8001DA0C` | 1 `800604C4` | 1 `8005567C` | Length of the next note only. Clears `DC` |
 | `A3` | 1 `8001C65C` | 1 `8005F044` | 1 `800542A0` | Set track volume. A running `FE12` fade carries on |
+| `A4` | | | 2 `800547D8` | CC (the others not checked): slide the next note's pitch: length (0 = 256), then signed semitones |
 | `A8` | 1 `8001C708` | 1 `8005F0F0` | 1 `8005434C` | Set expression, **signed** (negative inverts the phase). Ends a fade |
 | `A9` | 2 `8001C738` | 2 `8005F120` | 2 `8005437C` | Fade expression: length (0 = 256), then signed target |
 | `AA` | 1 `8001C968` | 1 `8005F264` | 1 `800544C0` | Set pan. The driver adds 64 and keeps 8 bits. Ends a fade |
@@ -37,15 +39,17 @@ that **ends the track**.
 | `CB` | 0 `8001DC64` | 0 `8006071C` | 0 `800558D4` | Turn effects off. The look-ahead ends the slur |
 | `CD`, `D1` | 0 | 0 | 0 | Handlers do nothing; the look-ahead code ends the slur |
 | `D0` | 0 `8001D4F8` | 0 `8005FF88` | 0 `80055140` | FF8: does nothing. FF9, CC: holds notes to their full length, in sound effects only |
-| `D8` / `D9` | 1 `8001CD50` | 1 `8005F654` | 1 `80054860` | Set / change detune |
+| `D8` / `D9` | 1 `8001CD50` | 1 `8005F654` | 1 `80054860` | Set / change detune. The pitch is multiplied by 1 + n/128, or by (256 + n)/256 if n is negative |
+| `DA` | | | 1 `80054820` | CC: portamento on, length (0 = 256). Each note slides from the one before it. A rest turns it off (`8005397C`) |
 | `DB` | 0 | 0 | 0 | Portamento off. The look-ahead ends the slur |
 | `DC` | 1 `8001DA34` | 1 `800604EC` | 1 `800556A4` | Fixed length for all following notes, ties and rests: last length + signed operand, limited to 1-255. 0 turns it off |
 | `E0` | 0 `8001DECC` | 0 `8006088C` | 0 `80055A04` | Sets a voice flag; purpose unknown |
-| `E1` / `E2` | unused | 1 / 0 `800608F4` | 1 / 0 `80055A6C` | Set / clear a voice value; purpose unknown |
+| `E1` / `E2` | unused | 1 / 0 `800608F4` | 1 / 0 `80055A6C` | Set / clear a random detune: each note's pitch is scaled by a value from a table (CC `80053B44`) |
 | `E4`, `E5`, `E6` | unused | 2 `8005F900` | 2 `80054AF0` | Fade the vibrato, tremolo, pan LFO rate |
 | `E3`, `E7`-`EF`, `FF` | unused | unused | unused | |
 | `FE00` | 2 `8001C39C` | 2 `8005EDA0` | 2 `80053FFC` | Set tempo. Ends a running fade |
 | `FE01` | 3 `8001C3E8` | 3 `8005EDEC` | 3 `80054048` | Fade tempo: length (0 = 256), then target. Starts at the current tempo, which all voices share. No song uses it |
+| `FE04` / `FE05` | 0 / 0 `8001DA7C` | 0 / 0 `80060534` | 0 / 0 `800556EC` | Drum mode on / off. See below |
 | `FE06` | 2 `8001C5D8` | 2 `8005EF7C` | 2 `800541D8` | Jump |
 | `FE07` | 3 `8001C604` | 3 `8005EFA8` | 3 `80054204` | Jump if a value set by the game is at least the operand |
 | `FE08` | 3 `8001D8D0` | 3 `80060388` | 3 `80055540` | Jump on a given play, staying in the loop |
@@ -58,6 +62,7 @@ that **ends the track**.
 | `FE10` / `FE11` | 1 / 0 | 1 / 0 | 1 / 0 | Set / clear the next reserved voice |
 | `FE12` | 2 `8001C684` | 2 `8005F06C` | 2 `800542C8` | Track volume fade: length (0 = 256), then target |
 | `FE13` | unused | unused | 0 `80055A90` | Sets a flag for the voice in the song state |
+| `FE14` | 1 `8001CBA4` | 1 `8005F4A0` | 1 `800546AC` | Select a key split instrument. Ends drum mode. Does nothing without a table |
 | `FE17` / `FE18` | 1 / 2 `8001DDD4` | unused | unused | Set / fade a level; purpose unknown |
 | `FE19` | 3 `8001C7C4` | 3 `8005F1AC` | 3 `80054408` | Per-note expression fade (vgmtrans's name) |
 | `FE1A` / `FE1B` | 0 / 0 `8001C854` | 0 / 0 `8005F23C` | 0 / 0 `80054498` | Turn off / on the 2-tick gap before the next note |
@@ -84,6 +89,14 @@ its length table says 0, and `FE1F` (`8001B20C`, 0 operands) ends the track if t
 GME has no Vagrant Story configuration.
 
 GME does not implement `FE07`, or `FE0E`/`FE0F` in FF9 and CC. No song in the three games uses them.
+
+**Drum mode and patch changes** (`gme-0r4.10`). `A1`, `FE0A` and `FE14` clear the voice's drum flag (mask `E6FFEFF7`),
+so the notes after them are melodic until the next `FE04`. FF8 `0D`, FF9 `53` and CC `0E` rely on it. `FE04` does nothing
+without a drum table. `FE05` only clears the flag: the voice keeps the last sample it loaded, which is the last drum's, and
+the earlier instrument doesn't come back. No song in the three games uses `FE05`.
+
+In **FF7** a patch change (`A1`, `F2`) does not end drum mode (`EC`); only `ED` does. Song `61`, voice 20 has `EC`, `A1 2E`
+and then drums.
 
 ## Final Fantasy VII
 

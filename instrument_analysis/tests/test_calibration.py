@@ -64,6 +64,16 @@ class CalibrationTests(unittest.TestCase):
     def summary(self, bundle):
         return bundle["records"][0]["observation"]["usage"]
 
+    def test_detune_is_added_to_the_sounding_note(self):
+        usage, metadata = bundles([note(60, track_detune_cents=-25.0), note(60, track_detune_cents=0)],
+                                  {"observed_pitch_offset": offset(-5)})
+        result = self.joined(usage, metadata)
+        self.assertAlmostEqual(54.75, self.occurrence(result)["sounding_midi_note"])
+        self.assertEqual(55, self.occurrence(result, 1)["sounding_midi_note"])
+        usage, metadata = bundles([note(60, track_detune_cents="x")], {"observed_pitch_offset": offset()})
+        with self.assertRaises(ValueError):
+            self.joined(usage, metadata)
+
     def test_signed_offsets_transposes_provenance_and_immutable_input(self):
         notes = [note(60, global_transpose_semitones=2, track_transpose_semitones=-1,
                       ramp_transpose_semitones=3),

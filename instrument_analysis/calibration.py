@@ -58,6 +58,11 @@ def _detail(note: dict[str, Any], metadata: dict[str, Any]) -> tuple[dict[str, A
             raise ValueError(f"invalid {field}")
         key += delta
     detail["driver_transposed_note"] = key
+    detune = note.get("track_detune_cents", 0)
+    if isinstance(detune, bool) or not isinstance(detune, (int, float)) or not isfinite(detune):
+        raise ValueError("invalid track_detune_cents")
+    if detune:
+        detail["driver_detune_cents"] = detune
     observation = metadata["observation"]
     zones = observation.get("zones", [])
     if zones:
@@ -155,7 +160,7 @@ def calibrate_usage(
                 if offset is not None:
                     tuning = offset["semitones"] + offset["residual_cents"] / 100
                     _verify_set(note, "sample_tuning_semitones", tuning)
-                    sounding = detail["driver_transposed_note"] + tuning
+                    sounding = detail["driver_transposed_note"] + detail.get("driver_detune_cents", 0) / 100 + tuning
                     if 0 <= sounding <= 127:
                         _verify_set(note, "sounding_midi_note", sounding)
                     else:
