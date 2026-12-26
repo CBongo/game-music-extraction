@@ -106,11 +106,6 @@ Paths below that are gitignored exist only on the owner's machine.
 
 ## 3. Files only you have
 
-- [ ] **Is there an FF7 disc image?** (Asked 2026-12-24.) None was found on this machine, so FF7 is the
-  one AKAO game with no checks at all, and changes to shared code go into it untested. Put it at
-  `psx/ff7/ff7us-disc1.bin` here or in your image folder, or name its path. It is also needed to finish
-  `gme-8lo.4` (reading songs straight from the FF7 disc).
-
 - [ ] **What should happen to the uncommitted files in this repo?** (Asked 2026-12-25.) About 200 entries
   in `git status` are not from recent agent work, mostly untracked folders such as `nes/*`, `c64/rds/`
   and `gb/`, plus your comments in `snes/ff3/ff3spc.dis`. Agents leave them alone. Say which to commit,
@@ -168,3 +163,4 @@ holds the master copy, so ask an agent for changes, or edit it there. Tell an ag
 | question | answer | bead |
 |---|---|---|
 | Do you have FF9 discs 2-4? | Yes. All 54 missing songs were found on them, plus two that were not listed (`66`, `6A`). Files made before 2026-12-25 for the 54 songs, and for `42`, `68`, `69` and `78`, have the wrong title: do not use them. | `gme-9rr.13` |
+| Is there an FF7 disc image? | Yes, US disc 1, with its unpacked files and most songs already extracted. 83 of 89 songs extract; six are still to be found. | `gme-9rr.23` |
