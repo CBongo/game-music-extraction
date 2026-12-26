@@ -10,6 +10,7 @@ root. Paths come from arguments; the usage is at the top of each file.
 | Does vgmtrans end the notes of an SPC file when the game's driver does (any SNES game)? | `spc_release_check.py` |
 | Make SPC files of Square's SNES songs from the ROM, to test vgmtrans or listen? | `snes_make_spc.py` |
 | What does this driver routine do, or where does this opcode's handler start (PSX)? | `psx_dis.py` |
+| What do the unnamed samples of an SNES game sound like (a page for naming them)? | `snes_instrument_page.py` |
 | What does a PSX song sound like with the game's own samples (MIDI, SF2, WAV)? | `akao_soundfonts.py` |
 | Which PSX samples sound an octave (or more) from the written note? | `akao_octaves.py` |
 | Do the extracted FF6 songs match what the game's own driver plays (notes, times, octaves)? | `ff6_driver_check.py` |

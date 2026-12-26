@@ -56,6 +56,13 @@ Paths below that are gitignored exist only on the owner's machine.
   - **Why it matters:** the games don't name their samples, and automatic guessing was wrong most of the
     time (`docs/akao-psx-instruments.md`). Named voices get the right sound and a name in the score.
 
+- [ ] **What instruments are these Chrono Trigger samples?** (`gme-0r4.12` P3, asked 2026-12-26; ~10 minutes.) Open
+  `akao/mid/review/instruments_ct.html` (gitignored). For each of 20 samples it plays one note, the voice alone, and the same six
+  seconds with the band, all recorded from the game. Pick the closest General MIDI instrument or drum, "No instrument" for a sound
+  effect, or leave "?". Press Save, and tell an agent where `ct_labels.json` is.
+  - **Short on time?** `13` (6,683 notes), `33`, `37`, `1E`, `35` and `26` cover 87% of the notes.
+  - **Why it matters:** nobody has named these samples, so they play as piano and the scores call them piano.
+
 - [ ] **Are these scores something you could put on a music stand?** (`gme-9rr`, asked 2026-12-24;
   ~15 minutes.) Five PDFs in `akao/xml/review/` (gitignored, remade 2026-12-25): `06 Terra`,
   `0C Little Sweet Cafe`, `0D Tell a Strange Tale`, `01 119 Fanfare`, `14 2.09 Waltz Suomi`. All drums
