@@ -354,6 +354,7 @@ class AKAOBase(SequenceFormat):
                                          for event in state.ir_events if event.offset < shared_offset):
                 state.midi_events.append(self._make_controller_event(0, 93, self.DOUBLE_CHORUS))
 
+        explicit_length = False  # Of the last note or tie: not from the duration table
         expression = FadingLevel(self.default_velocity / 127.0)
         track_volume = FadingLevel(state.master_volume)
 
@@ -404,7 +405,10 @@ class AKAOBase(SequenceFormat):
                 # Silently stop - MIDI event limit reached (normal for looping songs)
                 break
 
-            event = state.apply_lengths(state.ir_events[state.i])
+            source_event = state.ir_events[state.i]
+            event = state.apply_lengths(source_event)
+            if event.type in (IREventType.NOTE, IREventType.TIE):
+                explicit_length = event.metadata.get('explicit_length') or event.duration != source_event.duration
 
             if event.type == IREventType.NOTE:
                 # Generate MIDI note
@@ -470,6 +474,12 @@ class AKAOBase(SequenceFormat):
 
             elif event.type == IREventType.REST:
                 assert event.duration is not None, "REST event must have duration"
+                # The driver looks ahead to the next note (FF8 8001B1F4, FF9 8005DB40, CC 80052E64). A rest ends a
+                # slur, but FD doesn't: there only a note with an explicit length is released early
+                if not event.metadata.get('explicit_length'):
+                    state.end_slur()
+                elif state.slur_enabled and explicit_length:
+                    state.release_last_note()
                 advance(event.duration)
                 state.i += 1
 
@@ -502,24 +512,17 @@ class AKAOBase(SequenceFormat):
                     'time': state.total_time,
                     'tempo': event.value
                 })
-                state.tempo = event.value
                 state.i += 1
 
             elif event.type == IREventType.TEMPO_FADE:
-                # Tempo fade - generate state.tempo events at 2-tick intervals
+                # All voices share the tempo, so merge_tempos() works out the fade
                 assert event.duration is not None and event.value is not None, "TEMPO_FADE must have duration and value"
-                fade_duration = event.duration * state.tick_scale  # Convert to MIDI ticks
-                target_tempo = event.value
-                start_tempo = state.tempo
-
-                # Generate interpolated state.tempo events
-                fade_events = self._generate_fade_events(
-                    'tempo', start_tempo, target_tempo, fade_duration, state.total_time
-                )
-                state.midi_events.extend(fade_events)
-
-                # Update current state.tempo to target
-                state.tempo = target_tempo
+                state.midi_events.append({
+                    'type': 'tempo_fade',
+                    'time': state.total_time,
+                    'duration': (event.duration or 256) * state.tick_scale,  # MIDI ticks
+                    'tempo': event.value
+                })
                 state.i += 1
 
             elif event.type == IREventType.TIME_SIGNATURE:
@@ -614,7 +617,7 @@ class AKAOBase(SequenceFormat):
                 state.i += 1
 
             elif event.type == IREventType.SLUR_OFF:
-                state.slur_enabled = False
+                state.end_slur()
                 # Emit MIDI CC 68 (legato pedal) = 0
                 state.midi_events.append({
                     'type': 'controller',
@@ -680,6 +683,7 @@ class AKAOBase(SequenceFormat):
                 state.i = target[1]
 
             elif event.type == IREventType.HALT:
+                state.end_slur()
                 # End of track
                 break
 
@@ -716,7 +720,7 @@ class AKAONewStyle(AKAOBase):
         0xC4: 'Noise On', 0xC5: 'Noise Off',
         0xC6: 'FM On', 0xC7: 'FM Off',
         0xC8: 'Begin Repeat', 0xC9: 'End Repeat', 0xCA: 'Repeat Always',
-        0xCC: 'Slur on', 0xCD: 'Slur off',
+        0xCB: 'Effects off', 0xCC: 'Slur on', 0xCD: 'Slur off', 0xD1: 'Slur off', 0xDB: 'Portamento off',
         0xD4: 'Vibrato Active', 0xD5: 'Vibrato Inactive',
         0xD6: 'Tremolo Active', 0xD7: 'Tremolo Inactive',
         0xD8: 'Set Pitch Bend', 0xD9: 'Add Pitch Bend',
@@ -1108,6 +1112,7 @@ class AKAONewStyle(AKAOBase):
                     event = make_rest(p - 1, rest_duration)
                     ir_events.append(event)
 
+                ir_events[-1].metadata['explicit_length'] = cmd >= 0xF0
                 line += f"Dur {dur:02X}"
                 # Note: total_time tracking removed - Pass 2 will calculate timing
 

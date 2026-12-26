@@ -35,7 +35,7 @@ GAMES = {
     'sd3': ('snes/sd3/seiken3e.smc', [0x0C]),
     'ff7': ('psx/ff7/ff7us-disc1.bin', [0x08]),
     'ff8': ('psx/ff8/FF8_DISC1.BIN', [0x14, 0x1B, 0x43, 0x4C]),
-    'ff9': ('psx/ff9/ff9_disc1.bin', [0x01, 0x03, 0x2E]),
+    'ff9': ('psx/ff9/ff9_disc1.bin', [0x01, 0x03, 0x0F, 0x2E]),
     'chrono_cross': ('psx/cc/CHRONOCROSS1.BIN', [0x14, 0x18, 0x46]),
 }
 

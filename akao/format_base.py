@@ -691,7 +691,8 @@ def merge_tempos(tracks: List[List[Dict]], default_tempo: float) -> None:
     """Replace the tempo commands of all voices by one list of tempo changes, in the first track.
 
     The voices share one tempo: a fade starts at the current tempo, whichever voice set it, and
-    any later tempo command cancels it (FF6 driver, 11AF and 11B8).
+    any later tempo command cancels it (FF6 11AF and 11B8, FF8 8001C39C and 8001C3E8, FF9 8005EDA0
+    and 8005EDEC, CC 80053FFC and 80054048).
     """
     commands = sorted((e for track in tracks for e in track if e['type'] in ('tempo', 'tempo_fade')),
                       key=lambda e: e['time'])
@@ -761,7 +762,7 @@ class Pass2State:
     # Articulation state (mutable)
     slur_enabled: bool = False
     roll_enabled: bool = False
-    staccato_percentage: int = 100
+    staccato_percentage: float = 100
     lengths: 'NoteLengths' = field(default_factory=lambda: NoteLengths())
     gate_time: int = 2  # Native ticks before full duration when note-off happens
 
@@ -795,6 +796,10 @@ class Pass2State:
         self.roll_enabled = self.roll_enabled and not roll
         if not held or self.slur_enabled or self.roll_enabled:
             return
+        self.release_last_note()
+
+    def release_last_note(self) -> None:
+        """Shorten a held note that ends now to its usual length."""
         last = next((e for e in reversed(self.midi_events) if e['type'] == 'note'), None)
         if last and last['time'] + last['duration'] == self.total_time:
             last['duration'] -= self.gate_time * self.tick_scale

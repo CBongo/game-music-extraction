@@ -72,6 +72,7 @@ class SNESUnified(SequenceFormat):
         self.note_divisor = config.get('note_divisor', 15)
         self.loop_rules = config.get('loop_rules', {})
         self.slur_lookahead = config.get('slur_lookahead', False)
+        self.gate_time = config.get('gate_time', 2)
         self.first_opcode = config.get('first_opcode', 0xD2)
         self.tie_note_value = config.get('tie_note_value', 12)
         self.rest_note_value = config.get('rest_note_value', 13)
@@ -243,6 +244,7 @@ class SNESUnified(SequenceFormat):
             'adsr_set': 'Set Envelope',
             'gain_set': 'Set Gain',
             'staccato_set': 'Set Staccato',
+            'note_length': 'Set Note Length',
             'goto_indexed': 'Goto Indexed',
         }
 
@@ -743,6 +745,7 @@ class SNESUnified(SequenceFormat):
             octave=self.default_octave,
             velocity=self.default_velocity,
             tempo=self.default_tempo,
+            gate_time=self.gate_time,
 
             # References
             current_voice_num=start_voice_num,
@@ -814,7 +817,12 @@ class SNESUnified(SequenceFormat):
                 elif state.staccato_percentage < 100:
                     # Staccato: apply percentage reduction (replaces gate timing)
                     # Apply to ORIGINAL duration, not already-reduced duration
-                    gate_adjusted_dur = int(native_duration * state.staccato_percentage / 100) * state.tick_scale
+                    if self.config.get('duration_formula') == 'sd3':
+                        longest = native_duration - state.gate_time
+                        sounding = min(int(longest * state.staccato_percentage / 100) + 1, longest)  # 0EA0
+                    else:
+                        sounding = int(native_duration * state.staccato_percentage / 100)
+                    gate_adjusted_dur = sounding * state.tick_scale
                 else:
                     # Normal articulation: apply standard gate timing (2 native ticks before end)
                     gate_adjusted_dur = (native_duration - state.gate_time) * state.tick_scale
@@ -1068,7 +1076,7 @@ class SNESUnified(SequenceFormat):
             elif event.type == IREventType.STACCATO:
                 # Set staccato percentage for all subsequent notes
                 assert event.value is not None, "STACCATO event must have value"
-                state.staccato_percentage = int(event.value)
+                state.staccato_percentage = event.value
                 state.i += 1
 
             elif event.type in (IREventType.UTILITY_DURATION, IREventType.FIXED_DURATION):
@@ -1881,6 +1889,11 @@ class SNESUnified(SequenceFormat):
                     percentage = operands[0]
                     event = make_staccato(p, percentage, operands)
                     ir_events.append(event)
+
+                elif semantic == "note_length" and len(operands) >= 1:
+                    # Note length in 1/16 (SD3 multiplies by the value with its nibbles swapped); 0 = full
+                    sixteenths = ((operands[0] << 4) | (operands[0] >> 4)) & 0xFF
+                    ir_events.append(make_staccato(p, sixteenths * 100 / 256 if sixteenths else 100, operands))
 
                 elif semantic == "utility_duration" and len(operands) >= 1:
                     # Utility duration - override duration table for next note

@@ -105,13 +105,13 @@ opcodes:
   0xC8: {semantic: "loop_start", params: 0}
   0xC9: {semantic: "loop_end", params: 1}
   0xCA: {semantic: "loop_always", params: 0}
-  0xCB: {semantic: "unknown", params: 0}
+  0xCB: {semantic: "slur_off", params: 0}  # Turns effects off; the look-ahead ends the slur
   0xCC: {semantic: "slur_on", params: 0}                  # FF7/CC
   0xCD: {semantic: "slur_off", params: 0}                 # FF7/CC call it "slur off", FF8/FF9 call it "nop"
   0xCE: {semantic: "unknown", params: 1}
   0xCF: {semantic: "unknown", params: 1}
   0xD0: {semantic: "unknown", params: 0}
-  0xD1: {semantic: "unknown", params: 0}
+  0xD1: {semantic: "slur_off", params: 0}  # Handler does nothing; the look-ahead ends the slur
   0xD2: {semantic: "unknown", params: 1}
   0xD3: {semantic: "unknown", params: 1}
   0xD4: {semantic: "vibrato_active", params: 0}
@@ -121,7 +121,7 @@ opcodes:
   0xD8: {semantic: "pitch_bend", params: 1}
   0xD9: {semantic: "pitch_bend_add", params: 1}
   0xDA: {semantic: "unknown", params: 1}
-  0xDB: {semantic: "unknown", params: 0}
+  0xDB: {semantic: "slur_off", params: 0}  # Portamento off; the look-ahead ends the slur
   0xDC: {semantic: "fixed_duration", params: 1}
   0xDD: {semantic: "vibrato_fade", params: 2}             # FF7/CC
   0xDE: {semantic: "tremolo_fade", params: 2}             # FF7/CC

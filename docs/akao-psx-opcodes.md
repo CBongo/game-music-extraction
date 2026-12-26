@@ -34,15 +34,18 @@ that **ends the track**.
 | `C1` | 1 `8001CC9C` | 1 `8005F5A0` | 1 `800547AC` | Change transpose |
 | `C9` | 1 `8001D83C` | 1 `800602F4` | 1 `800554AC` | End repeat, total number of plays |
 | `CA` | 0 `8001D9B8` | 0 `80060470` | 0 `80055628` | Repeat forever |
-| `CB` | 0 `8001DC64` | 0 `8006071C` | 0 `800558D4` | Turn effects off |
+| `CB` | 0 `8001DC64` | 0 `8006071C` | 0 `800558D4` | Turn effects off. The look-ahead ends the slur |
 | `CD`, `D1` | 0 | 0 | 0 | Handlers do nothing; the look-ahead code ends the slur |
+| `D0` | 0 `8001D4F8` | 0 `8005FF88` | 0 `80055140` | FF8: does nothing. FF9, CC: holds notes to their full length, in sound effects only |
 | `D8` / `D9` | 1 `8001CD50` | 1 `8005F654` | 1 `80054860` | Set / change detune |
-| `DB` | 0 | 0 | 0 | Portamento off |
+| `DB` | 0 | 0 | 0 | Portamento off. The look-ahead ends the slur |
 | `DC` | 1 `8001DA34` | 1 `800604EC` | 1 `800556A4` | Fixed length for all following notes, ties and rests: last length + signed operand, limited to 1-255. 0 turns it off |
 | `E0` | 0 `8001DECC` | 0 `8006088C` | 0 `80055A04` | Sets a voice flag; purpose unknown |
 | `E1` / `E2` | unused | 1 / 0 `800608F4` | 1 / 0 `80055A6C` | Set / clear a voice value; purpose unknown |
 | `E4`, `E5`, `E6` | unused | 2 `8005F900` | 2 `80054AF0` | Fade the vibrato, tremolo, pan LFO rate |
 | `E3`, `E7`-`EF`, `FF` | unused | unused | unused | |
+| `FE00` | 2 `8001C39C` | 2 `8005EDA0` | 2 `80053FFC` | Set tempo. Ends a running fade |
+| `FE01` | 3 `8001C3E8` | 3 `8005EDEC` | 3 `80054048` | Fade tempo: length (0 = 256), then target. Starts at the current tempo, which all voices share. No song uses it |
 | `FE06` | 2 `8001C5D8` | 2 `8005EF7C` | 2 `800541D8` | Jump |
 | `FE07` | 3 `8001C604` | 3 `8005EFA8` | 3 `80054204` | Jump if a value set by the game is at least the operand |
 | `FE08` | 3 `8001D8D0` | 3 `80060388` | 3 `80055540` | Jump on a given play, staying in the loop |
@@ -61,6 +64,12 @@ that **ends the track**.
 | `FE1C` | 1 `8001DEE0` | 1 `800608A0` | 1 `80055A18` | Skips its operand |
 | `FE1D` / `FE1E` | 0 / 0 `8001DF10` | 0 / 0 `800608B4` | 0 / 0 `80055A2C` | Use / stop using reserved voices |
 | `FE1F` | unused | unused | unused | |
+
+**Slur ends.** At each note the driver looks ahead to the next one (FF8 `8001B1F4`, FF9 `8005DB40`, CC `80052E64`),
+following jumps and repeats. The note is held to its full length if a tie follows, or if the slur is still on. `CB`, `CD`,
+`D1`, `DB`, a rest (`8F`-`99`) and the end of the track clear the slur on the way, so the note before them is released
+2 ticks early as usual. The `FD` rest does not clear it: the slur goes on after the rest, and only a note with an explicit
+length (`F0`-`FB`, `A2`, `DC`) is released early before it.
 
 Transpose does not affect notes in drum mode (`FE04`), because the note number selects a drum there.
 

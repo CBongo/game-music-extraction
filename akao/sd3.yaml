@@ -60,6 +60,13 @@ duration_formula: "sd3"    # Apply +1 transformation to duration table values
 loop_rules:
   count_is_total: true  # Other games store the number of extra repeats
 
+# A note is keyed off when its counter, which starts at the length minus 1, reaches 0 (0CFA)
+gate_time: 1
+
+# The driver looks ahead to the next note (0EB5): slur off (F9), a rest and D0 have the note before them
+# released as usual. Unlike in FF6, a rest or patch change leaves the slur on, but no song does that.
+slur_lookahead: true
+
 # PHASE 2: Opcode dispatch table - maps opcode bytes to semantic meanings
 # NOTE: Parameter counts are read from ROM's opcode_table, not specified here
 opcodes:
@@ -88,7 +95,7 @@ opcodes:
   0xDA: {semantic: "adsr_decay"}      # ADSR Decay (SPC hardware - track for completeness)
   0xDB: {semantic: "adsr_sustain"}    # ADSR Sustain (SPC hardware - track for completeness)
   0xDC: {semantic: "adsr_release"}    # ADSR Release (SPC hardware - track for completeness)
-  0xDD: {semantic: "nop"}             # Note length percentage (not implemented in Perl)
+  0xDD: {semantic: "note_length"}     # Sounding part of each note in 1/16, 0 = full (0EA0)
   0xDE: {semantic: "patch_change"}    # Instrument/patch change
   0xDF: {semantic: "nop"}             # Change noise frequency (SPC hardware - skip)
   0xE0: {semantic: "volume"}          # Set voice volume
