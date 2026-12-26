@@ -64,7 +64,8 @@ their "before" is too high; and volume was compared at the start of the note, no
 - **CT drums:** the third byte of a drum's table entry is its pan, not its volume (`0726`). It stays set after the drum. Bit 7 means "leave the pan alone" (`gme-9rr.20`).
 - **SD3 `E3`:** adds to the voice volume (`12A3`), so a loop can make a crescendo. Only one song's MIDI changed (`gme-9rr.21`).
 
-Known cause of most of the rest: pan sweeps are read but not played (`gme-9rr.22`).
+Pan sweeps are read but not played (`gme-9rr.22`). In CT, 7,645 of the 7,697 notes that are still off are in voices that use
+one, and in SD3 3,005 of 3,006.
 
 ## Not covered
 
