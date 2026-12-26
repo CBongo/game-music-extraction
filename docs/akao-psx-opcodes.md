@@ -121,10 +121,11 @@ GME rounds SD3's fractions to the nearest semitone.
 ## Differences in vgmtrans (`gme-8lo.6.2`)
 
 Checked against upstream `8978a601` (2026-12-25) over 377 sequences from FF8, FF9, CC and Vagrant Story. The PSX
-differences are fixed on branches of the fork; the pull requests are on the child beads of `gme-8lo.6.2`.
+differences are fixed on branches of the fork; the pull requests are on the child beads of `gme-8lo.6.2`, and on `gme-8lo.6.4`.
 
 | Difference | Effect |
 |---|---|
+| `83`, the note B with length 4, is read as a tie. All five drivers test for `< 132` (`gme-8lo.6.4`) | 949 notes missing in 82 of 443 sequences, most of them in Vagrant Story |
 | CC `FE0B` is treated as unimplemented and stops the track | CC `0x40` (Life - Faraway Promise): the track holding the tempo and time signature stops, so the MIDI has neither |
 | `FE09` lowers the loop level even when it doesn't jump | FF8 `0x52` (Mods de Chocobo): wrong notes after `FE09` in the two voices that use it |
 | Sequences are rejected if the word at header `+0x28` isn't zero | CC `0x14`, `0x15`, `0x28`, `0x46` and 22 of 169 Vagrant Story sequences don't load. The word is a track mask, always a subset of `+0x20` |
