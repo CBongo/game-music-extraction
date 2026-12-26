@@ -21,6 +21,8 @@ full results are in the ignored folder `instrument-renders/ff6-driver-check-2026
 - **Ends of slurs:** the driver looks ahead to the next note (`05D4`), so the last note of a slur is released 2 ticks early like
   any other. A rest or patch change also ends the slur. Notes whose length was off by over 30 ms fell from over 1,300 to 80.
   Chrono Trigger's driver has the same rule (`075E`), and has the same fix.
+- **Short notes and ties:** a note or last tie of 1-2 ticks is held to its end (`0347` tests for exactly 2), and a tie after
+  a rest is silent. With both, 71 notes are left with a length off by over 30 ms.
 
 ## The game slows down in busy songs
 

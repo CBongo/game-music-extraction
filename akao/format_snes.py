@@ -652,6 +652,25 @@ class SNESUnified(SequenceFormat):
         # Convert to MIDI with sqrt curve for GM compatibility
         return linear_to_midi(linear)
 
+    def _sounding_ticks(self, state: Pass2State, length: int, earlier: int = 0) -> int:
+        """Native ticks that a note sounds, up to the end of its last tie.
+
+        Args:
+            state: Pass 2 state
+            length: Native length of the note, or of its last tie
+            earlier: Native length of the note and ties before that; the driver holds the note through them
+        """
+        if state.slur_enabled or state.roll_enabled:
+            return earlier + length
+        if state.staccato_percentage == 100:
+            return earlier + state.gated(length)
+        if self.config.get('duration_formula') == 'sd3':
+            longest = max(length - state.gate_time, 1)
+            return earlier + min(int(longest * state.staccato_percentage / 100) + 1, longest)  # 0EA0
+        # FF2 0A1F: the ratio applies to the note and all its ties
+        total = earlier + length
+        return min(total * (int(state.staccato_percentage) * 256 // 100) // 256 or total, earlier + state.gated(length))
+
     def _calculate_bpm(self, tempo_value: int) -> float:
         """Convert raw tempo value to BPM using config formula.
 
@@ -809,23 +828,8 @@ class SNESUnified(SequenceFormat):
                 # This is ALWAYS used for time advancement (next event timing)
                 midi_dur = native_duration * state.tick_scale
 
-                # Calculate note-off duration (gate timing OR staccato - mutually exclusive)
-                # Order of priority: slur/roll > staccato > gate
-                if state.slur_enabled or state.roll_enabled:
-                    # Slur/roll: play full duration (no gap before next note)
-                    gate_adjusted_dur = midi_dur
-                elif state.staccato_percentage < 100:
-                    # Staccato: apply percentage reduction (replaces gate timing)
-                    # Apply to ORIGINAL duration, not already-reduced duration
-                    if self.config.get('duration_formula') == 'sd3':
-                        longest = native_duration - state.gate_time
-                        sounding = min(int(longest * state.staccato_percentage / 100) + 1, longest)  # 0EA0
-                    else:
-                        sounding = int(native_duration * state.staccato_percentage / 100)
-                    gate_adjusted_dur = sounding * state.tick_scale
-                else:
-                    # Normal articulation: apply standard gate timing (2 native ticks before end)
-                    gate_adjusted_dur = (native_duration - state.gate_time) * state.tick_scale
+                gate_adjusted_dur = self._sounding_ticks(state, native_duration) * state.tick_scale
+                state.last_length = native_duration
 
                 # Calculate MIDI velocity using helper method
                 adjusted_velocity = self._scale_volume_to_midi(state.velocity, state.volume_multiplier, state.master_volume, state.velocity_scale)
@@ -890,11 +894,12 @@ class SNESUnified(SequenceFormat):
                 assert event.duration is not None, "TIE event must have duration"
                 native_duration = event.duration
                 tie_dur = native_duration * state.tick_scale
-                for j in range(len(state.midi_events) - 1, -1, -1):
-                    if state.midi_events[j]['type'] == 'note':
-                        state.midi_events[j]['duration'] += tie_dur
-                        state.midi_events[j]['written_duration'] += tie_dur
-                        break
+                note = state.tied_note()
+                if note:
+                    earlier = note['written_duration'] // state.tick_scale
+                    note['duration'] = self._sounding_ticks(state, native_duration, earlier) * state.tick_scale
+                    note['written_duration'] += tie_dur
+                state.last_length = native_duration
                 state.total_time += tie_dur
 
                 # Advance fade states by this event's duration (native ticks)
@@ -1886,7 +1891,7 @@ class SNESUnified(SequenceFormat):
 
                 elif semantic == "staccato_set" and len(operands) >= 1:
                     # Staccato - set note duration multiplier (percentage)
-                    percentage = operands[0]
+                    percentage = operands[0] if 0 < operands[0] < 100 else 100  # Others turn it off (FF2 0F37)
                     event = make_staccato(p, percentage, operands)
                     ir_events.append(event)
 

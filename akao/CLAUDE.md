@@ -74,7 +74,9 @@ The AKAO extractor uses a two-pass architecture:
 - **Slurs (FF6, CT, SD3, PSX)**: the driver looks ahead to the next note, so the last note of a slur is released early
   like any other (`Pass2State.end_slur()`, `slur_lookahead` in the SNES YAML files). A rest ends the slur, and so does a
   patch change in FF6 and CT. On PSX, the `FD` rest leaves the slur on. FF7 uses the PSX rules unchecked
-- **Gate**: notes are released 2 ticks early, in SD3 1 tick (`gate_time`); SD3's `DD` shortens them further
+- **Gate**: notes are released 2 ticks early, in FF2 (`0937`) and SD3 (`0CFA`) 1 tick (`gate_time`). The drivers test for
+  exactly that count (CT `03BB`, FF5 `0346`, SoM `0336`, FF6 `0347`, FF8 `8001B0CC`), so a note or last tie that short is
+  held to its end (`Pass2State.gated()`). FF2's `DE` and SD3's `DD` shorten notes further. A tie after a rest is silent
 - **Tempo**: all voices share it, and any tempo command cancels a running fade. Pass 2 records the commands;
   `merge_tempos()` turns those of all voices into one list
 - **Channels**: Pass 2 marks drum notes with `percussion`; `MidiGenerator._assign_channels()` picks channels.

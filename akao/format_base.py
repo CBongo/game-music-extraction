@@ -766,6 +766,7 @@ class Pass2State:
     staccato_percentage: float = 100
     lengths: 'NoteLengths' = field(default_factory=lambda: NoteLengths())
     gate_time: int = 2  # Native ticks before full duration when note-off happens
+    last_length: int = 0  # Native length of the last note or tie
 
     # Execution state (mutable)
     current_voice_num: int = 0
@@ -803,7 +804,20 @@ class Pass2State:
         """Shorten a held note that ends now to its usual length."""
         last = next((e for e in reversed(self.midi_events) if e['type'] == 'note'), None)
         if last and last['time'] + last['duration'] == self.total_time:
-            last['duration'] -= self.gate_time * self.tick_scale
+            last['duration'] -= (self.last_length - self.gated(self.last_length)) * self.tick_scale
+
+    def gated(self, length: int) -> int:
+        """Native ticks that a note, or the last tie of a note, sounds without a slur.
+
+        The drivers release a note when its counter reaches exactly the gate time. A shorter note starts
+        below that, and is held until the next one.
+        """
+        return length - self.gate_time if length > self.gate_time else length
+
+    def tied_note(self) -> Optional[Dict]:
+        """The note that a tie starting now extends. After a rest there is none."""
+        last = next((e for e in reversed(self.midi_events) if e['type'] == 'note'), None)
+        return last if last and last['time'] + last['written_duration'] == self.total_time else None
 
     def apply_transpose(self, event: IREvent) -> None:
         """Execute a TRANSPOSE event."""

@@ -30,6 +30,9 @@ first_opcode: 0xD2         # First command opcode (< 0xD2 are notes)
 rest_note_value: 12     # Note value indicating a rest (per ff2mus.pl line 182)
 tie_note_value: 13      # Note value indicating a tie (per ff2mus.pl line 184)
 
+# A note is keyed off when its counter reaches this value (0937)
+gate_time: 1
+
 # How the sound driver runs repeats, from its handler for F5 (0FBF)
 loop_rules:
   branch_counter: "branch"   # Counts per loop, each time the branch is reached

@@ -454,7 +454,8 @@ class AKAOBase(SequenceFormat):
                     gate_adjusted_dur = int(native_duration * state.staccato_percentage / 100) * state.tick_scale
                 else:
                     # Normal articulation: apply standard gate timing (2 native ticks before end)
-                    gate_adjusted_dur = (native_duration - state.gate_time) * state.tick_scale
+                    gate_adjusted_dur = state.gated(native_duration) * state.tick_scale
+                state.last_length = native_duration
 
                 note = {
                     'type': 'note',
@@ -488,14 +489,14 @@ class AKAOBase(SequenceFormat):
                 # Scale native duration to MIDI ticks
                 assert event.duration is not None, "TIE event must have duration"
                 tie_dur = event.duration * state.tick_scale
-                # Other events may lie between the note and the tie; a tie after a rest
-                # has nothing to extend
-                note = next((e for e in reversed(state.midi_events) if e['type'] == 'note'), None)
-                if note and note['time'] + note['written_duration'] == state.total_time:
-                    note['duration'] += tie_dur
+                note = state.tied_note()
+                if note:
+                    # The note is held up to the tie, and the tie has a gate of its own
+                    held = state.slur_enabled or state.roll_enabled
+                    sounding = event.duration if held else state.gated(event.duration)
+                    note['duration'] = note['written_duration'] + sounding * state.tick_scale
                     note['written_duration'] += tie_dur
-                else:
-                    note = None
+                state.last_length = event.duration
                 advance(event.duration, note)
                 state.i += 1
 
