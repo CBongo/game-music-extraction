@@ -154,6 +154,12 @@ default_velocity: 100
 # Pan operands go from 0 (left) to 255 (right)
 pan_range: 255
 
+# Which driver's pan sweep it has: Moves the pan itself (13AB, 0DAF)
+pan_sweep: "sd3"
+
+# On a tick that starts a note, rest or tie, the driver skips the step of fades and pan sweeps (0BA2, 0BD3)
+updates_on_note_tick: false
+
 # Volume value range in ROM (for IR normalization to 0-255)
 volume_range: 127  # SD3 uses 7-bit volume values (0x00-0x7F)
 

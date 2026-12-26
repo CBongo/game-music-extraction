@@ -107,6 +107,9 @@ pan_range: 255
 # FF2 uses 8-bit volume values (0x00-0xFF), already at max range
 volume_range: 255
 
+# Which driver's pan sweep it has: Every note starts it again, and it runs on the timer (0EE9, 1262)
+pan_sweep: "ff2"
+
 # MIDI rendering configuration
 midi_render:
   # Strategy: "velocity" (default), "expression", or "cc7"

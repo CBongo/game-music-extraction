@@ -333,6 +333,18 @@ def make_pan(offset: int, pan: int, operands: Optional[List[int]] = None) -> IRE
     )
 
 
+def make_pan_sweep(offset: int, on: bool, settings: Optional[Dict[str, Any]] = None,
+                   operands: Optional[List[int]] = None) -> IREvent:
+    """Create a pan sweep event. The settings are those of the platform's own sweep; none = go on with the last ones."""
+    return IREvent(
+        type=IREventType.PAN_SWEEP,
+        offset=offset,
+        value=int(on),
+        operands=operands or [],
+        metadata=settings or {}
+    )
+
+
 def make_pan_fade(offset: int, duration: int, target_pan: int,
                   operands: Optional[List[int]] = None) -> IREvent:
     """Create a pan fade event.

@@ -8,7 +8,7 @@ Usage: python tools/snes_level_check.py GAME ROM TRACES [--songs 1 2a ...] [--jo
 
 Pan: notes with the same pan should have the same share of volume on the right, so the median for each pan is the driver's
 curve. Level: within one voice, sample and pan, velocity squared should be proportional to the loudest volume of the note.
-Both allow for a small error. A pan sweep, tremolo or envelope that we don't play shows up as notes that are off.
+Both allow for a small error. A tremolo or envelope that we don't play shows up as notes that are off.
 """
 import argparse
 from collections import Counter, defaultdict

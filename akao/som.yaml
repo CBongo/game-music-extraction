@@ -102,6 +102,9 @@ default_velocity: 100
 # Pan operands go from 0 (left) to 255 (right)
 pan_range: 255
 
+# Which driver's pan sweep it has: Same as in FF5 (0763)
+pan_sweep: "ff5"
+
 # Volume value range in ROM (for IR normalization to 0-255)
 volume_range: 255  # SoM uses 8-bit volume values (0x00-0xFF)
 

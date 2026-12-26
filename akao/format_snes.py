@@ -14,7 +14,7 @@ from format_base import FadingLevel, SequenceFormat, NOTE_NAMES, Pass2State, cre
 from ir_events import (
     IREvent, IREventType, make_adsr, make_echo_off, make_echo_on, make_goto, make_halt, make_loop_break,
     make_loop_counter_reset, make_loop_end, make_loop_mark, make_loop_start, make_master_volume, make_note,
-    make_octave_dec, make_octave_inc, make_octave_set, make_pan, make_pan_fade, make_patch_change,
+    make_octave_dec, make_octave_inc, make_octave_set, make_pan, make_pan_fade, make_pan_sweep, make_patch_change,
     make_percussion_mode_off, make_percussion_mode_on, make_portamento_off, make_portamento_on, make_rest,
     make_roll_off, make_roll_on, make_slur_off, make_slur_on, make_staccato, make_tempo, make_tempo_fade,
     make_tie, make_transpose, make_tremolo_off, make_tremolo_on, make_utility_duration, make_vibrato_off,
@@ -53,6 +53,92 @@ class SNESLoopState:
     slots: List[LoopSlot] = field(default_factory=lambda: [LoopSlot() for _ in range(4)])
     voice_counter: int = 0  # Selective repeat counter of drivers that keep one per voice
     octaves: Dict[Tuple[int, int], int] = field(default_factory=dict)  # Octave at each loop start
+
+
+@dataclass
+class PanSweep:
+    """Triangle wave that swings a voice's pan, in MIDI units (0-127)."""
+    step: float  # Change per update, on the first leg
+    first_leg: int  # Updates until the first turn: from the middle to one side
+    leg: int  # Updates between turns: from side to side
+    delay: int = 0  # Ticks to wait at each note
+    left: int = 0
+    wait: int = 0
+    offset: float = 0.0
+
+    def __post_init__(self) -> None:
+        self.left = self.first_leg
+
+    def update(self) -> float:
+        """Move one step and return its size."""
+        step = self.step
+        self.offset += step
+        self.left -= 1
+        if not self.left:
+            self.step = -step
+            self.left = self.leg
+        return step
+
+
+@dataclass
+class VoicePan:
+    """Pan of a voice in MIDI units: the level that commands set or fade, and a sweep around it.
+
+    The drivers update both on every tick, after the commands and before they write the volumes to the DSP.
+    """
+    style: str  # pan_sweep in the config
+    updates_per_tick: float = 1.0
+    level: FadingLevel = field(default_factory=lambda: FadingLevel(64.0))
+    sweep: Optional[PanSweep] = None
+    settings: Dict = field(default_factory=dict)  # Of the last sweep command
+    before_sweep: float = 64.0  # SD3
+    updates: float = 0.0  # Fraction of an update left over
+
+    @property
+    def moving(self) -> bool:
+        return bool(self.level.ticks or self.sweep)
+
+    @property
+    def value(self) -> int:
+        offset = self.sweep.offset if self.sweep and self.style != 'sd3' else 0.0
+        return round(min(max(self.level.value + offset, 0), 127))
+
+    def start_sweep(self, settings: Dict) -> None:
+        """Start a sweep. Without settings, SD3's EA goes on with the last one."""
+        if self.style == 'sd3':
+            self.before_sweep = self.level.value
+        self.settings = settings or self.settings
+        self.sweep = PanSweep(**self.settings) if self.settings else None
+
+    def stop_sweep(self) -> None:
+        if self.sweep and self.style == 'sd3':
+            self.level.value = self.before_sweep  # 13DC
+        self.sweep = None
+
+    def start_note(self) -> None:
+        """In FF2 every note starts the sweep again (0BEF, 0C21)."""
+        if self.sweep and self.style == 'ff2':
+            self.sweep = PanSweep(**self.settings)
+            self.sweep.wait = self.sweep.delay
+            self.updates = 0.0
+
+    def tick(self) -> None:
+        fading = self.level.ticks > 0
+        self.level.advance(1)
+        if not self.sweep:
+            return
+        if self.sweep.wait:
+            self.sweep.wait -= 1
+            return
+        if self.style == 'sd3':
+            # The sweep moves the pan itself (0DAF), and stands still during a fade (0CCE)
+            if not fading:
+                self.level.value = min(max(self.level.value + self.sweep.update(), 0), 127)
+            return
+        self.updates += self.updates_per_tick
+        while self.updates >= 1:
+            self.sweep.update()
+            self.updates -= 1
 
 
 class SNESUnified(SequenceFormat):
@@ -212,7 +298,6 @@ class SNESUnified(SequenceFormat):
             'tremolo_off': 'Tremolo Off',
             'portamento_on': 'Portamento',
             'portamento_off': 'Portamento Off',
-            'pan_sweep': 'Pan Sweep',
             'echo_on': 'Enable Echo',
             'echo_off': 'Disable Echo',
             'echo_volume': 'Echo Volume',
@@ -606,6 +691,50 @@ class SNESUnified(SequenceFormat):
         """Convert a pan operand to 0 (left) - 127 (right). The drivers use all 8 bits (0x80 = center) or only 7."""
         return round(value * 127 / 255) if self.config.get('pan_range') == 255 else value & 0x7F
 
+    def _sweep_updates_per_tick(self, all_track_data: Dict) -> float:
+        """How often the driver moves a pan sweep in each native tick.
+
+        FF2 does it on every timer period (11D0), the other drivers on every tick. FF2's songs with a sweep keep one tempo.
+        """
+        if self.config['pan_sweep'] != 'ff2':
+            return 1.0
+        events = (e for track in all_track_data['tracks'].values() for e in track['ir_events'])
+        bpm = next((e.value for e in events if e.type in (IREventType.TEMPO, IREventType.TEMPO_FADE) and e.value), self.default_tempo)
+        return 60_000_000 / (bpm * self.config['timer_period_us'] * self.config['timer_count'])
+
+    def _pan_sweep_settings(self, operands: List[int]) -> Dict:
+        """Arguments for PanSweep from the operands of a pan sweep command.
+
+        Empty without operands (SD3's EA), or if they turn the sweep off.
+        """
+        style = self.config['pan_sweep']
+        if not operands:
+            return {}
+        if style == 'sd3':
+            # 13AB: length, signed step. The counter holds 8 bits, 0 = 256
+            length, step = operands
+            return {'step': (step - 256 if step & 0x80 else step) / 2, 'first_leg': length or 256,
+                    'leg': (2 * length & 0xFF) or 256}
+        if style == 'ff2':
+            # 0EE9: delay, period, size. The turns take one update more than the counters say (1276)
+            delay, period, size = operands
+            if not period:
+                return {}
+            half = period >> 1 or 1
+            return {'step': (size << 8) // half / 512, 'first_leg': half + 1, 'leg': period + 1, 'delay': delay}
+        # Period, size (bit 7: start to the left). FF6 13F4 and CT 1998 make the period even; FF5 07E3 and SoM 0763 don't
+        if not operands[1]:
+            return {}
+        period = operands[0] + 1
+        if style == 'ff6' and period < 256:
+            period = period & 0xFE or 2
+        half = period >> 1 or 1
+        size = operands[1] & 0x7F
+        if operands[1] & 0x80:
+            size ^= 0x7F
+        step = size if half >= 128 else (size << 8) // half
+        return {'step': (step or 1) / 512 * (-1 if operands[1] & 0x80 else 1), 'first_leg': half, 'leg': period}
+
     def _scale_volume_to_midi(self, ir_volume, volume_multiplier, master_volume, velocity_scale):
         """Scale IR volume (0-255) to MIDI (0-127) with sqrt curve for GM compatibility.
 
@@ -758,6 +887,8 @@ class SNESUnified(SequenceFormat):
         )
 
         level = FadingLevel(self.default_velocity / 255)
+        pan = VoicePan(self.config['pan_sweep'], self._sweep_updates_per_tick(all_track_data))
+        first_update = 0 if self.config.get('updates_on_note_tick', True) else 1
 
         def midi_level(value: float) -> int:
             return self._scale_volume_to_midi(value * 255, state.volume_multiplier, state.master_volume, state.velocity_scale)
@@ -765,20 +896,31 @@ class SNESUnified(SequenceFormat):
         def advance(ticks: int, note: Optional[Dict] = None) -> None:
             """Let time pass. A sounding note gets the loudest level it reaches as its velocity,
             because many notes start silent and fade in."""
-            level.advance(ticks)
+            level.advance(ticks - first_update)
             if note:
                 note['velocity'] = max(note['velocity'], render_strategy.get_note_velocity(state, midi_level(level.value)))
+            for tick in range(first_update, ticks):
+                if not pan.moving:
+                    break
+                pan.tick()
+                if pan.value != state.current_pan:
+                    # On its first tick a note sounds with the updated pan
+                    before_note = tick == 0 and note is not None and state.midi_events[-1] is note
+                    write_pan(tick, -1 if before_note else len(state.midi_events))
             state.total_time += ticks * state.tick_scale
 
-        def set_pan(value: int) -> None:
-            state.cancel_pan_fade()
-            state.current_pan = value
-            state.midi_events.append({
+        def write_pan(tick: int = 0, position: Optional[int] = None) -> None:
+            state.current_pan = pan.value
+            state.midi_events.insert(len(state.midi_events) if position is None else position, {
                 'type': 'controller',
-                'time': state.total_time,
+                'time': state.total_time + tick * state.tick_scale,
                 'controller': 10,  # Pan CC
-                'value': value
+                'value': pan.value
             })
+
+        def set_pan(value: float) -> None:
+            pan.level = FadingLevel(value)  # Ends any fade, but not a sweep
+            write_pan()
 
         loops = self._new_loop_state()
         endless_jump_times: Dict[Tuple[int, int], int] = {}
@@ -844,6 +986,7 @@ class SNESUnified(SequenceFormat):
                 # A drum can set the voice's pan, which stays after it
                 if event.metadata.get('pan') is not None:
                     set_pan(event.metadata['pan'])
+                pan.start_note()
 
                 # Calculate MIDI velocity using helper method
                 adjusted_velocity = midi_level(level.value)
@@ -970,7 +1113,7 @@ class SNESUnified(SequenceFormat):
             elif event.type == IREventType.PAN:
                 # Update current pan value
                 assert event.value is not None, "PAN event must have value"
-                set_pan(int(event.value))
+                set_pan(event.value)
                 state.i += 1
 
             elif event.type == IREventType.VOLUME_FADE:
@@ -985,23 +1128,18 @@ class SNESUnified(SequenceFormat):
                 state.i += 1
 
             elif event.type == IREventType.PAN_FADE:
-                # Pan fade - generate CC 10 events at 2-tick intervals
+                # advance() writes the fade as CC 10 events
                 assert event.duration is not None and event.value is not None, "PAN_FADE must have duration and value"
-                state.cancel_pan_fade()
-                fade_duration = event.duration * state.tick_scale  # Convert to MIDI ticks
-                target_pan = event.value
-                start_pan = state.current_pan
+                pan.level.fade(event.value, event.duration)
+                state.i += 1
 
-                # Generate interpolated pan events
-                fade_events = self._generate_fade_events(
-                    'controller', start_pan, target_pan, fade_duration,
-                    state.total_time, 10  # CC 10 = pan
-                )
-                state.midi_events.extend(fade_events)
-
-                # Update current pan to target
-                state.current_pan = int(target_pan)
-                state.pan_fade_end = state.total_time + fade_duration
+            elif event.type == IREventType.PAN_SWEEP:
+                if event.value:
+                    pan.start_sweep(event.metadata)
+                else:
+                    pan.stop_sweep()
+                if pan.value != state.current_pan:
+                    write_pan()
                 state.i += 1
 
             elif event.type == IREventType.SLUR_ON:
@@ -1668,6 +1806,13 @@ class SNESUnified(SequenceFormat):
                     target_pan = self._pan_to_midi(operands[-1])
                     event = make_pan_fade(p, duration, target_pan, operands) if duration else make_pan(p, target_pan, operands)
                     ir_events.append(event)
+
+                elif semantic == "pan_sweep_on":
+                    settings = self._pan_sweep_settings(operands)
+                    ir_events.append(make_pan_sweep(p, bool(settings or not operands), settings, operands))
+
+                elif semantic == "pan_sweep_off":
+                    ir_events.append(make_pan_sweep(p, False))
 
                 elif semantic == "loop_start" and len(operands) >= 1:
                     # Begin repeat - just record it, don't execute

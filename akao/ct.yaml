@@ -134,6 +134,9 @@ default_velocity: 64
 # CT uses 7-bit volume values (0x00-0x7F), scale up to 255 for IR
 volume_range: 127
 
+# Which driver's pan sweep it has: Same as in FF6 (1998)
+pan_sweep: "ff6"
+
 # MIDI rendering configuration
 midi_render:
   # Strategy: "velocity" (default), "expression", or "cc7"

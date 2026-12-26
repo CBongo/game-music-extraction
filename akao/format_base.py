@@ -750,7 +750,6 @@ class Pass2State:
     volume_multiplier: float = 1.0
 
     # Volume fade state (mutable) - BOTH PSX AND SNES
-    pan_fade_end: int = 0  # MIDI ticks
 
     # Articulation state (mutable)
     slur_enabled: bool = False
@@ -782,15 +781,6 @@ class Pass2State:
             assert event.duration is not None, "Note events must have duration"
             event = replace(event, duration=self.lengths.take(event.duration))
         return event
-
-    def cancel_pan_fade(self) -> None:
-        """Drop what is left of a running pan fade: any new pan command replaces it."""
-        if self.pan_fade_end <= self.total_time:
-            return
-        self.current_pan = next(e['value'] for e in reversed(self.midi_events)
-                                if e.get('controller') == 10 and e['time'] <= self.total_time)
-        self.midi_events = [e for e in self.midi_events if e.get('controller') != 10 or e['time'] < self.total_time]
-        self.pan_fade_end = 0
 
     def begin_slur(self) -> None:
         """Turn on a slur."""

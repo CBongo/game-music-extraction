@@ -55,7 +55,7 @@ opcodes:
   0xCA: {semantic: "vibrato_off"}     # Vibrato off
   0xCB: {semantic: "tremolo_on"}      # Tremolo settings
   0xCC: {semantic: "tremolo_off"}     # Tremolo off
-  0xCD: {semantic: "pan_sweep"}       # Pan Sweep (per ff3mus.pl line 46)
+  0xCD: {semantic: "pan_sweep_on"}    # Pan Sweep (per ff3mus.pl line 46)
   0xCE: {semantic: "pan_sweep_off"}  # Pan Sweep off
   0xCF: {semantic: "noise_clock"}     # Set Noise Clock (per ff3mus.pl line 47)
   0xD0: {semantic: "noise_on"}        # Enable Noise (per ff3mus.pl line 48)
@@ -121,6 +121,9 @@ default_velocity: 100
 
 # Volume value range in ROM (for IR normalization to 0-255)
 volume_range: 127  # FF3 uses 7-bit volume values (0x00-0x7F)
+
+# Which driver's pan sweep it has: Even period (13F4), added to the set pan
+pan_sweep: "ff6"
 
 # MIDI rendering configuration
 midi_render:

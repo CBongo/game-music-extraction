@@ -45,12 +45,12 @@ This was measured in MAME, not on a console.
 
 | Game | Notes | Pan before | Pan now | Volume before | Volume now |
 |---|---|---|---|---|---|
-| Chrono Trigger | 111,020 | 32,163 | 7,697 | 4,677 | 544 |
-| FF2 (FF4) | 78,355 | 35,450 | 19 | 4,827 | 400 |
-| FF5 | 103,150 | 74,617 | 358 | 5,231 | 373 |
-| FF6 | 148,157 | 2,015 | 1,092 | 11,665 | 1,076 |
-| Seiken Densetsu 3 | 201,398 | 90,426 | 3,006 | 6,996 | 2,574 |
-| Secret of Mana | 113,977 | 32,257 | 4,398 | 23 | 61 |
+| Chrono Trigger | 111,020 | 32,163 | 126 | 4,677 | 538 |
+| FF2 (FF4) | 78,355 | 35,450 | 19 | 4,827 | 403 |
+| FF5 | 103,150 | 74,617 | 50 | 5,231 | 361 |
+| FF6 | 148,157 | 2,015 | 279 | 11,665 | 1,076 |
+| Seiken Densetsu 3 | 201,398 | 90,426 | 19 | 6,996 | 935 |
+| Secret of Mana | 113,977 | 32,257 | 32 | 23 | 52 |
 
 The two columns were not measured in quite the same way: before, pan was compared with a straight line, but FF5 and SD3 have a curve, so
 their "before" is too high; and volume was compared at the start of the note, now at its loudest. Fixed:
@@ -63,9 +63,13 @@ their "before" is too high; and volume was compared at the start of the note, no
 - **Pan fades (all SNES games):** a new pan command ends a running fade.
 - **CT drums:** the third byte of a drum's table entry is its pan, not its volume (`0726`). It stays set after the drum. Bit 7 means "leave the pan alone" (`gme-9rr.20`).
 - **SD3 `E3`:** adds to the voice volume (`12A3`), so a loop can make a crescendo. Only one song's MIDI changed (`gme-9rr.21`).
-
-Pan sweeps are read but not played (`gme-9rr.22`). In CT, 7,645 of the 7,697 notes that are still off are in voices that use
-one, and in SD3 3,005 of 3,006.
+- **Pan sweeps (`gme-9rr.22`):** a triangle wave around the voice's pan, played as CC10 (`PanSweep` in `akao/format_snes.py`, `pan_sweep` in the YAML files).
+  FF6 (`13F4`) and CT (`1998`) round the period to an even number of ticks; FF5 (`07E3`) and Secret of Mana (`0763`) don't. SD3 (`0DAF`) moves
+  the pan itself and puts it back at the end. FF2 (`1262`) starts the wave again at every note, and moves it on every timer period instead
+  of every tick; its two songs with a sweep (`0F`, `44`) keep one tempo, which the extractor relies on.
+  This check only looks at the start of notes, where FF2's wave is at zero, so its wave was compared with the driver along held notes instead.
+- **SD3 note ticks:** on a tick that starts a note, rest or tie, the driver skips the step of fades and sweeps (`0BA2`), so they last
+  longer than written (`updates_on_note_tick`).
 
 ## Not covered
 
