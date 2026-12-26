@@ -7,18 +7,20 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from instrument_analysis.ff6_samples import parse_ff6_sample
+from instrument_analysis.ff6_samples import LOOP_TABLE, parse_ff6_sample
 from instrument_analysis.origin_probes import build_rom_sample_probe
 from instrument_analysis.snes_rendering import _read_spc, _voice_metadata
 from instrument_analysis.tests.test_ff6_samples import synthetic
 
 
 class OriginProbeTests(unittest.TestCase):
-    def fixture(self, root):
+    def fixture(self, root, changes=()):
         rom = root / "synthetic.rom"
         data = synthetic()
         # Explicit synthetic envelope bytes stand in for a parser-approved table.
         data[0x53E18 + 12:0x53E18 + 14] = b"\xff\xe0"
+        for offset, value in changes:
+            data[offset:offset + len(value)] = value
         rom.write_bytes(data)
         metadata, brr = parse_ff6_sample(bytes(data), 7)
         metadata["rom"].update(path=str(rom), version_approved=True)
@@ -55,6 +57,24 @@ class OriginProbeTests(unittest.TestCase):
             self.assertIn("not_original_game_performance", manifest["scope"])
             with self.assertRaises(FileExistsError):
                 build_rom_sample_probe(path, output_dir=root / "out")
+
+    def test_unused_loop_offset_stays_inside_the_sample(self):
+        # END without LOOP; the offset is inside the sample, one past its end, or beyond SPC RAM
+        for offset, address in ((9, 0x3009), (18, 0x3000), (0xFFFF, 0x3000)):
+            with self.subTest(offset=offset), tempfile.TemporaryDirectory() as name:
+                root = Path(name)
+                _, path, _, brr = self.fixture(root, (
+                    (0x600CB, b"\x01"), (LOOP_TABLE + 12, offset.to_bytes(2, "little"))))
+                conditions = build_rom_sample_probe(path, output_dir=root / "out")["conditions"]
+                _, aram, dsp, _ = _read_spc(root / "out/sample.spc")
+                info = _voice_metadata(aram, dsp, 0)
+                self.assertFalse(info["looping"])
+                self.assertEqual(info["loop_address"], address)
+                self.assertEqual(aram[0x3000:0x3000 + len(brr)], brr)
+                self.assertFalse(conditions["sample_looping"])
+                self.assertEqual(conditions["loop_relative_bytes"], offset)
+                self.assertEqual(conditions["unused_loop_offset_replaced_by_sample_start"], offset >= len(brr))
+                self.approval_patcher.stop()
 
     def test_rejects_metadata_hash_adsr_loop_and_platform_tampering(self):
         with tempfile.TemporaryDirectory() as name:

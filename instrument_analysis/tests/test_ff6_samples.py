@@ -5,7 +5,9 @@ import tempfile
 import unittest
 
 from instrument_analysis.ff6_samples import (parse_ff6_sample, extract_ff6_sample,
-    POINTER_TABLE, LOOP_TABLE, TUNING_TABLE, ADSR_TABLE, PAYLOAD_SIZE)
+    POINTER_TABLE, LOOP_TABLE, TUNING_TABLE, ADSR_TABLE, PAYLOAD_SIZE, SAMPLE_COUNT)
+
+ROM = Path(__file__).resolve().parents[2] / "snes" / "ff3" / "f_fan3.fig"
 
 
 def synthetic(header=0):
@@ -54,6 +56,34 @@ class FF6SampleTests(unittest.TestCase):
                 parse_ff6_sample(bytes(data), 7)
         with self.assertRaises(ValueError):
             parse_ff6_sample(b"short", 7)
+
+    def test_loop_offset_is_checked_only_when_the_loop_flag_is_set(self):
+        for value in (0, 9, 18, 1, 0xFFFF):
+            data = synthetic()
+            data[LOOP_TABLE + 12:LOOP_TABLE + 14] = value.to_bytes(2, "little")
+            data[0x600CB] = 1  # END without LOOP
+            with self.subTest(value=value):
+                metadata, _ = parse_ff6_sample(bytes(data), 7)
+                self.assertFalse(metadata["brr"]["looping"])
+                self.assertEqual(metadata["brr"]["loop_relative_bytes"], value)
+                self.assertEqual(metadata["instrument"]["loop_entry"]["bytes_hex"], value.to_bytes(2, "little").hex())
+                data[0x600CB] = 3
+                if value in (0, 9):
+                    self.assertTrue(parse_ff6_sample(bytes(data), 7)[0]["brr"]["looping"])
+                else:
+                    with self.assertRaisesRegex(ValueError, "loop offset"):
+                        parse_ff6_sample(bytes(data), 7)
+
+    @unittest.skipUnless(ROM.is_file(), "FF6 ROM not available")
+    def test_pinned_rom_samples_with_unused_loop_offset(self):
+        past_end = set()
+        for sid in range(1, SAMPLE_COUNT + 1):
+            metadata, brr = extract_ff6_sample(ROM, sid)
+            if metadata["brr"]["loop_relative_bytes"] >= len(brr):
+                past_end.add(sid)
+                self.assertEqual(metadata["brr"]["loop_relative_bytes"], len(brr))
+                self.assertEqual(metadata["brr"]["end_header"] & 3, 1)
+        self.assertEqual(past_end, {0x26, 0x37, 0x3C, 0x3D})
 
     def test_production_wrapper_rejects_unknown_rom(self):
         with tempfile.TemporaryDirectory() as temp:

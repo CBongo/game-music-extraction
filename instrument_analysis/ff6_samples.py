@@ -51,11 +51,12 @@ def parse_ff6_sample(data: bytes, sample_id: int, *, header_bytes: int = 0):
     tuning = entry(TUNING_TABLE + 2 * index, 2)
     adsr = entry(ADSR_TABLE + 2 * index, 2)
     loop_offset = int.from_bytes(bytes.fromhex(loop["bytes_hex"]), "little")
-    if loop_offset % 9 or not 0 <= loop_offset < length:
-        raise ValueError("loop offset must identify an aligned BRR block")
     headers = brr[::9]
     if not headers[-1] & 1 or any(value & 1 for value in headers[:-1]):
         raise ValueError("BRR must contain exactly one END flag at the final block")
+    # Without the LOOP flag the offset is unused; samples $26, $37, $3C and $3D have it one past the end
+    if headers[-1] & 2 and (loop_offset % 9 or loop_offset >= length):
+        raise ValueError("loop offset must identify an aligned BRR block")
     descriptor = b"".join(bytes.fromhex(e["bytes_hex"]) for e in (pointer, length_field, loop, tuning, adsr))
     metadata = {
         "schema_version": "instrument-rom-sample/v1", "game": "Final Fantasy VI",

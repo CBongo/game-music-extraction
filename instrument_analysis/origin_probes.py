@@ -43,9 +43,12 @@ def build_rom_sample_probe(metadata_path, *, output_dir, pitch_register=4096):
             raise ValueError(f"{section} descriptor or bytes differ from ROM metadata")
     adsr = bytes.fromhex(actual["instrument"]["adsr_entry"]["bytes_hex"])
     start, directory, srcn, voice = 0x3000, 0x1E00, 0x40, 0
-    loop = start + actual["brr"]["loop_relative_bytes"]
-    if start + len(brr) > 0x10000 or loop >= 0x10000:
+    if start + len(brr) > 0x10000:
         raise ValueError("relocated BRR does not fit SPC RAM")
+    # The parser leaves an unused loop offset unchecked. The S-DSP still reads there, muted, after
+    # the sample ends, so replace one that points outside the sample.
+    loop_replaced = actual["brr"]["loop_relative_bytes"] >= len(brr)
+    loop = start if loop_replaced else start + actual["brr"]["loop_relative_bytes"]
     spc = bytearray(0x10200)
     spc[:33] = b"SNES-SPC700 Sound File Data v0.30".ljust(33, b"\x00")
     spc[0x21:0x25] = bytes((0x1A, 0x1A, 0x1B, 30))
@@ -75,6 +78,7 @@ def build_rom_sample_probe(metadata_path, *, output_dir, pitch_register=4096):
             "directory_base": directory, "directory_entry_address": address,
             "sample_start_address": start, "loop_address": loop,
             "loop_relative_bytes": actual["brr"]["loop_relative_bytes"],
+            "unused_loop_offset_replaced_by_sample_start": loop_replaced,
             "sample_looping": actual["brr"]["looping"], "pitch_register": pitch_register,
             "pitch_basis": "explicit raw hardware register; no sounding-note or source sampled-note inference",
             "adsr1": adsr[0], "adsr2": adsr[1], "gain": 0,
