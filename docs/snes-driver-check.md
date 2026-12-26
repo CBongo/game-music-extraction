@@ -474,3 +474,20 @@ No notes: `00`.
 | `3D` | 146 | 0 | 0.0% |  |
 | `3E` | 146 | 0 | 0.0% |  |
 | `3F` | 146 | 0 | 0.0% |  |
+
+## Bahamut Lagoon and Super Mario RPG
+
+We have no extractor for these two. vgmtrans reads them with the SD3 format (`SuzukiSnes`). Their drivers were read from SPC files (`gme-8lo.6.6`).
+Addresses are for Bahamut Lagoon; Super Mario RPG has the same code a little further on.
+
+- **Length counter:** it starts at the full length (`0E81`), and the driver reads the next note on the tick it reaches 0 (`0CE7`). In SD3 it starts at
+  the length minus 1, and the next note is read a tick later.
+- **Release (`DD`, `0E94`):** rate 0 holds a note to its end, 15 releases it 1 tick early, and any other rate after length x rate / 16 + 1 ticks. Every
+  voice starts with 15 (`0A2A`), so notes end 1 tick early as in SD3, whose default is 0.
+- **Slurs:** the look-ahead is SD3's (`0EB6`): `F9`, a rest and the end of the track have the note before them released. At the end it goes on at the loop
+  point if there is one (`0EF7`); SD3 does not.
+- **`E0`:** the voice then releases by switching to another sustain rate in ADSR 2 instead of a key-off (`0CDA`).
+- **Check:** `tools/spc_release_check.py` runs the SPC files in MAME. With the rules above, 9,150 of 9,301 notes in Bahamut Lagoon and 17,904 of 18,275 in
+  Super Mario RPG last as long as in vgmtrans, over the first 15 seconds of each file. Most others are 1 tick off, because the driver starts notes up to
+  a tick late. In Super Mario RPG 110 of 541 voices could not be lined up, mostly in SPC files where the driver plays something else than the
+  sequence in memory, such as a sound effect.

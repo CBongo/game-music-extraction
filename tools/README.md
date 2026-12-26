@@ -7,6 +7,7 @@ root. Paths come from arguments; the usage is at the top of each file.
 |---|---|
 | Which songs does a vgmtrans change affect? | `vgmtrans_compare.py` |
 | Do our note lengths and vgmtrans's agree? | `vgmtrans_compare.py lengths` |
+| Does vgmtrans end the notes of an SPC file when the game's driver does (any SNES game)? | `spc_release_check.py` |
 | Make SPC files of Square's SNES songs from the ROM, to test vgmtrans or listen? | `snes_make_spc.py` |
 | What does this driver routine do, or where does this opcode's handler start (PSX)? | `psx_dis.py` |
 | What does a PSX song sound like with the game's own samples (MIDI, SF2, WAV)? | `akao_soundfonts.py` |
