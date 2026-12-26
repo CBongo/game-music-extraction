@@ -140,7 +140,7 @@ holds the master copy, so ask an agent for changes, or edit it there. Tell an ag
   1. `python -I tools/upstream-draft.py gme-8lo.10`
   2. Paste into a [new vgmtrans issue](https://github.com/vgmtrans/vgmtrans/issues/new).
 
-- [ ] **Open nine small pull requests to vgmtrans** (`gme-8lo.6.2` P2, asked 2026-12-25; ~10 minutes.) The branches
+- [ ] **Open ten small pull requests to vgmtrans** (`gme-8lo.6.2` P2, asked 2026-12-25; ~10 minutes.) The branches
   are pushed to your fork, one change each, on current upstream (checked 2026-12-25). For each row, run
   `python -I tools/upstream-draft.py` with its bead, open the link and paste.
 
@@ -155,11 +155,13 @@ holds the master copy, so ask an agent for changes, or edit it there. Tell an ag
   | 7 | `gme-1in` | [akao-signed-expression](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-signed-expression?expand=1) | 4 has a number |
   | 8 | `gme-8lo.6.2.7` | [akao-sample-set-regions](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-sample-set-regions?expand=1) |  |
   | 9 | `gme-8lo.6.4` | [akao-last-note-not-tie](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-last-note-not-tie?expand=1) |  |
+  | 10 | `gme-8lo.6.5` | [akao-note-release](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-note-release?expand=1) |  |
 
   - Numbers 3 and 6 are built on 1 and 5. Give an agent the number of the first one: it goes into the text of the third.
     Number 7 mentions number 4 the same way.
   - Number 8 is the most useful one, so consider opening it first: most FF8 songs lose instruments in current vgmtrans.
     Number 9 (added 2026-12-26) is one line and restores missing notes in 82 of 443 sequences, so it is a good second.
+    Number 10 (added 2026-12-26) changes the length of most notes in the FF8-era games, so expect questions about it.
 
 - [ ] **Decide what to do with vgmtrans PR #914** (`gme-4tn` P2; <https://github.com/vgmtrans/vgmtrans/pull/914>).
   A maintainer (sykhro) asked on 2026-07-05 whether sequences can't already be exported without a

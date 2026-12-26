@@ -6,6 +6,7 @@ root. Paths come from arguments; the usage is at the top of each file.
 | Question | Tool |
 |---|---|
 | Which songs does a vgmtrans change affect? | `vgmtrans_compare.py` |
+| Do our note lengths and vgmtrans's agree? | `vgmtrans_compare.py lengths` |
 | What does this driver routine do, or where does this opcode's handler start (PSX)? | `psx_dis.py` |
 | What does a PSX song sound like with the game's own samples (MIDI, SF2, WAV)? | `akao_soundfonts.py` |
 | Which PSX samples sound an octave (or more) from the written note? | `akao_octaves.py` |

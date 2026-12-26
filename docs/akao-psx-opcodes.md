@@ -71,10 +71,15 @@ following jumps and repeats. The note is held to its full length if a tie follow
 2 ticks early as usual. The `FD` rest does not clear it: the slur goes on after the rest, and only a note with an explicit
 length (`F0`-`FB`, `A2`, `DC`) is released early before it.
 
+The release counter is the length minus 2, set at FF8 `8001BC08`, FF9 `8005E55C`, CC `80053804` and Vagrant Story `8001AA38`
+(look-ahead `80019FC4`). The key is released when it reaches exactly 0, so a note or last tie of 1-2 ticks sounds until the
+next note, or until a rest, which releases the key at once (Vagrant Story `8001AB78`). `FE1A` turns the early release off;
+no song in the four games uses it. FM3.EXE, MENU.EXE and `SLUS_008.44` on a Square demo disc from 2000 contain the same code.
+
 Transpose does not affect notes in drum mode (`FE04`), because the note number selects a drum there.
 
 **Vagrant Story** (`SLUS_010.40`; length tables `8002F5A0` and `8002F600`, handler tables `800305E0` and `80030760`)
-was checked for `E0`-`E2`, `E4` and `FE06`-`FE1F`. `E4` is unused. It matches FF9 there except that `FE0C` (`8001B70C`) reads 1 operand, although
+was checked for `D0`, `E0`-`E2`, `E4` and `FE06`-`FE1F`. `D0` (`8001C380`) works in sound effects only. `E4` is unused. It matches FF9 there except that `FE0C` (`8001B70C`) reads 1 operand, although
 its length table says 0, and `FE1F` (`8001B20C`, 0 operands) ends the track if the game has set a flag.
 GME has no Vagrant Story configuration.
 
@@ -121,11 +126,13 @@ GME rounds SD3's fractions to the nearest semitone.
 ## Differences in vgmtrans (`gme-8lo.6.2`)
 
 Checked against upstream `8978a601` (2026-12-25) over 377 sequences from FF8, FF9, CC and Vagrant Story. The PSX
-differences are fixed on branches of the fork; the pull requests are on the child beads of `gme-8lo.6.2`, and on `gme-8lo.6.4`.
+differences are fixed on branches of the fork; the pull requests are on the child beads of `gme-8lo.6.2`, and on `gme-8lo.6.4`
+and `gme-8lo.6.5`.
 
 | Difference | Effect |
 |---|---|
 | `83`, the note B with length 4, is read as a tie. All five drivers test for `< 132` (`gme-8lo.6.4`) | 949 notes missing in 82 of 443 sequences, most of them in Vagrant Story |
+| Notes are never released early in versions 3.0 and up; in earlier ones the last note of a slur isn't (`gme-8lo.6.5`) | 2 ticks too long: 98% of the notes in FF8, 92% in CC, 89% in FF9, 2% in FF7 |
 | CC `FE0B` is treated as unimplemented and stops the track | CC `0x40` (Life - Faraway Promise): the track holding the tempo and time signature stops, so the MIDI has neither |
 | `FE09` lowers the loop level even when it doesn't jump | FF8 `0x52` (Mods de Chocobo): wrong notes after `FE09` in the two voices that use it |
 | Sequences are rejected if the word at header `+0x28` isn't zero | CC `0x14`, `0x15`, `0x28`, `0x46` and 22 of 169 Vagrant Story sequences don't load. The word is a track mask, always a subset of `+0x20` |
