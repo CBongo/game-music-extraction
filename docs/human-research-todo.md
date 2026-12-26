@@ -63,16 +63,6 @@ Paths below that are gitignored exist only on the owner's machine.
   - **Short on time?** `13` (6,683 notes), `33`, `37`, `1E`, `35` and `26` cover 87% of the notes.
   - **Why it matters:** nobody has named these samples, so they play as piano and the scores call them piano.
 
-- [ ] **Are these scores something you could put on a music stand?** (`gme-9rr`, asked 2026-12-24;
-  ~15 minutes.) Five PDFs in `akao/xml/review/` (gitignored, remade 2026-12-25): `06 Terra`,
-  `0C Little Sweet Cafe`, `0D Tell a Strange Tale`, `01 119 Fanfare`, `14 2.09 Waltz Suomi`. All drums
-  are now on one staff.
-  1. Is the rhythm spelled the way you would write it (triplets, ties, rests)?
-  2. Are the keys and clefs right?
-  3. Are the repeat signs where you expect them?
-  4. What would you fix first?
-  - **Why it matters:** this sets the order of the remaining work under `gme-9rr`.
-
 - [ ] **Does the FF6 organ sound an octave too high in our files?** (`gme-0r4.9.3`, asked 2026-12-25; ~5 minutes.) Compare
   "Dancing Mad 1" (song `3B`) in the game with its extracted MIDI. The organ sample measures an octave below the note we
   write, but that can be a low organ pipe sounding along with it. If ours is too high, `0x25` in `akao/ff3.yaml` needs `transpose: -1`.
@@ -157,3 +147,4 @@ Tell an agent when that happens, or when a maintainer comments.
 | Is the disc-input proposal posted to vgmtrans? | Yes, 2026-12-26, as [discussion 983](https://github.com/vgmtrans/vgmtrans/discussions/983). No answer from the maintainers yet: do not start `gme-8lo.3` or `gme-8lo.4` before there is one. | `gme-8lo.10` |
 | What should happen to vgmtrans PR #914? | Closed without merging on 2026-12-26. `vgmtrans-shell` already exports a lone AKAO sequence (`sequence export <index> <path>`), so do not propose that change again. | `gme-4tn` |
 | Are the small vgmtrans pull requests open? | Ten of twelve, since 2026-12-26: [984](https://github.com/vgmtrans/vgmtrans/pull/984) to 993, in this order: `gme-8lo.6.2.1`, `gme-8lo.6.2.2`, `gme-8lo.6.2.4`, `gme-8lo.6.2.5`, `gme-1in`, `gme-8lo.6.2.7`, `gme-8lo.6.4`, `gme-8lo.6.5`, `gme-8lo.6.3`, `gme-8lo.6.6`. | `gme-8lo.6.2` |
+| Are the scores something you could put on a music stand? | Mostly (2026-12-26): repeats and rhythm notation are good. To fix: octaves that look one too low (`gme-9rr.25`), a bass 8 clef for low bass lines (`gme-9rr.26`), staccato dots (`gme-9rr.27`), and D major for SoM `0D` (`gme-9rr.28`). Do not change FF6 `06` Terra to A-flat minor; G-sharp minor stays | `gme-9rr` |
