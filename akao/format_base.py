@@ -661,6 +661,7 @@ class SongMetadata:
     length: int = 0
     offset: Optional[int] = None
     file_path: Optional[str] = None  # ISO path or default_source_file path
+    disc: Optional[int] = None  # For a game on several discs (see `discs` in ff9.yaml)
     time_signature: Optional[str] = None  # Such as "3/4", for songs whose data doesn't have it
 
 

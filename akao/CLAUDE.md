@@ -118,6 +118,9 @@ cd akao
 python3 extract_akao.py ff9.yaml /path/to/ff9_disc1.bin
 ```
 
+FF9's songs are spread over four discs. `disc` in `ff9.yaml` says which one, the extractor recognizes a disc by the
+name of its executable (`discs`), and it extracts only that disc's songs. Run it once per disc to get all 113.
+
 ### Run with timing debug output
 Stderr shows the intro, loop and target times for each song (from `MidiGenerator.generate()`),
 plus warnings for unknown PSX opcodes and for PSX tracks that hit the iteration cap. For Pass 1 detail, read

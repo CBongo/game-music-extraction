@@ -190,404 +190,809 @@ midi_render:
   # Global velocity scaling (to reduce clipping or adjust overall loudness)
   # velocity_scale: 0.85
 
-# Songs - using file offsets in FF9.IMG
+# Which disc an image is: name of its executable -> disc number
+discs:
+  SLUS_012.51: 1
+  SLUS_012.95: 2
+  SLUS_012.96: 3
+  SLUS_012.97: 4
+
+# Songs - using file offsets in FF9.IMG, which differ between the discs. A song on several discs is the
+# same on each and is listed for the first one. Run the extractor on each disc to get all songs.
 songs:
   - id: 0x01
     title: "119 Fanfare"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0x4E80E0
     length: 0x1088
 
   - id: 0x02
     title: "122 Game Over"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xAC93018
     length: 0x978
 
   - id: 0x03
     title: "127 Frontier Village Dali"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xABDD018
     length: 0x1FE8
 
   - id: 0x04
     title: "117 Awakened Forest"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xAC20018
     length: 0x23B0
 
   - id: 0x07
     title: "118 Battle 1"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xAB9C818
     length: 0x2220
 
   - id: 0x08
     title: "110 Steiner's Theme"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xAD15818
     length: 0x1530
 
   - id: 0x09
     title: "105 Vivi's Theme"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xACD4018
     length: 0xF00
 
   - id: 0x0A
     title: "207 Quina's Theme"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xAD8E018
     length: 0xBC8
 
   - id: 0x0C
     title: "210 Freya's Theme"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB00D018
     length: 0xD18
 
   - id: 0x0D
     title: "208 Aloha de Chocobo"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xAEEA018
     length: 0x3B0
 
   - id: 0x0E
     title: "108 Decisive Action ~ Search for the Princess ~"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xAF8C018
     length: 0x1080
 
   - id: 0x0F
     title: "112 Stolen Eyes"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xAE70818
     length: 0xBE8
 
   - id: 0x10
     title: "107 Vamo' Alla Flamenco"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xAEC8818
     length: 0x4990
 
   - id: 0x11
     title: "113 Tonight"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xADEC818
     length: 0x9B8
 
   - id: 0x12
     title: "106 Feel My Blade"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xAE2E018
     length: 0x1DF8
 
   - id: 0x13
     title: "103 Battle Strategy Conference"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xAD54018
     length: 0x6E8
 
   - id: 0x15
     title: "116 Queen of the Abyss"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xAFCC818
     length: 0x638
 
   - id: 0x16
     title: "114 Your Warmth"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB065018
     length: 0x2E0
 
   - id: 0x17
     title: "115 Mistaken Love"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xAF49818
     length: 0x1F28
 
   - id: 0x18
     title: "131 Zidane's Theme"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB0BD018
     length: 0x3CF0
 
   - id: 0x19
     title: "121 Battle 2"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB101018
     length: 0x2168
 
   - id: 0x1C
     title: "202 One Danger Put Behind Us"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB185018
     length: 0x19A0
 
   - id: 0x1E
     title: "214 A Face Unforgotten"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB1C6818
     length: 0xB50
 
   - id: 0x1F
     title: "120 Memories of that Day"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB2CE818
     length: 0x870
 
   - id: 0x20
     title: "126 Ice Caverns"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB30E818
     length: 0xF30
 
   - id: 0x21
     title: "206 Qu's Marsh"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB28D018
     length: 0xCD8
 
   - id: 0x22
     title: "101 The Place I'll Return To Someday"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0x48881C
     length: 0x1288
 
   - id: 0x25
     title: "123 Run!"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB208018
     length: 0x2100
 
   - id: 0x26
     title: "109 Jesters of the Moon"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB24A818
     length: 0x1998
 
   - id: 0x27
     title: "212 Fairy Battle"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB350018
     length: 0x1718
 
   - id: 0x28
     title: "129 Reckless Steiner"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB38C818
     length: 0xA60
 
   - id: 0x2A
     title: "111 Prima Vista Band"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB3EE018
     length: 0xF78
 
   - id: 0x2B
     title: "321 Tetra Master"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0x43B498
     length: 0xCE0
 
   - id: 0x2C
     title: "128 Far Away in the Twilight"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB42F018
     length: 0x22D0
 
   - id: 0x2D
     title: "213 Burmecian Kingdom"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB46F818
     length: 0xC78
 
   - id: 0x2E
     title: "125 Crossing Those Hills"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB4B0818
     length: 0x1E50
 
   - id: 0x30
     title: "203 Lindblum"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB4F2018
     length: 0x1040
 
   - id: 0x35
     title: "901 Rufus' Welcoming Ceremony"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB534018
     length: 0x1190
 
   - id: 0x36
     title: "130 Limited Time"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB570018
     length: 0x448
 
   - id: 0x42
-    title: "322 A Transient Past"
+    title: "119 Fanfare (Other Version)"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB5CA818
     length: 0x1088
 
   - id: 0x43
     title: "215 Kuja's Theme"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB60B018
     length: 0x668
 
   - id: 0x44
     title: "902 Kuja's Theme (Variation)"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB64C018
     length: 0x888
 
   - id: 0x49
     title: "209 Ukulele de Chocobo"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0x4076C0
     length: 0x1578
 
   - id: 0x50
     title: "211 At the South Gate Border"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB6A4818
     length: 0x488
 
   - id: 0x53
     title: "205 Hunter's Chance"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB6E5818
     length: 0x2AC8
 
   - id: 0x54
     title: "401 The Airship, Hildagarde"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB728818
     length: 0x3060
 
   - id: 0x55
     title: "204 Song of Memories"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB78B018
     length: 0x900
 
   - id: 0x56
     title: "903 Garnet's Song"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB7EB018
     length: 0x2E0
 
   - id: 0x5C
     title: "216 The Sword of Doubt"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB82C018
     length: 0xAD0
 
   - id: 0x5F
     title: "309 Ruins of Madain Sari"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB860818
     length: 0x1900
 
   - id: 0x62
     title: "201 Cid's Theme"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB8A2018
     length: 0x1050
 
   - id: 0x68
-    title: "316 Moogle's Theme"
+    title: "Silent Placeholder"  # Four muted notes
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB8AC018
     length: 0x70
 
   - id: 0x69
-    title: "408 Pandemonium, the Castle Frozen in Time"
+    title: "110 Steiner's Theme (Other Version)"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB907818
     length: 0x1530
 
   - id: 0x6B
     title: "314 We Are Thieves!"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB93C818
     length: 0xA68
 
   - id: 0x6E
     title: "132 Black Waltz"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB97A818
     length: 0x710
 
   - id: 0x76
     title: "411 The Evil Mist's Rebirth"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB144018
     length: 0x1458
 
   - id: 0x78
-    title: "423 Prelude"
+    title: "107 Vamo' Alla Flamenco (Other Version)"
+    disc: 1
     file_path: "/FF9.IMG"
     offset: 0xB5B1018
     length: 0x4988
 
-# Not on disc 1; their offsets are unknown. Move them to the song list when found
-# (the ID is the 16-bit value at +4 of the AKAO header).
-songs_on_other_discs:
-  - {id: 0x05, title: "410 Passing Sorrow"}
-  - {id: 0x06, title: "312 Amarant's Theme"}
-  - {id: 0x0B, title: "220 Garnet's Theme"}
-  - {id: 0x1A, title: "320 Oeilvert"}
-  - {id: 0x1B, title: "218 Theme of the Tantalus"}
-  - {id: 0x1D, title: "409 You're Not Alone!"}
-  - {id: 0x2F, title: "316 Moogle's Theme"}
-  - {id: 0x31, title: "303 Fossil Roo"}
-  - {id: 0x32, title: "223 Cleyra Settlement"}
-  - {id: 0x33, title: "310 Walls of the Sacred Beasts"}
-  - {id: 0x34, title: "306 Unfathomed Reminiscence"}
-  - {id: 0x37, title: "305 Black Mage's Village"}
-  - {id: 0x38, title: "224 Eternal Harvest"}
-  - {id: 0x39, title: "408 Pandemonium, the Castle Frozen in Time"}
-  - {id: 0x3A, title: "217 Sleepless City Treno"}
-  - {id: 0x3B, title: "323 The Sneaky Frog and the Scoundrel"}
-  - {id: 0x3C, title: "407 Bran Bal, the Soulless Village"}
-  - {id: 0x3D, title: "308 Eiko's Theme"}
-  - {id: 0x3E, title: "225 Grieve for the Skies"}
-  - {id: 0x3F, title: "304 Mountain Pass - Conde Petie"}
-  - {id: 0x40, title: "221 Gargan Roo"}
-  - {id: 0x41, title: "222 Cleyra's Trunk"}
-  - {id: 0x45, title: "219 Immoral Melody"}
-  - {id: 0x46, title: "313 Footsteps of Desire"}
-  - {id: 0x47, title: "301 Ambush Attack"}
-  - {id: 0x48, title: "307 Ceremony for the Gods"}
-  - {id: 0x4A, title: "404 The Four Medallions"}
-  - {id: 0x4C, title: "403 Ipsen's Heritage"}
-  - {id: 0x4E, title: "322 A Transient Past"}
-  - {id: 0x4F, title: "905 Song of Memories (Alternate)"}
-  - {id: 0x51, title: "311 Iifa Tree"}
-  - {id: 0x52, title: "325 Gurugu Volcano"}
-  - {id: 0x58, title: "414 Crystal World"}
-  - {id: 0x59, title: "318 The Chosen Summoner"}
-  - {id: 0x5A, title: "317 Protecting my Devotion"}
-  - {id: 0x5B, title: "302 Loss of Me"}
-  - {id: 0x5D, title: "319 Keeper of Time"}
-  - {id: 0x5E, title: "402 Secret Library Daguerreo"}
-  - {id: 0x60, title: "406 Terra"}
-  - {id: 0x61, title: "413 Place of Memory"}
-  - {id: 0x63, title: "415 Dark Messenger"}
-  - {id: 0x67, title: "904 Garnet's Song 2"}
-  - {id: 0x6D, title: "226 Extraction"}
-  - {id: 0x6F, title: "417 Bittersweet Romance"}
-  - {id: 0x70, title: "419 I Want to Be Your Canary"}
-  - {id: 0x71, title: "420 Two Hearts Not Captured"}
-  - {id: 0x72, title: "324 Esto Gaza"}
-  - {id: 0x73, title: "326 The Heart of Melting Magic"}
-  - {id: 0x74, title: "418 Hidden Lips"}
-  - {id: 0x75, title: "315 Slew of Love Letters"}
-  - {id: 0x77, title: "405 Successive Battles"}
-  - {id: 0x79, title: "423 Prelude"}
-  - {id: 0x7A, title: "908 Doga and Une"}
-  - {id: 0x7B, title: "412 Assault of the White Dragons"}
+  # Disc 2
+
+  - id: 0x06
+    title: "312 Amarant's Theme"
+    disc: 2
+    file_path: "/FF9.IMG"
+    offset: 0xE4AF018
+    length: 0x12C8
+
+  - id: 0x0B
+    title: "220 Garnet's Theme"
+    disc: 2
+    file_path: "/FF9.IMG"
+    offset: 0xE6FC818
+    length: 0xC70
+
+  - id: 0x1D
+    title: "409 You're Not Alone!"
+    disc: 2
+    file_path: "/FF9.IMG"
+    offset: 0xE842818
+    length: 0xEC0
+
+  - id: 0x31
+    title: "303 Fossil Roo"
+    disc: 2
+    file_path: "/FF9.IMG"
+    offset: 0xEC57818
+    length: 0x5C10
+
+  - id: 0x32
+    title: "223 Cleyra Settlement"
+    disc: 2
+    file_path: "/FF9.IMG"
+    offset: 0xEC9C818
+    length: 0x3F8
+
+  - id: 0x33
+    title: "310 Walls of the Sacred Beasts"
+    disc: 2
+    file_path: "/FF9.IMG"
+    offset: 0xECDC018
+    length: 0xB90
+
+  - id: 0x34
+    title: "306 Unfathomed Reminiscence"
+    disc: 2
+    file_path: "/FF9.IMG"
+    offset: 0xEB4C818
+    length: 0xB68
+
+  - id: 0x37
+    title: "305 Black Mage's Village"
+    disc: 2
+    file_path: "/FF9.IMG"
+    offset: 0xED1C018
+    length: 0xD88
+
+  - id: 0x38
+    title: "224 Eternal Harvest"
+    disc: 2
+    file_path: "/FF9.IMG"
+    offset: 0xED75018
+    length: 0x1C30
+
+  - id: 0x3A
+    title: "217 Sleepless City Treno"
+    disc: 2
+    file_path: "/FF9.IMG"
+    offset: 0xEDB7818
+    length: 0x9F0
+
+  - id: 0x3D
+    title: "308 Eiko's Theme"
+    disc: 2
+    file_path: "/FF9.IMG"
+    offset: 0xEDF8818
+    length: 0x2560
+
+  - id: 0x3E
+    title: "225 Grieve for the Skies"
+    disc: 2
+    file_path: "/FF9.IMG"
+    offset: 0xEE3B818
+    length: 0x5A8
+
+  - id: 0x3F
+    title: "304 Mountain Pass - Conde Petie"
+    disc: 2
+    file_path: "/FF9.IMG"
+    offset: 0xEE73818
+    length: 0xC88
+
+  - id: 0x40
+    title: "221 Gargan Roo"
+    disc: 2
+    file_path: "/FF9.IMG"
+    offset: 0xEEB4018
+    length: 0x9E0
+
+  - id: 0x41
+    title: "222 Cleyra's Trunk"
+    disc: 2
+    file_path: "/FF9.IMG"
+    offset: 0xEEF4018
+    length: 0xE00
+
+  - id: 0x45
+    title: "219 Immoral Melody"
+    disc: 2
+    file_path: "/FF9.IMG"
+    offset: 0xEF54818
+    length: 0x26B0
+
+  - id: 0x46
+    title: "313 Footsteps of Desire"
+    disc: 2
+    file_path: "/FF9.IMG"
+    offset: 0xF031018
+    length: 0xC90
+
+  - id: 0x47
+    title: "301 Ambush Attack"
+    disc: 2
+    file_path: "/FF9.IMG"
+    offset: 0xF072818
+    length: 0x1AE8
+
+  - id: 0x48
+    title: "307 Ceremony for the Gods"
+    disc: 2
+    file_path: "/FF9.IMG"
+    offset: 0xF0D2818
+    length: 0x5A0
+
+  - id: 0x4F
+    title: "905 Song of Memories (Alternate)"
+    disc: 2
+    file_path: "/FF9.IMG"
+    offset: 0xF15C018
+    length: 0xAA8
+
+  - id: 0x51
+    title: "311 Iifa Tree"
+    disc: 2
+    file_path: "/FF9.IMG"
+    offset: 0xF1D8018
+    length: 0xC98
+
+  - id: 0x5B
+    title: "302 Loss of Me"
+    disc: 2
+    file_path: "/FF9.IMG"
+    offset: 0xF31B018
+    length: 0x580
+
+  - id: 0x67
+    title: "904 Garnet's Song 2"
+    disc: 2
+    file_path: "/FF9.IMG"
+    offset: 0xEBD1018
+    length: 0x338
+
+  - id: 0x6D
+    title: "226 Extraction"
+    disc: 2
+    file_path: "/FF9.IMG"
+    offset: 0xE5E0818
+    length: 0x578
+
+  # Disc 3
+
+  - id: 0x05
+    title: "410 Passing Sorrow"
+    disc: 3
+    file_path: "/FF9.IMG"
+    offset: 0x101F5018
+    length: 0x1030
+
+  - id: 0x1A
+    title: "320 Oeilvert"
+    disc: 3
+    file_path: "/FF9.IMG"
+    offset: 0x10503018
+    length: 0x988
+
+  - id: 0x1B
+    title: "218 Theme of the Tantalus"
+    disc: 3
+    file_path: "/FF9.IMG"
+    offset: 0x10542018
+    length: 0x10B8
+
+  - id: 0x2F
+    title: "316 Moogle's Theme"
+    disc: 3
+    file_path: "/FF9.IMG"
+    offset: 0x1090A018
+    length: 0xE20
+
+  - id: 0x39
+    title: "408 Pandemonium, the Castle Frozen in Time"
+    disc: 3
+    file_path: "/FF9.IMG"
+    offset: 0x10AD5818
+    length: 0x418
+
+  - id: 0x3B
+    title: "323 The Sneaky Frog and the Scoundrel"
+    disc: 3
+    file_path: "/FF9.IMG"
+    offset: 0x10B49818
+    length: 0x11F0
+
+  - id: 0x3C
+    title: "407 Bran Bal, the Soulless Village"
+    disc: 3
+    file_path: "/FF9.IMG"
+    offset: 0x10B91018
+    length: 0xB58
+
+  - id: 0x4A
+    title: "404 The Four Medallions"
+    disc: 3
+    file_path: "/FF9.IMG"
+    offset: 0x10E68818
+    length: 0x16B8
+
+  - id: 0x4C
+    title: "403 Ipsen's Heritage"
+    disc: 3
+    file_path: "/FF9.IMG"
+    offset: 0x10EBF818
+    length: 0x968
+
+  - id: 0x4E
+    title: "322 A Transient Past"
+    disc: 3
+    file_path: "/FF9.IMG"
+    offset: 0x10EFF818
+    length: 0xD00
+
+  - id: 0x52
+    title: "325 Gurugu Volcano"
+    disc: 3
+    file_path: "/FF9.IMG"
+    offset: 0x11026018
+    length: 0x1140
+
+  - id: 0x59
+    title: "318 The Chosen Summoner"
+    disc: 3
+    file_path: "/FF9.IMG"
+    offset: 0x111E6018
+    length: 0x310
+
+  - id: 0x5A
+    title: "317 Protecting my Devotion"
+    disc: 3
+    file_path: "/FF9.IMG"
+    offset: 0x11226018
+    length: 0x1770
+
+  - id: 0x5D
+    title: "319 Keeper of Time"
+    disc: 3
+    file_path: "/FF9.IMG"
+    offset: 0x111A7018
+    length: 0x560
+
+  - id: 0x5E
+    title: "402 Secret Library Daguerreo"
+    disc: 3
+    file_path: "/FF9.IMG"
+    offset: 0x11268018
+    length: 0x8B0
+
+  - id: 0x60
+    title: "406 Terra"
+    disc: 3
+    file_path: "/FF9.IMG"
+    offset: 0x112E6018
+    length: 0xA08
+
+  - id: 0x6A
+    title: "308 Eiko's Theme (Other Version)"  # Shares most of its melody with 3D
+    disc: 3
+    file_path: "/FF9.IMG"
+    offset: 0x113A5818
+    length: 0x1C90
+
+  - id: 0x72
+    title: "324 Esto Gaza"
+    disc: 3
+    file_path: "/FF9.IMG"
+    offset: 0x11423818
+    length: 0x2130
+
+  - id: 0x73
+    title: "326 The Heart of Melting Magic"
+    disc: 3
+    file_path: "/FF9.IMG"
+    offset: 0x11466818
+    length: 0x588
+
+  - id: 0x75
+    title: "315 Slew of Love Letters"
+    disc: 3
+    file_path: "/FF9.IMG"
+    offset: 0x113E7818
+    length: 0xCB8
+
+  - id: 0x77
+    title: "405 Successive Battles"
+    disc: 3
+    file_path: "/FF9.IMG"
+    offset: 0x108CB818
+    length: 0x18F8
+
+  # Disc 4
+
+  - id: 0x58
+    title: "414 Crystal World"
+    disc: 4
+    file_path: "/FF9.IMG"
+    offset: 0xB91A018
+    length: 0x1418
+
+  - id: 0x61
+    title: "413 Place of Memory"
+    disc: 4
+    file_path: "/FF9.IMG"
+    offset: 0xB9F0818
+    length: 0x1178
+
+  - id: 0x63
+    title: "415 Dark Messenger"
+    disc: 4
+    file_path: "/FF9.IMG"
+    offset: 0xBA7E818
+    length: 0x3F78
+
+  - id: 0x66
+    title: "Unidentified 66"  # Only on disc 4; not yet recognized
+    disc: 4
+    file_path: "/FF9.IMG"
+    offset: 0xB447018
+    length: 0x3380
+
+  - id: 0x6F
+    title: "417 Bittersweet Romance"
+    disc: 4
+    file_path: "/FF9.IMG"
+    offset: 0xBB52018
+    length: 0xC18
+
+  - id: 0x70
+    title: "419 I Want to Be Your Canary"
+    disc: 4
+    file_path: "/FF9.IMG"
+    offset: 0xBBB3818
+    length: 0x1840
+
+  - id: 0x71
+    title: "420 Two Hearts Not Captured"
+    disc: 4
+    file_path: "/FF9.IMG"
+    offset: 0xBAEC018
+    length: 0xDF8
+
+  - id: 0x74
+    title: "418 Hidden Lips"
+    disc: 4
+    file_path: "/FF9.IMG"
+    offset: 0xB174818
+    length: 0xDC8
+
+  - id: 0x79
+    title: "423 Prelude"
+    disc: 4
+    file_path: "/FF9.IMG"
+    offset: 0x635020
+    length: 0xD90
+
+  - id: 0x7A
+    title: "908 Doga and Une"
+    disc: 4
+    file_path: "/FF9.IMG"
+    offset: 0xBC94818
+    length: 0x490
+
+  - id: 0x7B
+    title: "412 Assault of the White Dragons"
+    disc: 4
+    file_path: "/FF9.IMG"
+    offset: 0xBC57018
+    length: 0x2588

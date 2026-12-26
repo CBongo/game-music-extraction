@@ -86,6 +86,10 @@ Paths below that are gitignored exist only on the owner's machine.
 
 ## 2. Things you know and the data doesn't
 
+- [ ] **Which song is FF9 `66`?** (`gme-9rr.13`, asked 2026-12-25; ~2 minutes.) It is only on disc 4, and it is not in your
+  old list. Play `akao/mid/review/66 Unidentified 66.mid` (piano sounds, 120 bpm, about 1:36) and name it. The unused
+  soundtrack numbers are 102, 104, 124, 416, 421, 422, 424, 906, 907, 909 and 910.
+
 - [ ] **Are these SNES songs really in three?** (`gme-9rr.4` P2, asked 2026-12-25.) SNES song data has
   no time signatures. An estimate set these to 3/4, or 6/8 where marked; all others are written in 4/4.
   On PSX songs, which state their metre, it made no wrong call but missed 3 of 22. Choosing between 3/4
@@ -101,11 +105,6 @@ Paths below that are gitignored exist only on the owner's machine.
   - Which are wrong, which songs are missing (5/4 and 7/8 were not looked for), and which start with a pickup?
 
 ## 3. Files only you have
-
-- [ ] **Do you have FF9 discs 2-4?** (`gme-9rr.13` P2, asked 2026-12-25.) Disc 1 holds only 57 of the 111
-  songs that were listed. The other 54, including "Terra", "You're Not Alone!" and "Dark Messenger",
-  were set up to extract a different song under their title, so they have been taken out. Put the images in
-  `psx/ff9/` in your image folder (`GME_IMAGE_PATH`). Any file you got for those 54 from this extractor holds the wrong song.
 
 - [ ] **Is there an FF7 disc image?** (Asked 2026-12-24.) None was found on this machine, so FF7 is the
   one AKAO game with no checks at all, and changes to shared code go into it untested. Put it at
@@ -168,4 +167,4 @@ holds the master copy, so ask an agent for changes, or edit it there. Tell an ag
 
 | question | answer | bead |
 |---|---|---|
-| *(none yet)* | | |
+| Do you have FF9 discs 2-4? | Yes. All 54 missing songs were found on them, plus two that were not listed (`66`, `6A`). Files made before 2026-12-25 for the 54 songs, and for `42`, `68`, `69` and `78`, have the wrong title: do not use them. | `gme-9rr.13` |

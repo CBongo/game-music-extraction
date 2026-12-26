@@ -42,6 +42,7 @@ class SequenceExtractor:
         self.patch_based_tracks = patch_based_tracks  # Organize by patch instead of sequence track
 
         # Initialize file handle cache first
+        self.disc: Optional[int] = None  # Number of this disc, if the config lists several
         self._exe_file_handle = None  # Will hold open file handle for executable
         self._img_file_cache = {}  # Cache of open file handles for large IMG files
 
@@ -168,6 +169,7 @@ class SequenceExtractor:
 
         exe_path = boot_match.group(1).replace('\\', '/')
         print(f"Found PSX executable: {exe_path}")
+        self.disc = self.config.get('discs', {}).get(exe_path.upper())
 
         # Read the executable (add leading / and ensure ;1 version)
         exe_iso_path = '/' + exe_path
@@ -526,6 +528,15 @@ class SequenceExtractor:
             if not songs:
                 print(f"WARNING: Song ID {song_id_filter:02X} not found in config")
                 return
+
+        # Offsets are only valid on their own disc
+        if 'discs' in self.config:
+            if self.disc is None:
+                raise ValueError("This image is none of the discs listed in the config")
+            elsewhere = sorted({s.disc for s in songs if s.disc != self.disc})
+            songs = [s for s in songs if s.disc == self.disc]
+            print(f"Disc {self.disc}: {len(songs)} songs (others are on disc {', '.join(map(str, elsewhere))})"
+                  if elsewhere else f"Disc {self.disc}: {len(songs)} songs")
 
         # Create output directories
         text_dir = Path('txt')
