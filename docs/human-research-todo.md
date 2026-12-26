@@ -46,6 +46,14 @@ Paths below that are gitignored exist only on the owner's machine.
     the game?
   - On number 4: FluidSynth is one player that ignores the ports.
 
+- [ ] **Do the scores read better now?** (`gme-9rr`, asked 2026-12-26; ~10 minutes.) Six PDFs are in
+  `akao/xml/review/2026-12-26/` (gitignored), made after your first review.
+  - FF6 "Serpent Trench" and FF4 "Moon", before and after: are the staccato dots right, or were some notes better left short?
+  - "Tell a Strange Tale", now in D major: is the flute in a range you could play?
+  - Chrono Cross "Home Village Arni": do the octaves look right? They are measured from the samples, and a third of the
+    notes in Chrono Cross moved by one octave.
+  - Low basses have a bass clef with an 8 below. Is that used too often, or not often enough?
+
 - [ ] **What instruments are these?** (`gme-9rr.10` P2, asked 2026-12-25; ~5 minutes per page.) Open
   `instruments_ff9.html`, `instruments_ff8.html` and `instruments_chrono_cross.html` in
   `akao/mid/review/` (gitignored). They hold the samples of FF9 "Battle 1", FF8 "Force Your Way" and

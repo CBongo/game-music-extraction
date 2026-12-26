@@ -27,7 +27,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(REPO), str(REPO / "tools"), str(REPO / "akao")]
 
 import yaml  # noqa: E402
-from akao_octaves import ATTACK, PERIOD, WINDOW, find_period  # noqa: E402
+from akao_octaves import ATTACK, PERIOD, WINDOW, find_octave  # noqa: E402
 from ff6_driver_check import compare, extracted  # noqa: E402
 from format_base import GM_INSTRUMENTS  # noqa: E402
 from instrument_analysis.snes_sequence import read_trace  # noqa: E402
@@ -90,17 +90,6 @@ def scan(game: str, config: str, rom: Path, traces: Path, spcs: Path, song: int)
     return used
 
 
-def odd_share(signal: list, period: float) -> float:
-    """The part of the sound that only fits this period, not half of it: the odd harmonics' share of the power."""
-    size = int(int(len(signal) / period) * period)
-    window = [value * (0.5 - 0.5 * math.cos(2 * math.pi * i / size)) for i, value in enumerate(signal[:size])]
-    power = [0.0, 0.0]
-    for harmonic in range(1, min(12, int(period / 2)) + 1):
-        turn = 2 * math.pi * harmonic / period
-        power[harmonic % 2] += abs(sum(v * complex(math.cos(turn * i), math.sin(turn * i)) for i, v in enumerate(window))) ** 2
-    return power[1] / (sum(power) or 1)
-
-
 def measure(item: tuple) -> tuple[float | None, int, float]:
     """Semitones between the note we write and the sound, or None without a clear pitch, how many notes agree, and odd_share()."""
     (_, (data, loop)), notes = item
@@ -127,14 +116,8 @@ def measure(item: tuple) -> tuple[float | None, int, float]:
         signal.append(pcm[index] + (after - pcm[index]) * (at - index))
     if len(signal) < PERIOD * 16 + 4:
         return None, agree, 0
-    period = find_period(signal)
-    if not period:
-        return None, agree, 0
-    odd = odd_share(signal, period)
-    while odd < 0.01 and period > 4:  # find_period() doesn't look for shorter waves than PERIOD / 8
-        period /= 2
-        odd = odd_share(signal, period)
-    return 12 * math.log2(PERIOD / period), agree, odd
+    offset, odd = find_octave(signal)
+    return offset, agree, odd
 
 
 def main() -> None:

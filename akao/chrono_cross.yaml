@@ -2,6 +2,7 @@ game: "Chrono Cross"
 format: "akao_newstyle"
 console_type: "psx"
 instrument_file: "chrono_cross_instruments.yaml"  # See label_instruments.py
+octave_file: "chrono_cross_octaves.yaml"  # See tools/akao_octaves.py
 
 # ROM table locations (PSX RAM addresses)
 # The script will automatically convert these to file offsets

@@ -2,6 +2,7 @@ game: "Final Fantasy VIII"
 format: "akao_newstyle"
 console_type: "psx"
 instrument_file: "ff8_instruments.yaml"  # See label_instruments.py
+octave_file: "ff8_octaves.yaml"  # See tools/akao_octaves.py
 
 # Default source file within the ISO
 default_source_file: "/FF8DISC1.IMG"

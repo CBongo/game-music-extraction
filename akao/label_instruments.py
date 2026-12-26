@@ -164,20 +164,20 @@ def used_samples(extractor: SequenceExtractor, song: SongMetadata) -> Tuple[int,
     structure = extractor.analyze_song_structure(track_data)
     length = structure['longest_intro_time'] + structure['longest_loop_time']
     used: Dict[Tuple, Counter] = defaultdict(Counter)
-    find = handler._find_sample  # type: ignore[attr-defined]
+    find_gm = handler._gm_instrument  # type: ignore[attr-defined]
 
     def record(header, state, key):
-        sample = find(header, state, key)
+        sample = handler._find_sample(header, state, key)  # type: ignore[attr-defined]
         if sample is not None:
             used[state.percussion_mode, key if state.percussion_mode else state.instrument][sample, key] += 1
-        return sample
+        return find_gm(header, state, key)
 
-    handler._find_sample = record  # type: ignore[attr-defined]
+    handler._gm_instrument = record  # type: ignore[attr-defined]
     try:
         for voice in track_data['tracks']:
             handler._parse_track_pass2(track_data, voice, length)
     finally:
-        handler._find_sample = find  # type: ignore[attr-defined]
+        handler._gm_instrument = find_gm  # type: ignore[attr-defined]
     return track_data['header'], used
 
 

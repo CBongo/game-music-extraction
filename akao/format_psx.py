@@ -306,6 +306,10 @@ class AKAOBase(SequenceFormat):
         """
         return -max(1, key) if state.percussion_mode else 0
 
+    def _octaves_above_key(self, header: Dict, state: Pass2State, key: int) -> int:
+        """Octaves by which a melodic note sounds above the game's key (below if negative)."""
+        return 0
+
     def _parse_track_pass2(self, all_track_data: Dict, start_voice_num: int,
                           target_loop_time: int = 0) -> List[Dict]:
         """Pass 2: Expand IR events with loop execution to generate MIDI events.
@@ -477,7 +481,8 @@ class AKAOBase(SequenceFormat):
                     'written_duration': midi_dur,  # Full length, for notation
                     'percussion': gm_instrument < 0,
                     'program': state.program,
-                    'note': -gm_instrument if gm_instrument < 0 else key,
+                    'note': -gm_instrument if gm_instrument < 0 else
+                    max(0, min(127, key + 12 * self._octaves_above_key(all_track_data['header'], state, key))),
                     'velocity': 0,  # Set by advance()
                 }
                 state.midi_events.append(note)
@@ -825,6 +830,12 @@ class AKAONewStyle(AKAOBase):
             with open(Path(__file__).with_name(config['instrument_file']), encoding='utf-8') as f:
                 self.gm_instruments = yaml.safe_load(f)
 
+        # Sample set -> sample -> octaves by which it sounds above the game's key
+        self.sample_octaves: Dict[int, Dict[int, int]] = {}
+        if 'octave_file' in config:
+            with open(Path(__file__).with_name(config['octave_file']), encoding='utf-8') as f:
+                self.sample_octaves = yaml.safe_load(f)
+
         # Build opcode dispatch table from config
         self.opcode_dispatch = self._build_opcode_dispatch()
 
@@ -871,6 +882,10 @@ class AKAONewStyle(AKAOBase):
         if state.percussion_mode and (gm is None or gm >= 0):
             return -max(1, key)  # FF8 and FF9 drum keys mostly follow GM
         return gm or 0
+
+    def _octaves_above_key(self, header: Dict, state: Pass2State, key: int) -> int:
+        """Octaves by which a melodic note sounds above the game's key (see AKAOBase)."""
+        return self.sample_octaves.get(header['sample_set'], {}).get(self._find_sample(header, state, key), 0)
 
     def _find_sample(self, header: Dict, state: Pass2State, key: int) -> Optional[int]:
         """Find the sample that plays a note, numbered within the song's sample set."""

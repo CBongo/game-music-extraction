@@ -51,9 +51,16 @@ Measured pitch against the written note, for all melodic samples, as a share of 
 | no clear pitch | 5% | 0.4% | 3% |
 
 Measuring other parts of the sound moves the octave-low share by up to 2 points. "Something else" is
-two octaves off, or an odd interval that may be a wrong measurement. Scores and MIDI files show the game's
-key, so many CC parts are written an octave above what sounds. This is not corrected yet. `--list -12` lists the
+two octaves off, or an odd interval that may be a wrong measurement. `--list -12` lists the
 samples that sound an octave low, with the songs that use them.
+
+Scores and MIDI files show the octave that sounds. `akao/*_octaves.yaml`, written by `tools/akao_octaves.py --write`, lists
+the samples to move: 77 in FF8, 131 in FF9 and 328 in CC (2026-12-26). The `.ir` files keep the game's key. Not moved:
+
+- samples two or three octaves off (FF8 11 samples, FF9 9, CC 21). Most rest on one song each, and some would put a part
+  where nobody could play it
+- samples whose low octave is weak (an organ with a quiet low pipe, a guitar chord), and moves out of the range E1 to C7
+- FF7, which has not been measured
 
 ## Voices that double another voice
 

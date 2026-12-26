@@ -1,10 +1,16 @@
 """Measure how far PSX AKAO samples sound from the written note, in semitones (gme-9rr.14).
 
-    python tools/akao_octaves.py CONFIG IMAGE [--top N] [--list SEMITONES]
+    python tools/akao_octaves.py CONFIG IMAGE [--top N] [--list SEMITONES] [--write FILE] [--more-discs IMAGE ...]
 
 CONFIG is akao/ff8.yaml, ff9.yaml or chrono_cross.yaml. Drums are left out. The offset belongs to the sample,
 whatever key plays it, so each sample is measured once and weighted by the notes that use it in all songs.
 --top keeps only the most used samples. --list -12 also lists the samples that sound an octave low.
+--write saves the octaves by which to move the notes of each sample, for the extractor (akao/GAME_octaves.yaml). A sample
+that sounds lower than written is only moved if the odd harmonics of the lower note have 30% of the power: an organ with a
+quiet low pipe, or a guitar chord, also repeats an octave below the note you would write. All samples of a key split
+instrument move together. Moves of more than one octave, or out of the range E1 to C7, are left out: most rest on one song,
+and some put a part where nobody could play it.
+--more-discs names the other discs of FF9, for their songs. The samples are all on the first.
 """
 
 import argparse
@@ -16,7 +22,8 @@ from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from operator import mul
 from pathlib import Path
-from typing import Dict, List, Optional
+from statistics import median_low as median
+from typing import Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'akao'))
 from extractor import SequenceExtractor
@@ -27,6 +34,8 @@ PERIOD = 64  # Steps per cycle of the written note, after resampling
 WINDOW = 4096
 ATTACK = 0.05  # Seconds to skip
 KEY = 60
+LOW_SHARE = 0.3  # See --write
+RANGE = range(28, 97)  # Low E of a bass to C7
 
 
 def find_period(signal: List[float]) -> Optional[float]:
@@ -55,8 +64,31 @@ def find_period(signal: List[float]) -> Optional[float]:
     return lag + (0.5 * (left - right) / curve if curve else 0)
 
 
-def measure(sample: Dict) -> Optional[int]:
-    """Measure the semitones between the written note and the sound, or None if it has no clear pitch."""
+def odd_share(signal: List[float], period: float) -> float:
+    """The part of the sound that only fits this period, not half of it: the odd harmonics' share of the power."""
+    size = int(int(len(signal) / period) * period)
+    window = [value * (0.5 - 0.5 * math.cos(2 * math.pi * i / size)) for i, value in enumerate(signal[:size])]
+    power = [0.0, 0.0]
+    for harmonic in range(1, min(12, int(period / 2)) + 1):
+        turn = 2 * math.pi * harmonic / period
+        power[harmonic % 2] += abs(sum(v * complex(math.cos(turn * i), math.sin(turn * i)) for i, v in enumerate(window))) ** 2
+    return power[1] / (sum(power) or 1)
+
+
+def find_octave(signal: List[float]) -> Tuple[Optional[float], float]:
+    """Semitones between the written note and the sound, or None if it has no clear pitch, and odd_share()."""
+    period = find_period(signal)
+    if not period:
+        return None, 0
+    odd = odd_share(signal, period)
+    while odd < 0.01 and period > 4:  # find_period() doesn't look for shorter waves than PERIOD / 8
+        period /= 2
+        odd = odd_share(signal, period)
+    return 12 * math.log2(PERIOD / period), odd
+
+
+def measure(sample: Dict) -> Tuple[Optional[int], float]:
+    """Measure the whole semitones between the written note and the sound, and odd_share()."""
     rate = 44100 * sample['tune'] * 2 ** ((KEY - sample['unity']) / 12)
     step = rate / (440 * 2 ** ((KEY - 69) / 12)) / PERIOD
     looped = sample['data'][-15] & 2 and 0 <= sample['loop'] < len(sample['data'])
@@ -75,9 +107,40 @@ def measure(sample: Dict) -> Optional[int]:
         following = pcm[index + 1] if index + 1 < len(pcm) else pcm[min(loop, len(pcm) - 1)]
         signal.append(pcm[index] + (following - pcm[index]) * (pos - index))
     if len(signal) < WINDOW // 2:
-        return None
-    period = find_period(signal)
-    return round(12 * math.log2(PERIOD / period)) if period else None
+        return None, 0
+    offset, odd = find_octave(signal)
+    return None if offset is None else round(offset), odd
+
+
+def octaves_to_move(offset: Optional[int], odd: float) -> int:
+    """Octaves by which to move the notes of a sample."""
+    if offset not in (-12, 12) or (offset < 0 and odd < LOW_SHARE):
+        return 0
+    return offset // 12
+
+
+def write_octaves(path: Path, game: str, instruments: Dict, measured: Dict) -> None:
+    """Save sample set -> sample -> octaves. Instruments are (set, split, number) -> Counter of (sample, name, key)."""
+    votes: Dict[Tuple[int, int], Counter] = defaultdict(Counter)
+    for (sample_set, _, _), used in instruments.items():
+        octaves: Counter = Counter()
+        for (_, name, _), count in used.items():
+            octaves[octaves_to_move(*measured[name])] += count
+        move = octaves.most_common(1)[0][0]
+        keys = [key for (_, _, key), count in used.items() for _ in range(count)]
+        if median(keys) + 12 * move not in RANGE:
+            move = 0
+        for (number, _, _), count in used.items():
+            votes[sample_set, number][move] += count
+    table: Dict[int, Dict[int, int]] = defaultdict(dict)
+    for (sample_set, number), counts in sorted(votes.items()):
+        if counts.most_common(1)[0][0]:
+            table[sample_set][number] = counts.most_common(1)[0][0]
+    lines = [f'# {game}: sample set -> sample -> octaves by which its notes sound higher than the game writes them.',
+             '# Written by tools/akao_octaves.py --write; see docs/akao-psx-instruments.md']
+    lines += [f'{sample_set}: {{{", ".join(f"{n}: {o}" for n, o in samples.items())}}}' for sample_set, samples in table.items()]
+    path.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+    print(f'{sum(map(len, table.values()))} samples in {len(table)} sets written to {path}')
 
 
 def main() -> None:
@@ -86,32 +149,42 @@ def main() -> None:
     parser.add_argument('image', type=Path)
     parser.add_argument('--top', type=int, metavar='N')
     parser.add_argument('--list', type=int, metavar='SEMITONES')
+    parser.add_argument('--more-discs', type=Path, nargs='*', default=[], metavar='IMAGE')
+    parser.add_argument('--write', type=Path, metavar='FILE')
     args = parser.parse_args()
+    if args.write and args.top:
+        parser.error('--write needs all samples')
 
     sets = read_sample_sets(args.image)
     notes: Counter = Counter()
     samples: Dict[str, Dict] = {}
     places = defaultdict(set)
+    instruments: Dict = defaultdict(Counter)
     missing = 0
     with contextlib.redirect_stdout(io.StringIO()):
-        extractor = SequenceExtractor(args.config, str(args.image))
-        for song in (SongMetadata(**entry) for entry in extractor.config['songs']):
-            header, used = used_samples(extractor, song)
-            for (drum, _), counts in used.items():
-                for (number, _), count in counts.items():
-                    if drum:
-                        continue
-                    sample = find_sample(sets, header['sample_set'], number)
-                    if not sample:
-                        missing += count
-                        continue
-                    samples[sample['hash']] = sample
-                    notes[sample['hash']] += count
-                    places[sample['hash']].add(f'{song.id:02X}:{number:02X}')
+        for image in [args.image, *args.more_discs]:
+            extractor = SequenceExtractor(args.config, str(image))
+            for song in (SongMetadata(**entry) for entry in extractor.config['songs']):
+                if extractor.disc is not None and song.disc != extractor.disc:
+                    continue
+                header, used = used_samples(extractor, song)
+                for (drum, instrument), counts in used.items():
+                    for (number, key), count in counts.items():
+                        if drum:
+                            continue
+                        sample = find_sample(sets, header['sample_set'], number)
+                        if not sample:
+                            missing += count
+                            continue
+                        instruments[header['sample_set'], *instrument][number, sample['hash'], key] += count
+                        samples[sample['hash']] = sample
+                        notes[sample['hash']] += count
+                        places[sample['hash']].add(f'{song.id:02X}:{number:02X}')
 
     chosen = [name for name, _ in notes.most_common(args.top)]
     with ProcessPoolExecutor() as pool:
-        offsets = dict(zip(chosen, pool.map(measure, [samples[name] for name in chosen], chunksize=8)))
+        measured = dict(zip(chosen, pool.map(measure, [samples[name] for name in chosen], chunksize=8)))
+    offsets = {name: offset for name, (offset, _) in measured.items()}
     total = sum(notes[name] for name in chosen)
     by_offset: Counter = Counter()
     for name in chosen:
@@ -126,6 +199,9 @@ def main() -> None:
         for name in chosen:
             if offsets[name] == args.list:
                 print(f'{notes[name]:5}  {" ".join(sorted(places[name]))}')
+
+    if args.write:
+        write_octaves(args.write, extractor.config['game'], instruments, measured)
 
 
 if __name__ == '__main__':

@@ -88,6 +88,8 @@ The AKAO extractor uses a two-pass architecture:
   `merge_tempos()` turns those of all voices into one list
 - **Channels**: Pass 2 marks drum notes with `percussion`; `MidiGenerator._assign_channels()` picks channels.
   Each melodic voice gets its own, 15 to a MIDI port (over half the PSX songs need two ports); drums use channel 10
+- **Octaves**: notes are written where they sound, not where the game's key is. SNES: `transpose` in `patch_map`, measured with
+  `tools/snes_octaves.py`. PSX: `octave_file` in the YAML file, written by `tools/akao_octaves.py --write`
 - **Staccato in scores**: `mark_staccato()` writes three or more short notes in a row, each at most half as long as the time to the next, as
   longer notes with a dot. MIDI keeps the played lengths
 - **Keys in scores**: estimated by `estimate_key()`; `key: "D major"` on a song in the YAML file replaces the estimate
