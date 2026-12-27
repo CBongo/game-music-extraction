@@ -11,8 +11,10 @@ import xml.etree.ElementTree as ET
 from bisect import bisect_right
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
+from itertools import groupby
 from pathlib import Path
-from typing import Dict, List, Optional, Set, Tuple
+from statistics import median_low
+from typing import Dict, List, NamedTuple, Optional, Set, Tuple
 
 from format_base import GM_DRUMS, GM_INSTRUMENTS, merge_tempos
 from output_generators import organize_by_patch, time_signatures
@@ -29,6 +31,15 @@ TRIPLET = {ticks * 2 // 3: value for ticks, value in STRAIGHT.items() if ticks %
 STEPS = 'FCGDAEB'
 
 STACCATO_RUN = 3  # Fewer short notes in a row are written as they are
+
+# Levels are counted in dynamic marks from f, and each is this part of the game's forte_level
+DYNAMICS = {-5: 'ppp', -4: 'pp', -3: 'p', -2: 'mp', -1: 'mf', 0: 'f', 1: 'ff'}
+DYNAMIC_STEP = 0.16
+MARK_COST = 5  # A new mark is written if notes are otherwise this far off, in marks x quarter notes
+ACCENT = 1.3  # Marks above the usual level under the same dynamic
+SWELL = 1.5  # Marks that a held note must rise or fall to get a hairpin of its own
+ACCENT_RUN = 3  # More accents in a row are a louder passage
+LONG_SLUR = QUARTER * 16  # Longer ones are a setting of the voice rather than a phrase
 
 SHIFT = 8  # Echo voices and some loops run up to this many ticks late
 
@@ -61,24 +72,46 @@ class Measure:
             self.group *= 3 if self.beats % 3 == 0 else 2
 
 
+class Span(NamedTuple):
+    """A note as played, unquantized."""
+    start: int
+    end: int
+    pitch: int
+    levels: Tuple[int, int]  # Volume (0-127) at the start and end
+    slurred: bool = False  # Into the next note
+
+
 @dataclass
 class ScoreNote:
     """A chord (or single note) with quantized absolute times."""
     start: int
     end: int
     pitches: List[int]
+    levels: Tuple[int, int] = (0, 0)
+    slurred: bool = False  # Played legato into the next note
     staccato: bool = False
+    accent: bool = False
+    slur: str = ''  # 'start' or 'stop' if a written slur begins or ends here
+
+
+class Mark(NamedTuple):
+    """A dynamic, hairpin end or word below the staff. Sorted in the order to write them."""
+    time: int
+    order: int
+    kind: str  # 'stop', 'dynamics', 'crescendo', 'diminuendo' or 'words'
+    text: str = ''
 
 
 @dataclass
 class Part:
     """One staff of the score."""
     name: str
-    notes: List[Tuple[int, int, int]]  # (start, end, MIDI note), unquantized
+    notes: List[Span]
     percussion: bool = False
     program: int = 0  # GM program used most
     voices: List[List[ScoreNote]] = field(default_factory=list)
     triplet_cells: Dict[int, int] = field(default_factory=dict)  # Absolute start -> length
+    marks: List[Mark] = field(default_factory=list)
 
 
 def build_measures(signatures: List[Tuple[int, int, int]], end: int) -> List[Measure]:
@@ -141,8 +174,8 @@ def find_repeat(parts: List[Part], measures: List[Measure], intro: int, loop: in
     stop = intro + loop
     begin = max((start for start, _ in voice_loops), default=intro)
     for part in parts:
-        first = {(start, min(end, stop), pitch) for start, end, pitch in part.notes if start < stop}
-        second = {(start - loop, min(end - loop, stop), pitch) for start, end, pitch in part.notes if start >= loop}
+        first = {(start, min(end, stop), pitch) for start, end, pitch, *_ in part.notes if start < stop}
+        second = {(start - loop, min(end - loop, stop), pitch) for start, end, pitch, *_ in part.notes if start >= loop}
         begin = max([begin] + [note[0] + 1 for note in first ^ second])
     if begin > intro + loop // 2:
         return None
@@ -150,7 +183,7 @@ def find_repeat(parts: List[Part], measures: List[Measure], intro: int, loop: in
     def held(time: int) -> Set[Tuple[int, int, int]]:
         """Notes sounding across a time, relative to it."""
         return {(idx, end - time, pitch) for idx, part in enumerate(parts)
-                for start, end, pitch in part.notes if start < time - SHIFT and end > time + SHIFT}
+                for start, end, pitch, *_ in part.notes if start < time - SHIFT and end > time + SHIFT}
 
     bars = [m.start for m in measures if begin - SHIFT <= m.start < stop]
     usable = [(bar, len(held(bar))) for bar in bars if held(bar) == held(bar + loop)]
@@ -212,7 +245,7 @@ def quantize(part: Part, measures: List[Measure]) -> int:
     def cell_of(time: int) -> int:
         return starts[bisect_right(starts, time) - 1]
 
-    for start, end, _ in part.notes:
+    for start, end, *_ in part.notes:
         for time in (start,) if part.percussion else (start, end):
             if time < final:
                 cells[cell_of(time)].append(time - cell_of(time))
@@ -225,29 +258,31 @@ def quantize(part: Part, measures: List[Measure]) -> int:
         step, _, shift = grids[start]
         return start + max(0, int((time - start - shift) / step + 0.5) * step)
 
-    chords: Dict[Tuple[int, int], List[int]] = defaultdict(list)
+    chords: Dict[Tuple[int, int], List[Span]] = defaultdict(list)
     dropped = 0
     if part.percussion:
         # One voice: a drum lasts to the next hit or beat, however long the game holds it
-        hits = sorted({snap(start) for start, _, _ in part.notes} | {final})
-        for start, _, pitch in part.notes:
-            first = snap(start)
+        hits = sorted({snap(span.start) for span in part.notes} | {final})
+        for span in part.notes:
+            first = snap(span.start)
             if first < final:
                 cell = cell_of(first)
                 last = min(hits[bisect_right(hits, first)], cell + lengths[cell])
-                chords[(first, last)].append(pitch)
-    for start, end, pitch in [] if part.percussion else part.notes:
-        first, last = snap(start), snap(end)
+                chords[(first, last)].append(span)
+    for span in [] if part.percussion else part.notes:
+        first, last = snap(span.start), snap(span.end)
         if first == final:
             continue  # Early first note of the next loop, already written at the repeat
         if last <= first:
             dropped += 1
             continue
-        chords[(first, last)].append(pitch)
+        chords[(first, last)].append(span)
 
-    for (start, end), pitches in sorted(chords.items()):
-        note = ScoreNote(start, end, sorted(set(pitches)))
-        dropped += len(pitches) - len(note.pitches)
+    for (start, end), spans in sorted(chords.items()):
+        note = ScoreNote(start, end, sorted({span.pitch for span in spans}),
+                         (max(span.levels[0] for span in spans), max(span.levels[1] for span in spans)),
+                         any(span.slurred for span in spans))
+        dropped += len(spans) - len(note.pitches)
         for voice in part.voices:
             if voice[-1].end <= start:
                 voice.append(note)
@@ -304,6 +339,160 @@ def mark_staccato(voice: List[ScoreNote], measures: List[Measure]):
                 short.end = short.start + length
                 short.staccato = True
         run = []
+
+
+def mark_slurs(part: Part):
+    """Write slurs over the notes that the game plays legato, in place."""
+    legato = False
+    for voice in part.voices:
+        run: List[ScoreNote] = []
+        for note, following in zip(voice, [*voice[1:], None]):
+            run.append(note)
+            if note.slurred and following and following.start == note.end:
+                continue
+            if len(run) > 1:
+                if note.end - run[0].start <= LONG_SLUR:
+                    run[0].slur, note.slur = 'start', 'stop'
+                elif not legato:
+                    part.marks.append(Mark(run[0].start, 3, 'words', 'legato'))
+                    legato = True
+            run = []
+
+
+def choose_dynamics(points: List[Tuple[int, float]], end: int) -> List[int]:
+    """Choose the written dynamic at each point, as few changes as follow the levels well."""
+    choices = list(DYNAMICS)
+    costs = dict.fromkeys(choices, 0.0)
+    came_from: List[Dict[int, int]] = []
+    for (time, level), following in zip(points, [*(time for time, _ in points[1:]), end]):
+        weight = max(0.25, min(2, (following - time) / QUARTER))
+        cheapest = min(choices, key=costs.__getitem__)
+        origin = {c: c if costs[c] <= costs[cheapest] + MARK_COST else cheapest for c in choices}
+        costs = {c: costs[origin[c]] + (MARK_COST if origin[c] != c else 0) + weight * abs(level - c) for c in choices}
+        came_from.append(origin)
+    path = [min(choices, key=costs.__getitem__)]
+    for origin in reversed(came_from[1:]):
+        path.append(origin[path[-1]])
+    return path[::-1]
+
+
+def find_swell(points: List[Tuple[int, float]], at: int, sign: int) -> Optional[Tuple[int, int]]:
+    """Find the gradual change in one direction around a point.
+
+    Returns:
+        Indices of its first and last point, or None if the level jumps
+    """
+    def extend(step: int) -> int:
+        reached = i = at if step > 0 else at - 1
+        while 0 <= i + step < len(points):
+            rise = sign * step * (points[i + step][1] - points[i][1])
+            if rise < -0.1 or abs(points[i + step][0] - points[reached][0]) > QUARTER * 4:
+                break
+            i += step
+            if rise > 0.05:
+                reached = i
+        return reached
+
+    first, last = extend(-1), extend(1)
+    rises = [sign * (b[1] - a[1]) for a, b in zip(points[first:last], points[first + 1:last + 1])]
+    # Points at the start and end of one held note are gradual by nature, and lie on either side of it
+    if sum(rise > 0.05 for rise in rises) < 3 or max(rises) > 0.6 * sum(rises):
+        return None
+    return (first, last) if points[last][0] - points[first][0] >= QUARTER else None
+
+
+def mark_dynamics(part: Part, forte: float, repeat: Optional[int]):
+    """Write dynamics, hairpins and accents that follow the volume of the notes.
+
+    Args:
+        part: A quantized part
+        forte: Level (0-127) to write as f
+        repeat: Time at which a repeated section starts
+    """
+    def scaled(level: int) -> float:
+        return max(min(DYNAMICS), min(max(DYNAMICS), (level / forte - 1) / DYNAMIC_STEP))
+
+    notes = sorted((note for voice in part.voices for note in voice), key=lambda note: note.start)
+    loudest: Dict[int, float] = {}
+    swelling: List[Tuple[int, int, float, float]] = []  # Held notes that change on their own
+    for note in notes:
+        first, last = map(scaled, note.levels)
+        # Drums differ in level from hit to hit, so take the loudest of each beat
+        time = note.start - note.start % QUARTER if part.percussion else note.start
+        long = not part.percussion and note.end - note.start >= QUARTER * 2 and abs(last - first) >= SWELL
+        loudest[time] = max(loudest.get(time, -9), first if long else max(first, last))
+        if long:
+            swelling.append((note.start, note.end, first, last))
+    if part.percussion:
+        loudest = {max(time, notes[0].start): level for time, level in loudest.items()}
+    points = sorted(loudest.items())
+    chosen = choose_dynamics(points, max(note.end for note in notes))
+
+    marks: Dict[int, int] = {points[0][0]: chosen[0]}
+    hairpins: List[Tuple[int, int, int]] = []
+    done = 0
+    for i in range(1, len(points)):
+        if chosen[i] == chosen[i - 1] or i <= done:
+            continue
+        sign = 1 if chosen[i] > chosen[i - 1] else -1
+        swell = find_swell(points, i, sign)
+        if swell and points[swell[0]][0] >= points[done][0]:
+            done = swell[1]
+            hairpins.append((points[swell[0]][0], points[done][0], sign))
+            marks[points[done][0]] = chosen[done]
+        else:
+            marks[points[i][0]] = chosen[i]
+
+    def in_force(time: int) -> int:
+        return marks[max((t for t in marks if t <= time), default=points[0][0])]
+
+    # A mark inside a hairpin says nothing new
+    marks = {t: c for t, c in marks.items() if not any(a < t < b for a, b, _ in hairpins)}
+    for start, stop, first, last in swelling:
+        if any(a < stop and start < b for a, b, _ in hairpins):
+            continue
+        hairpins.append((start, stop, 1 if last > first else -1))
+        following = next((t for t, _ in points if t >= stop), None)
+        if following is not None:
+            marks.setdefault(following, in_force(following))
+
+    if not part.percussion:
+        sections: Dict[int, List[ScoreNote]] = defaultdict(list)
+        for note in notes:
+            if not any(start <= note.start <= stop for start, stop, _ in hairpins):
+                sections[max(t for t in marks if t <= note.start)].append(note)
+        for time, section in sections.items():
+            levels = [scaled(max(note.levels)) for note in section]
+            loud = [level - median_low(levels) >= ACCENT for level in levels]
+            for is_loud, group in groupby(zip(section, loud), lambda pair: pair[1]):
+                run = [note for note, _ in group]
+                if len(run) <= ACCENT_RUN:
+                    for note in run:
+                        note.accent = is_loud
+                elif is_loud:
+                    marks[run[0].start] = round(median_low(scaled(max(note.levels)) for note in run))
+                    if run[-1] is not section[-1]:
+                        marks.setdefault(section[section.index(run[-1]) + 1].start, marks[time])
+
+    # Leave out marks that repeat the one before, except after a hairpin
+    current, previous = None, -1
+    for time in sorted(marks):
+        if marks[time] == current and not any(
+                previous < stop <= time for _, stop, _ in hairpins):
+            del marks[time]
+            continue
+        current, previous = marks[time], time
+    # Going back to a repeat, the player needs the dynamic of the first time
+    if repeat is not None and in_force(points[-1][0]) != in_force(repeat):
+        following = next((t for t, _ in points if t >= repeat), None)
+        if following is not None:
+            marks.setdefault(following, in_force(following))
+
+    for time, choice in marks.items():
+        part.marks.append(Mark(time, 1, 'dynamics', DYNAMICS[choice]))
+    for start, stop, sign in hairpins:
+        part.marks.append(Mark(start, 2, 'crescendo' if sign > 0 else 'diminuendo'))
+        part.marks.append(Mark(stop, 0, 'stop'))
 
 
 def split_duration(start: int, end: int, measure: Measure,
@@ -394,7 +583,7 @@ def estimate_key(parts: List[Part]) -> Optional[int]:
     weights = [0] * 12
     for part in parts:
         if not part.percussion:
-            for start, end, pitch in part.notes:
+            for start, end, pitch, *_ in part.notes:
                 weights[pitch % 12] += min(end - start, QUARTER * 4)
     total = sum(weights)
     if not total:
@@ -499,6 +688,11 @@ class MusicXmlGenerator:
                   f"left out of the score", file=sys.stderr)
         key = parse_key(song.key) if song.key else estimate_key(parts)
         self.flat_sixth = has_flat_sixth(parts, key or 0)
+        repeat_start = next((measure.start for measure in measures if measure.repeat_start), None)
+        for part in parts:
+            mark_slurs(part)
+            mark_dynamics(part, self.format_handler.config.get('forte_level', 100), repeat_start)
+            part.marks.sort()
 
         root = ET.Element('score-partwise', version='3.1')
         title = song.title if getattr(song, 'title', None) else f"AKAO_{song.id:02X}"
@@ -542,7 +736,7 @@ class MusicXmlGenerator:
             Measures and tempo marks of the shortened song
         """
         for part in parts:
-            part.notes = [(s, min(e, end), pitch) for s, e, pitch in part.notes if s < end]
+            part.notes = [span._replace(end=min(span.end, end)) for span in part.notes if span.start < end]
 
         measures = build_measures([s for s in signatures if s[0] < end - SHIFT], end)
         last = measures[-1]
@@ -580,19 +774,23 @@ class MusicXmlGenerator:
 
     def _make_parts(self, parsed_tracks: List[Dict]) -> List[Part]:
         """Collect notes into parts: one per voice (or GM program), and one for all drums."""
-        def spans(events: List[Dict]) -> List[Tuple[int, int, int]]:
-            return [(e['time'], e['time'] + e['written_duration'], e['note']) for e in events]
+        def spans(events: List[Dict]) -> List[Span]:
+            return [Span(e['time'], e['time'] + e['written_duration'], e['note'], e['levels'], e['slurred'])
+                    for e in events]
 
         if self.patch_based_tracks:
             return [Part(track['name'], spans(track['events']), track['program'] is None, track['program'] or 0)
                     for track in organize_by_patch(parsed_tracks)[0]]
 
         parts = []
-        drums: Set[Tuple[int, int, int]] = set()
+        drums: Dict[Tuple[int, int], Tuple[int, int]] = {}  # (time, drum) -> levels
         for track in parsed_tracks:
             notes = [e for e in track['events'] if e['type'] == 'note']
             # A hit is just its start: drums ring as long as they like
-            drums.update((e['time'], e['time'] + 1, e['note']) for e in notes if e['percussion'])
+            for e in notes:
+                if e['percussion']:
+                    hit = (e['time'], e['note'])
+                    drums[hit] = max(drums.get(hit, (0, 0)), (e['velocity'], e['velocity']))
             melodic = [e for e in notes if not e['percussion']]
             if melodic:
                 counts = Counter(e['program'] for e in melodic)
@@ -603,7 +801,8 @@ class MusicXmlGenerator:
                     name += f" ({', '.join(known)})"
                 parts.append(Part(name, spans(melodic), program=counts.most_common(1)[0][0]))
         if drums:
-            parts.append(Part("Drums", sorted(drums), True))
+            parts.append(Part("Drums", [Span(time, time + 1, drum, levels)
+                                        for (time, drum), levels in sorted(drums.items())], True))
         return parts
 
     @staticmethod
@@ -623,6 +822,7 @@ class MusicXmlGenerator:
         """Write all measures of one part."""
         sign, line, octave_change = choose_clef([p for voice in part.voices for note in voice for p in note.pitches])
         cursors = [0] * len(part.voices)
+        song_end = measures[-1].start + measures[-1].length
 
         for number, measure in enumerate(measures, 1):
             elem = ET.SubElement(part_elem, 'measure', number=str(number))
@@ -656,6 +856,7 @@ class MusicXmlGenerator:
                         ET.SubElement(direction, 'offset').text = str(time - measure.start)
                     ET.SubElement(direction, 'sound', tempo=str(bpm))
 
+            marks = [mark for mark in part.marks if measure.start <= mark.time < stop or mark.time == stop == song_end]
             written = False
             for voice_idx, voice in enumerate(part.voices):
                 while cursors[voice_idx] < len(voice) and voice[cursors[voice_idx]].end <= measure.start:
@@ -675,7 +876,8 @@ class MusicXmlGenerator:
                     spans.append((pos, stop, None))
                 if written:
                     ET.SubElement(ET.SubElement(elem, 'backup'), 'duration').text = str(measure.length)
-                self._write_voice(elem, part_id, part, measure, spans, str(voice_idx + 1), key or 0)
+                self._write_voice(elem, part_id, part, measure, spans, str(voice_idx + 1), key or 0,
+                                  [] if written else marks)
                 written = True
             if measure.repeat_end:
                 self._write_repeat(elem, 'right', 'light-heavy', 'backward')
@@ -687,10 +889,27 @@ class MusicXmlGenerator:
         ET.SubElement(barline, 'bar-style').text = style
         ET.SubElement(barline, 'repeat', direction=direction)
 
+    @staticmethod
+    def _write_mark(elem: ET.Element, mark: Mark, position: int):
+        """Write a dynamic, hairpin end or word that belongs at a time from this position on."""
+        direction = ET.SubElement(elem, 'direction', placement='above' if mark.kind == 'words' else 'below')
+        kind = ET.SubElement(direction, 'direction-type')
+        if mark.kind == 'dynamics':
+            ET.SubElement(ET.SubElement(kind, 'dynamics'), mark.text)
+        elif mark.kind == 'words':
+            ET.SubElement(kind, 'words').text = mark.text
+        else:
+            ET.SubElement(kind, 'wedge', type=mark.kind)
+        if mark.time > position:
+            ET.SubElement(direction, 'offset').text = str(mark.time - position)
+
     def _write_voice(self, elem: ET.Element, part_id: str, part: Part, measure: Measure,
-                     spans: List[Tuple[int, int, Optional[ScoreNote]]], voice: str, key: int):
-        """Write one voice of one measure."""
+                     spans: List[Tuple[int, int, Optional[ScoreNote]]], voice: str, key: int, marks: List[Mark]):
+        """Write one voice of one measure, with the marks of the part before the notes they belong to."""
+        marks = list(marks)
         if len(spans) == 1 and spans[0][2] is None:
+            for mark in marks:
+                self._write_mark(elem, mark, measure.start)
             note_elem = ET.SubElement(elem, 'note')
             ET.SubElement(note_elem, 'rest', measure='yes')
             ET.SubElement(note_elem, 'duration').text = str(measure.length)
@@ -703,6 +922,8 @@ class MusicXmlGenerator:
                   for pos, ticks, triplet in split_duration(start, end, measure, part.triplet_cells)]
 
         for i, (pos, ticks, triplet, note) in enumerate(pieces):
+            while marks and (marks[0].time < pos + ticks or i == len(pieces) - 1):
+                self._write_mark(elem, marks.pop(0), pos)
             for chord_idx, pitch in enumerate(note.pitches if note else [None]):
                 note_elem = ET.SubElement(elem, 'note')
                 if chord_idx:
@@ -753,12 +974,23 @@ class MusicXmlGenerator:
                         tuplet.append('start')
                     if i == len(pieces) - 1 or pieces[i + 1][2] != triplet:
                         tuplet.append('stop')
-                staccato = note is not None and note.staccato and not chord_idx
-                if ties or tuplet or staccato:
+                slur, articulations = '', []
+                if note and not chord_idx:
+                    if note.slur == 'start' and pos == note.start or note.slur == 'stop' and pos + ticks == note.end:
+                        slur = note.slur
+                    if note.accent and pos == note.start:
+                        articulations.append('accent')
+                    if note.staccato:
+                        articulations.append('staccato')
+                if ties or tuplet or slur or articulations:
                     notations = ET.SubElement(note_elem, 'notations')
                     for tie in ties:
                         ET.SubElement(notations, 'tied', type=tie)
                     for kind in tuplet:
                         ET.SubElement(notations, 'tuplet', type=kind)
-                    if staccato:
-                        ET.SubElement(ET.SubElement(notations, 'articulations'), 'staccato')
+                    if slur:
+                        ET.SubElement(notations, 'slur', type=slur, number=voice)
+                    if articulations:
+                        group = ET.SubElement(notations, 'articulations')
+                        for articulation in articulations:
+                            ET.SubElement(group, articulation)

@@ -41,12 +41,13 @@ GAMES = {
 
 
 def check_score(path: Path) -> dict:
-    """Check bar arithmetic, ties and tuplets in a MusicXML file.
+    """Check bar arithmetic, ties, tuplets, slurs and hairpins in a MusicXML file.
 
     Returns:
-        Counts of measures, notes (tied notes counted once), ties, rests and tuplets
+        Counts of measures, notes (tied notes counted once), and of the kinds of notation
     """
-    counts = dict.fromkeys(('measures', 'notes', 'ties', 'rests', 'tuplets', 'repeats'), 0)
+    counts = dict.fromkeys(('measures', 'notes', 'ties', 'rests', 'tuplets', 'repeats', 'slurs', 'accents',
+                            'dynamics', 'hairpins'), 0)
     lengths = None
     for part in ET.parse(path).getroot().findall('part'):
         part_lengths = []
@@ -89,6 +90,18 @@ def check_score(path: Path) -> dict:
             part_lengths.append(length)
         if open_ties:
             raise ValueError(f"{path.name} {part.get('id')}: tie never ends")
+        for path_, kind in (('measure/note/notations/slur', 'slurs'), ('measure/direction/direction-type/wedge', 'hairpins')):
+            open_marks = set()
+            for mark in part.findall(path_):
+                number, stop = mark.get('number'), mark.get('type') == 'stop'
+                if stop != (number in open_marks):
+                    raise ValueError(f"{path.name} {part.get('id')}: unbalanced {kind}")
+                open_marks ^= {number}
+                counts[kind] += stop
+            if open_marks:
+                raise ValueError(f"{path.name} {part.get('id')}: {kind} never end")
+        counts['accents'] += len(part.findall('measure/note/notations/articulations/accent'))
+        counts['dynamics'] += len(part.findall('measure/direction/direction-type/dynamics'))
         if lengths not in (None, part_lengths):
             raise ValueError(f"{path.name} {part.get('id')}: bars differ from the first part")
         repeats = [r.get('direction') for r in part.findall('measure/barline/repeat')]

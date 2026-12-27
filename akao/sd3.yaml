@@ -1,6 +1,7 @@
 game: "Seiken Densetsu 3 (SNES)"
 format: "snes_unified"
 console_type: "snes"
+forte_level: 100  # Level written as f in scores: the median over the songs of the loudest voice's usual level
 
 # Opcode encoding method: how opcode lengths are stored in the opcode_table
 # "includes_opcode": Table value = opcode byte + operands (1-based, e.g., 4 means opcode + 3 params)

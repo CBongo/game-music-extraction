@@ -55,6 +55,13 @@ Paths below that are gitignored exist only on the owner's machine.
   - FF7 "Fighting": the same question. 38% of the notes in FF7 moved, some of them by two octaves (the bass here).
   - Low basses have a bass clef with an 8 below. Is that used too often, or not often enough?
 
+- [ ] **Do the dynamics and slurs help?** (`gme-9rr`, asked 2026-12-26; ~10 minutes.) Six PDFs are in `akao/xml/review/2026-12-26-dynamics/`
+  (gitignored). Dynamics, hairpins and accents come from the volume in the song data, slurs from the driver's legato command.
+  - Too many marks, too few, or about right? "Tyran Castle" has a hairpin on every string note; "Don't Be Afraid" and the FF7 song have many accents.
+  - Are the levels sensible? Each voice's volume is written as it is mixed, so a background voice can be marked *pp* even if
+    you would rather play it *mp*.
+  - Slurs: see FF6 "Setzer".
+
 - [ ] **What instruments are these?** (`gme-9rr.10` P2, asked 2026-12-25; ~5 minutes per page.) Open
   `instruments_ff9.html`, `instruments_ff8.html` and `instruments_chrono_cross.html` in
   `akao/mid/review/` (gitignored). They hold the samples of FF9 "Battle 1", FF8 "Force Your Way" and

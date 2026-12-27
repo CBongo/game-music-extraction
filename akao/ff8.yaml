@@ -1,6 +1,7 @@
 game: "Final Fantasy VIII"
 format: "akao_newstyle"
 console_type: "psx"
+forte_level: 92  # Level written as f in scores: the median over the songs of the loudest voice's usual level
 instrument_file: "ff8_instruments.yaml"  # See label_instruments.py
 octave_file: "ff8_octaves.yaml"  # See tools/akao_octaves.py
 

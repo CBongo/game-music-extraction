@@ -912,8 +912,10 @@ class SNESUnified(SequenceFormat):
         def advance(ticks: int, note: Optional[Dict] = None) -> None:
             """Let time pass. A sounding note gets the loudest level it reaches as its velocity,
             because many notes start silent and fade in."""
+            first = midi_level(level.value)
             level.advance(ticks - first_update)
             if note:
+                note['levels'] = (note.get('levels', (first,))[0], midi_level(level.value))
                 note['velocity'] = max(note['velocity'], render_strategy.get_note_velocity(state, midi_level(level.value)))
             for tick in range(first_update, ticks):
                 if not pan.moving:
@@ -1028,7 +1030,8 @@ class SNESUnified(SequenceFormat):
                     'percussion': bool(state.perc_key),
                     'program': event.metadata.get('program', state.program),
                     'note': midi_note,
-                    'velocity': note_velocity
+                    'velocity': note_velocity,
+                    'slurred': state.slur_enabled  # Into the next note
                 })
 
                 # ALWAYS advance time by FULL MIDI duration (unmodified by staccato/gate)
@@ -1056,6 +1059,7 @@ class SNESUnified(SequenceFormat):
                     earlier = note['written_duration'] // state.tick_scale
                     note['duration'] = self._sounding_ticks(state, native_duration, earlier) * state.tick_scale
                     note['written_duration'] += tie_dur
+                    note['slurred'] = state.slur_enabled
                 state.last_length = native_duration
                 advance(native_duration, note)
 

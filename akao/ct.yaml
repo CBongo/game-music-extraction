@@ -1,6 +1,7 @@
 game: "Chrono Trigger (SNES)"
 format: "snes_unified"
 console_type: "snes"
+forte_level: 79  # Level written as f in scores: the median over the songs of the loudest voice's usual level
 
 # SNES ROM file
 rom_file: "chrono.smc"

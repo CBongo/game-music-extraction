@@ -803,15 +803,22 @@ class Pass2State:
         held = self.slur_enabled or self.roll_enabled
         self.slur_enabled = self.slur_enabled and not slur
         self.roll_enabled = self.roll_enabled and not roll
+        if slur and (last := self.last_note()) and last['time'] + last['written_duration'] == self.total_time:
+            last['slurred'] = False
         if not held or self.slur_enabled or self.roll_enabled:
             return
         self.release_last_note()
 
     def release_last_note(self) -> None:
         """Shorten a held note that ends now to its usual length."""
-        last = next((e for e in reversed(self.midi_events) if e['type'] == 'note'), None)
+        last = self.last_note()
         if last and last['time'] + last['duration'] == self.total_time:
             last['duration'] -= (self.last_length - self.gated(self.last_length)) * self.tick_scale
+            last['slurred'] = False
+
+    def last_note(self) -> Optional[Dict]:
+        """The latest note event."""
+        return next((e for e in reversed(self.midi_events) if e['type'] == 'note'), None)
 
     def gated(self, length: int) -> int:
         """Native ticks that a note, or the last tie of a note, sounds without a slur.
@@ -825,7 +832,7 @@ class Pass2State:
         """The note that a tie starting now extends. After a rest there is none."""
         if self.tie_broken:
             return None
-        last = next((e for e in reversed(self.midi_events) if e['type'] == 'note'), None)
+        last = self.last_note()
         return last if last and last['time'] + last['written_duration'] == self.total_time else None
 
     def apply_transpose(self, event: IREvent) -> None:

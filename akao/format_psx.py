@@ -391,6 +391,7 @@ class AKAOBase(SequenceFormat):
             levels.append(self._midi_level(state, expression.value, track_volume.value))
             if note:
                 note['velocity'] = max(note['velocity'], state.render_strategy.get_note_velocity(state, max(levels)))
+                note['levels'] = (note.get('levels', levels)[0], levels[1])
             state.total_time += ticks * state.tick_scale
 
         # Iteration limit (failsafe)
@@ -495,7 +496,8 @@ class AKAOBase(SequenceFormat):
                     'program': state.program,
                     'note': -gm_instrument if gm_instrument < 0 else
                     max(0, min(127, key + 12 * self._octaves_above_key(all_track_data['header'], state, key))),
-                    'velocity': 0,  # Set by advance()
+                    'velocity': 0,  # Set by advance(), with 'levels' at the start and end of the note
+                    'slurred': state.slur_enabled,  # Into the next note
                 }
                 state.midi_events.append(note)
 
@@ -526,6 +528,7 @@ class AKAOBase(SequenceFormat):
                     sounding = event.duration if held else state.gated(event.duration)
                     note['duration'] = note['written_duration'] + sounding * state.tick_scale
                     note['written_duration'] += tie_dur
+                    note['slurred'] = state.slur_enabled
                 state.last_length = event.duration
                 advance(event.duration, note)
                 state.i += 1

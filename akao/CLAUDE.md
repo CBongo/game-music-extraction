@@ -92,6 +92,11 @@ The AKAO extractor uses a two-pass architecture:
   `tools/snes_octaves.py`. PSX: `octave_file` in the YAML file, written by `tools/akao_octaves.py --write`
 - **Staccato in scores**: `mark_staccato()` writes three or more short notes in a row, each at most half as long as the time to the next, as
   longer notes with a dot. MIDI keeps the played lengths
+- **Dynamics in scores**: `mark_dynamics()` works from each note's `levels` (volume at its start and end). `choose_dynamics()` weighs
+  the distance from the notes against a fixed cost per mark; gradual changes become hairpins, single loud notes accents. `forte_level` in the
+  YAML file is the level written as *f*, because the games are mixed at different levels
+- **Slurs in scores**: `mark_slurs()` follows the driver's slur command (`slurred` on Pass 2 notes). Over 16 beats it writes "legato" instead.
+  FF2, FF5 and SoM songs have no slurs. The roll isn't written: it only closes the gaps between notes
 - **Keys in scores**: estimated by `estimate_key()`; `key: "D major"` on a song in the YAML file replaces the estimate
 - **Repeats in scores**: MusicXML writes intro + one loop with repeat barlines when all voices repeat
   together (`find_repeat()`), otherwise intro + 2 loops. MIDI always has intro + 2 loops

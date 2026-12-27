@@ -1,6 +1,7 @@
 game: "Chrono Cross"
 format: "akao_newstyle"
 console_type: "psx"
+forte_level: 94  # Level written as f in scores: the median over the songs of the loudest voice's usual level
 instrument_file: "chrono_cross_instruments.yaml"  # See label_instruments.py
 octave_file: "chrono_cross_octaves.yaml"  # See tools/akao_octaves.py
 

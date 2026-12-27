@@ -1,6 +1,7 @@
 game: "Final Fantasy VII"
 format: "akao_ff7"
 console_type: "psx"
+forte_level: 104  # Level written as f in scores: the median over the songs of the loudest voice's usual level
 octave_file: "ff7_octaves.yaml"  # See tools/akao_octaves.py
 sample_sets: {0x52: 1}  # Songs that load INSTR2 over instruments 53-58
 

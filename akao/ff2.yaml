@@ -1,6 +1,7 @@
 game: "Final Fantasy II US (SNES)"
 format: "snes_unified"
 console_type: "snes"
+forte_level: 108  # Level written as f in scores: the median over the songs of the loudest voice's usual level
 
 # SNES ROM file
 rom_file: "ff2.smc"

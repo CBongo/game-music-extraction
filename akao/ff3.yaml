@@ -1,6 +1,7 @@
 game: "Final Fantasy III US / VI JP (SNES)"
 format: "snes_unified"
 console_type: "snes"
+forte_level: 112  # Level written as f in scores: the median over the songs of the loudest voice's usual level
 
 # SNES ROM file
 rom_file: "f_fan3.fig"
