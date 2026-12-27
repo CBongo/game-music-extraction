@@ -162,7 +162,7 @@ and `gme-8lo.6.5`.
 | Sequences are rejected if the word at header `+0x28` isn't zero | CC `0x14`, `0x15`, `0x28`, `0x46` and 22 of 169 Vagrant Story sequences don't load. The word is a track mask, always a subset of `+0x20` |
 | `CA` (repeat forever) is read as an ordinary jump | 28 Vagrant Story sequences export about 1,000,000 ticks |
 | `FE1F` stops the track; in Vagrant Story it ends the track only if the game has asked for that | 8 Vagrant Story sequences lose notes |
-| `DC 00` keeps the last fixed length instead of turning it off (`gme-8lo.6.2.10`) | Vagrant Story `59`-`5C`: one voice's later notes come 537 ticks too early |
+| `DC 00` keeps the last fixed length instead of turning it off (`gme-8lo.6.2.10`) | Vagrant Story `59`-`5C`: one voice's later notes come 537 ticks too early. One voice of CC `14` too |
 | `FE19` reads 2 operands instead of 3 | None found: no song in the three games uses it |
 | `FE1A`, `FE1B` have no handler and stop the track | None found |
 | FF8 `FE0B`, `FE0C`, `FE0D`, `FE17`, `FE18` stop the track | None found |

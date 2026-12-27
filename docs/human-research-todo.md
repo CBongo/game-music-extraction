@@ -171,6 +171,11 @@ holds the master copy, so ask an agent for changes, or edit it there. Tell an ag
   2. `python -I tools/upstream-draft.py gme-8lo.6.2.9`
   3. Paste into [akao-drum-envelopes](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-drum-envelopes?expand=1).
 
+- [ ] **Open a pull request to vgmtrans that fixes note lengths** (`gme-8lo.6.2.10` P3, asked 2026-12-26; ~2 minutes.) One voice comes in too early in a
+  Vagrant Story piece and in Chrono Cross "Birds Ambience". It doesn't depend on the others, and it can wait too.
+  1. `python -I tools/upstream-draft.py gme-8lo.6.2.10`
+  2. Paste into [akao-fixed-length-off](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-fixed-length-off?expand=1).
+
 Two more pull requests follow when earlier ones are merged: `gme-8lo.6.2.3` after
 [984](https://github.com/vgmtrans/vgmtrans/pull/984) and `gme-8lo.6.2.6` after [987](https://github.com/vgmtrans/vgmtrans/pull/987).
 Tell an agent when that happens, or when a maintainer comments.
