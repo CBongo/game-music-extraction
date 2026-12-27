@@ -32,14 +32,9 @@ Paths below that are gitignored exist only on the owner's machine.
   `akao/mid/review/2026-12-27-channels/` (gitignored): Chrono Cross "Fates", FF8 "Force Your Way" and FF9 "Battle 1". Voices that take turns
   share a channel now and set their own volume and pan each time. Listen for parts that jump left or right, or get suddenly loud or quiet.
 
-- [ ] **Do the scores read better now?** (`gme-9rr`, asked 2026-12-26; ~10 minutes.) Seven PDFs are in
-  `akao/xml/review/2026-12-26/` (gitignored), made after your first review.
-  - FF6 "Serpent Trench" and FF4 "Moon", before and after: are the staccato dots right, or were some notes better left short?
-  - "Tell a Strange Tale", now in D major: is the flute in a range you could play?
-  - Chrono Cross "Home Village Arni": do the octaves look right? They are measured from the samples, and a third of the
-    notes in Chrono Cross moved by one octave.
-  - FF7 "Fighting": the same question. 38% of the notes in FF7 moved, some of them by two octaves (the bass here).
-  - Low basses have a bass clef with an 8 below. Is that used too often, or not often enough?
+- [ ] **Are the octaves right in FF7 "Fighting" and Chrono Cross "Home Village Arni"?** (`gme-9rr`, asked 2026-12-26; ~5 minutes.) The PDFs didn't
+  settle it, so listen: both MIDI files are in `akao/mid/review/2026-12-27-octaves/` (gitignored, piano sounds). Is any voice an octave or more off
+  from the game? They are measured from the samples: 38% of the notes in FF7 moved (the bass of "Fighting" by two octaves), and a third in Chrono Cross.
 
 - [ ] **Do the dynamics and slurs help?** (`gme-9rr`, asked 2026-12-26; ~10 minutes.) Six PDFs are in `akao/xml/review/2026-12-26-dynamics/`
   (gitignored). Dynamics, hairpins and accents come from the volume in the song data, slurs from the driver's legato command.
@@ -232,6 +227,7 @@ Tell an agent when that happens, or when a maintainer comments.
 
 | question | answer | bead |
 |---|---|---|
+| Do the scores in `akao/xml/review/2026-12-26/` read better: staccato dots, the flute's range, the bass clef with an 8? | 2026-12-27: the staccato in "Serpent Trench" and "Moon" looks good. "Tell a Strange Tale" looked too low there, but fine in the parts of 2026-12-27. The clef with an 8 is fine wherever it means fewer ledger lines, so it no longer has to halve them. The octaves of "Fighting" and "Arni" can't be judged from a PDF. | `gme-9rr` |
 | Is Secret of Mana "Oracle" in the right key? Is "Bike Chase" right now? Do the own-instruments WAV files sound like the game? | 2026-12-27: "Bike Chase" sounds good and the WAV files "quite close to the game". In "Oracle", sample `20` (voice 04, bars 5-13) is percussion, closest to a rim shot; it is mapped to Side Stick. Much of the song is sound effects that won't suit MIDI or notation, so do not spend more on it. | `gme-9rr` |
 | Is Chrono Cross "Fates" right with its named drums? Are three Chrono Trigger songs in key? Does your program keep MIDI ports apart? | 2026-12-27: the tom fills are "definitely good", the hand drums better. "Kaeru's Theme" and "Courage and Pride" are right. "Bike Chase" had a bass and a guitar too high, but in a file older than the octave fixes. Cakewalk Sonar ignores the ports, so voices 16 and up share channels with 1-15. | `gme-9rr.45`, `gme-9rr.47` |
 | Do SD3 "Little Sweet Cafe", FF6 "Ending 1", FF8 "Force Your Way", FF9 "Battle 1" and Chrono Cross "Fates - Gods of Destiny" sound right as MIDI? | 2026-12-27: the first is fine, "Ending 1" plausible, "Force Your Way" and "Battle 1" OK. "Fates" had the wrong drums where the game has rolling tom fills; its drums are named now, and a new file waits for a listen. | `gme-9rr`, `gme-9rr.45` |

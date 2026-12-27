@@ -535,14 +535,11 @@ def split_duration(start: int, end: int, measure: Measure,
 
 
 def choose_clef(pitches: List[int]) -> Tuple[str, str, int]:
-    """Pick the clef (sign, line, octave change) that needs the fewest ledger lines.
-
-    The bass clef an octave down must at least halve what is outside the staff, because it is less familiar.
-    """
+    """Pick the clef (sign, line, octave change) that needs the fewest ledger lines."""
     treble = sum(max(60 - p, p - 81, 0) for p in pitches)
     bass = sum(max(40 - p, p - 60, 0) for p in pitches)
     low_bass = sum(max(28 - p, p - 48, 0) for p in pitches)
-    if low_bass * 2 < bass < treble:
+    if low_bass < bass < treble:
         return 'F', '4', -1
     return ('F', '4', 0) if bass < treble else ('G', '2', 0)
 
