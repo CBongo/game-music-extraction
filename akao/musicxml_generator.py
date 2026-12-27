@@ -16,7 +16,7 @@ from pathlib import Path
 from statistics import median_low
 from typing import Dict, List, Optional, Set, Tuple
 
-from format_base import GM_DRUMS, GM_INSTRUMENTS, merge_tempos
+from format_base import GM_DRUMS, GM_INSTRUMENTS, instrument_name, merge_tempos
 from output_generators import time_signatures
 from score_parts import QUARTER, SHIFT, Mark, Part, ScoreNote, Span, arrange_parts, choose_clefs, mark_echo, mark_ringing, mark_strums, two_voices
 
@@ -787,7 +787,7 @@ class MusicXmlGenerator:
         """Collect notes into parts: one per voice, and one for all drums."""
         def spans(events: List[Dict]) -> List[Span]:
             return [Span(e['time'], e['time'] + e['written_duration'], e['note'], e['levels'], e['slurred'],
-                         track['voice_num'], e['program'], e['instrument'])
+                         track['voice_num'], e['program'], e['instrument'], e['named'])
                     for e in events]
 
         parts = []
@@ -801,11 +801,9 @@ class MusicXmlGenerator:
                     drums[hit] = max(drums.get(hit, (0, 0)), (e['velocity'], e['velocity']))
             melodic = [e for e in notes if not e['percussion']]
             if melodic:
-                counts = Counter((e['program'], e['instrument']) for e in melodic)
+                counts = Counter((e['program'], e['instrument'], e['named']) for e in melodic)
                 name = f"Voice {track['voice_num'] + 1}"
-                known = [GM_INSTRUMENTS[p] for (p, unnamed), n in counts.most_common(2) if not unnamed and n * 5 >= len(melodic)]
-                if known:
-                    name += f" ({', '.join(known)})"
+                name += ': ' + ', '.join(instrument_name(*i) for i, n in counts.most_common(2) if n * 5 >= len(melodic))
                 parts.append(Part(name, spans(melodic), program=counts.most_common(1)[0][0][0]))
         if drums:
             parts.append(Part("Drums", [Span(time, time + 1, drum, levels)

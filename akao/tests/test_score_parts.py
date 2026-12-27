@@ -9,8 +9,8 @@ from musicxml_generator import build_measures, mark_staccato  # noqa: E402
 from score_parts import SHIFT, Part, ScoreNote, Span, align_strums, arrange_parts, choose_clefs, divide, drop_echoes, two_voices  # noqa: E402
 
 
-def note(start, end, pitch, voice=0, program=73, unnamed=''):
-    return Span(start, end, pitch, (100, 100), False, voice, program, unnamed)
+def note(start, end, pitch, voice=0, program=73, instrument='17', named=True):
+    return Span(start, end, pitch, (100, 100), False, voice, program, instrument, named)
 
 
 class ScorePartsTest(unittest.TestCase):
@@ -43,9 +43,15 @@ class ScorePartsTest(unittest.TestCase):
         return [part.name for part in arrange_parts([Part('', spans)], [0, 384])]
 
     def test_names_and_order(self):
-        spans = [note(0, 96, 40, 0, 33), note(0, 96, 72, 1), note(0, 96, 67, 2), note(0, 96, 60, 3, 0, '0A')]
-        self.assertEqual(self.names(spans), ['Flute 1', 'Flute 2', 'Electric Bass (finger)', 'Instrument 0A'])
-        self.assertEqual(self.names([note(0, 96, 60, 0, 0), note(0, 96, 64, 1, 0, '0A')]), ['Acoustic Grand Piano', 'Instrument 0A'])
+        spans = [note(0, 96, 40, 0, 33), note(0, 96, 72, 1), note(0, 96, 67, 2), note(0, 96, 60, 3, 0, '0A', False)]
+        self.assertEqual(self.names(spans), ['Flute 1 (17)', 'Flute 2 (17)', 'Electric Bass (finger, 17)', 'Instrument 0A'])
+        self.assertEqual(self.names([note(0, 96, 60, 0, 0), note(0, 96, 64, 1, 0, '0A', False)]),
+                         ['Acoustic Grand Piano (17)', 'Instrument 0A'])
+
+    def test_samples_with_one_gm_instrument_stay_apart(self):
+        parts = arrange_parts([Part('', [note(0, 96, 72, 0), note(0, 96, 67, 1, instrument='1B'), note(0, 96, 60, 2, 71)])], [0, 384])
+        self.assertEqual([part.name for part in parts], ['Flute (17)', 'Flute (1B)', 'Clarinet (17)'])
+        self.assertEqual([part.abbreviation for part in parts], ['Fl. (17)', 'Fl. (1B)', 'Cl.'])
 
     def test_piano_gets_two_staves(self):
         part, = arrange_parts([Part('', [note(0, 96, 76, 0, 1), note(0, 96, 40, 1, 1)])], [0, 384])

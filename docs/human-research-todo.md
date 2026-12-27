@@ -74,6 +74,8 @@ Paths below that are gitignored exist only on the owner's machine.
   - Strummed chords have a strum sign, and from the fifth in a row "simile" (`gme-9rr.38`): FF6 "Terra" and "Shadow". Right for you?
   - Voices that only imitate an echo are left out, and the part says "with echo", or "no echo" where a long passage has none (`gme-9rr.40`): FF4
     "Prelude", CT "Memories of Green". Right for you?
+  - Part names now end with the game's sample number, and samples that share a MIDI instrument have their own parts (`gme-9rr.43`): FF6 "Dancing Mad
+    1" has organs `25` and `3B`. Is "Church Organ (25)" the form you want?
   - Trumpets, clarinets, saxes and horns are written in their own key; the Concert Pitch button switches that. Right for you?
 
 - [ ] **Are these samples a piano?** (`gme-9rr.35`, asked 2026-12-27; ~5 minutes.) The community sheet says that these games have a piano, but not
@@ -88,7 +90,7 @@ Paths below that are gitignored exist only on the owner's machine.
   - Metre is estimated: 4/4 except Mario World "Water" and Lemmings "Doggie" (3/4), and in Gradius III six songs in 12/8 (`02 08 0C 12 18 24`)
     and four in 3/4 (`14 1E 20 28`). Which are wrong? They are in `snes/scores.yaml`, as are keys if you want to set one.
   - Mario World "Water", "Title" and "Cave" have an odd bar (11/16, 7/8, 19/16) at the end of the intro, because the intro is that long. Would you write it another way?
-  - Parts are named after the MIDI instruments, so unnamed samples are only "Voice 2". Naming them is the item about the listening pages below.
+  - Parts are named after the MIDI instruments, and unnamed samples by number, such as "Instrument 0D" (the PDFs still say only "Voice 2"). Naming them is the item about the listening pages below.
 
 - [ ] **What instruments are these?** (`gme-9rr.10` P2, asked 2026-12-25; ~5 minutes per page.) Open
   `instruments_ff9.html`, `instruments_ff8.html` and `instruments_chrono_cross.html` in

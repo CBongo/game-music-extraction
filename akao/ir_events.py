@@ -251,7 +251,7 @@ def make_time_signature(offset: int, ticks_per_beat: int, beats: int,
 
 def make_patch_change(offset: int, inst_id: int, gm_patch: Optional[int] = None,
                      transpose: int = 0, operands: Optional[List[int]] = None, split: bool = False,
-                     unnamed: str = '') -> IREvent:
+                     sample: str = '', named: bool = True) -> IREvent:
     """Create a patch change event.
 
     Args:
@@ -261,7 +261,8 @@ def make_patch_change(offset: int, inst_id: int, gm_patch: Optional[int] = None,
         transpose: Octaves to transpose
         operands: Raw operand bytes
         split: True if inst_id is a key split instrument rather than a sample (PSX)
-        unnamed: The sample's number if it has no GM instrument yet (SNES)
+        sample: Number of the sample that inst_id stands for (SNES)
+        named: False if it has no GM instrument yet (SNES)
     """
     return IREvent(
         type=IREventType.PATCH_CHANGE,
@@ -270,7 +271,7 @@ def make_patch_change(offset: int, inst_id: int, gm_patch: Optional[int] = None,
         gm_patch=gm_patch,
         transpose=transpose,
         operands=operands or [],
-        metadata={'split': split, 'unnamed': unnamed}
+        metadata={'split': split, 'sample': sample, 'named': named}
     )
 
 

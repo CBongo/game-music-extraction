@@ -325,6 +325,20 @@ class AKAOBase(SequenceFormat):
         """Octaves by which a melodic note sounds above the game's key (below if negative)."""
         return self.sample_octaves.get(header['sample_set'], {}).get(self._find_sample(header, state, key), 0)
 
+    @staticmethod
+    def _samples(header: Dict, state: Pass2State) -> str:
+        """Name the current instrument by its samples: the number of a key split instrument is only valid in one song."""
+        split, number = state.instrument
+        if not split:
+            return f"{number:02X}"
+        runs: List[List[int]] = []  # First and last sample
+        for sample in sorted({sample for sample, _, _ in header['split_instruments'].get(number, [])}):
+            if runs and sample == runs[-1][1] + 1:
+                runs[-1][1] = sample
+            else:
+                runs.append([sample, sample])
+        return '+'.join(f"{a:02X}" if a == b else f"{a:02X}-{b:02X}" for a, b in runs) or f"split {number:02X}"
+
     def _find_sample(self, header: Dict, state: Pass2State, key: int) -> Optional[int]:
         """Find the sample that plays a note, numbered within the song's sample set."""
         raise NotImplementedError
@@ -510,8 +524,8 @@ class AKAOBase(SequenceFormat):
                     'written_duration': midi_dur,  # Full length, for notation
                     'percussion': gm_instrument < 0,
                     'program': state.program,
-                    'instrument': '' if named_instrument is not None else
-                    f"{'split ' if state.instrument[0] else ''}{state.instrument[1]:02X}",
+                    'instrument': self._samples(all_track_data['header'], state),
+                    'named': named_instrument is not None,
                     'note': -gm_instrument if gm_instrument < 0 else
                     max(0, min(127, key + 12 * self._octaves_above_key(all_track_data['header'], state, key))),
                     'velocity': 0,  # Set by advance(), with 'levels' at the start and end of the note

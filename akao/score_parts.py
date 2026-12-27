@@ -13,7 +13,7 @@ from itertools import groupby, product
 from statistics import mean, median, median_low
 from typing import Dict, Iterator, List, NamedTuple, Optional, Set, Tuple
 
-from format_base import GM_INSTRUMENTS
+from format_base import GM_INSTRUMENTS, instrument_name
 
 QUARTER = 96  # MIDI ticks per quarter note; also the MusicXML divisions value
 SHIFT = 8  # Echo voices and some loops run up to this many ticks late
@@ -68,7 +68,7 @@ ABBREVIATIONS = {
     'Piccolo': 'Picc.', 'Flute': 'Fl.', 'Recorder': 'Rec.', 'Oboe': 'Ob.', 'English Horn': 'E.H.', 'Clarinet': 'Cl.',
     'Bassoon': 'Bsn.', 'French Horn': 'Hn.', 'Trumpet': 'Tpt.', 'Muted Trumpet': 'M. Tpt.', 'Trombone': 'Tbn.',
     'Timpani': 'Timp.', 'Drums': 'Dr.', 'Orchestral Harp': 'Hp.', 'Violin': 'Vln.', 'Viola': 'Vla.', 'Cello': 'Vc.',
-    'Contrabass': 'Cb.', 'Instrument': 'Inst.',
+    'Contrabass': 'Cb.',
 }
 
 
@@ -81,7 +81,8 @@ class Span(NamedTuple):
     slurred: bool = False  # Into the next note
     voice: int = 0  # The game's voice, or the line of a player who has several
     program: int = 0  # GM program; 0 if the instrument has no name yet
-    unnamed: str = ''  # The game's own number, as text, if it has no name yet
+    instrument: str = ''  # The game's own number of the sample, as text
+    named: bool = True  # Whether it has a GM instrument yet
     strum: str = ''  # 'up' or 'down' if it belongs to a chord strummed from the lowest or highest note
     echoed: bool = False  # By a voice that is left out
 
@@ -144,20 +145,23 @@ def arrange_parts(parts: List[Part], bars: List[int]) -> List[Part]:
     Returns:
         Parts in score order, numbered if an instrument has several
     """
-    instruments: Dict[Tuple[int, str], List[Span]] = defaultdict(list)
+    instruments: Dict[Tuple[int, str, bool], List[Span]] = defaultdict(list)
     result = []
     for part in parts:
         if part.percussion:
             result.append((SCORE_ORDER.index(None), replace(part, abbreviation=ABBREVIATIONS['Drums'])))
             continue
         for span in part.notes:
-            instruments[span.program, span.unnamed].append(span)
+            instruments[span.program, span.instrument, span.named].append(span)
 
-    for (program, unnamed), spans in sorted(instruments.items()):
+    # Samples with the same GM instrument have the same short name
+    short = {key: abbreviate(GM_INSTRUMENTS[key[0]].split(' (')[0]) if key[2] else f"Inst. {key[1]}" for key in instruments}
+    for (program, instrument, named), spans in sorted(instruments.items()):
         spans = drop_echoes(spans)
-        name = f"Instrument {unnamed}" if unnamed else GM_INSTRUMENTS[program]
-        ring = '' if unnamed else RING.get(program, '')
-        two_staves = program in TWO_STAVES and not unnamed
+        abbreviation = short[program, instrument, named]
+        number = f" ({instrument})" if named and list(short.values()).count(abbreviation) > 1 else ''
+        ring = RING.get(program, '') if named else ''
+        two_staves = program in TWO_STAVES and named
         lines = divide(align_strums(spans) if ring else spans)
         if ring:
             lines = [[note._replace(voice=idx) for note in line] for idx, line in enumerate(lines)]
@@ -166,16 +170,16 @@ def arrange_parts(parts: List[Part], bars: List[int]) -> List[Part]:
         else:
             players = [Part('', line) for line in (join_guitars(lines) if program in GUITARS else lines)]
         for idx, player in enumerate(players, 1):
-            suffix = '' if len(players) == 1 else f" #{idx}" if any(c.isdigit() for c in name) else f" {idx}"
+            suffix = '' if len(players) == 1 else f" #{idx}" if any(c.isdigit() for c in abbreviation) else f" {idx}"
             for staff in player.staves:
-                staff.name, staff.program = name + suffix, program
-                staff.abbreviation = abbreviate(name) + suffix
+                staff.name, staff.program = instrument_name(program, instrument, named, suffix), program
+                staff.abbreviation = abbreviation + suffix + number
                 staff.ring = ring
                 staff.transposition = TRANSPOSITIONS.get(program, (0, 0))
                 staff.keyboard = two_staves
                 if program in TRANSPOSITIONS and program not in BASSES and len(player.staves) == 1:
                     staff.clef = ('G', '2', 0)
-            result.append((len(SCORE_ORDER) if unnamed else SCORE_ORDER.index(program), player))
+            result.append((SCORE_ORDER.index(program) if named else len(SCORE_ORDER), player))
     return [part for _, part in sorted(result, key=lambda item: item[0])]
 
 

@@ -11,7 +11,7 @@ from typing import Dict, List, Optional, Tuple
 from midiutil import MIDIFile
 from midiutil.MidiFile import GenericEvent, writeVarLength
 
-from format_base import GM_INSTRUMENTS, merge_tempos
+from format_base import instrument_name, merge_tempos
 from ir_events import IREventType
 
 
@@ -235,7 +235,7 @@ def time_signatures(song, parsed_tracks: List[Dict]) -> List[Tuple[int, int, int
 
 
 def organize_by_patch(parsed_tracks: List[Dict]) -> Tuple[List[Dict], List[Dict]]:
-    """Regroup the notes of all voices into one track per GM program, plus one for drums.
+    """Regroup the notes of all voices into one track per instrument of the game, plus one for drums.
 
     Notes keep their pitch: Pass 2 has already applied the patch's transposition. Where voices
     double a note, the longest one is kept; a note that is struck again is cut there.
@@ -243,20 +243,21 @@ def organize_by_patch(parsed_tracks: List[Dict]) -> Tuple[List[Dict], List[Dict]
     Returns:
         Tuple of (patch tracks, tempo events)
     """
-    notes: Dict[Optional[int], List[Dict]] = {}  # GM program, or None for drums -> notes
+    notes: Dict[Tuple, List[Dict]] = {}  # (is drums, GM program, instrument, is named) -> notes
     conductor_events = []
     for track in parsed_tracks:
         for event in track['events']:
             if event['type'] == 'note':
-                notes.setdefault(None if event['percussion'] else event['program'], []).append(dict(event))
+                instrument = (False, event['program'], event['instrument'], event['named'])
+                notes.setdefault((True,) if event['percussion'] else instrument, []).append(dict(event))
             elif event['type'] == 'tempo':
                 conductor_events.append(event)
 
     result = []
-    for program in sorted(notes, key=lambda p: (p is None, p)):
+    for drums, *instrument in sorted(notes):
         kept: List[Dict] = []
         sounding: Dict[int, Dict] = {}  # Latest note of each pitch
-        for event in sorted(notes[program], key=lambda e: (e['time'], e['note'], -e['written_duration'])):
+        for event in sorted(notes[(drums, *instrument)], key=lambda e: (e['time'], e['note'], -e['written_duration'])):
             last = sounding.get(event['note'])
             if last and last['time'] == event['time']:
                 last['velocity'] = max(last['velocity'], event['velocity'])
@@ -268,8 +269,8 @@ def organize_by_patch(parsed_tracks: List[Dict]) -> Tuple[List[Dict], List[Dict]
             sounding[event['note']] = event
             kept.append(event)
         result.append({
-            'program': program,
-            'name': 'Drums' if program is None else GM_INSTRUMENTS[program],
+            'program': None if drums else instrument[0],
+            'name': 'Drums' if drums else instrument_name(*instrument),
             'events': kept,
             'has_notes': True,
             'is_patch_based': True

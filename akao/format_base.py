@@ -670,6 +670,21 @@ class NoteLengths:
         return self.last
 
 
+def instrument_name(program: int, instrument: str, named: bool, player: str = '') -> str:
+    """Name an instrument with the game's own number, such as "Flute 2 (17)", for the second player of sample 17.
+
+    Args:
+        program: GM program
+        instrument: The game's number of the sample
+        named: False if the sample has no GM instrument yet
+        player: Text to add if several play it
+    """
+    if not named:
+        return f"Instrument {instrument}{player}"
+    name, _, kind = GM_INSTRUMENTS[program].partition(' (')
+    return f"{name}{player} ({kind[:-1] + ', ' if kind else ''}{instrument})"
+
+
 def merge_tempos(tracks: List[List[Dict]], default_tempo: float) -> None:
     """Replace the tempo commands of all voices by one list of tempo changes, in the first track.
 
@@ -744,7 +759,8 @@ class Pass2State:
     program: int = 0  # GM program last selected
     perc_key: int = 0  # Drum key of the current patch (0 = melodic; SNES)
     instrument: Tuple[bool, int] = (False, 0)  # The game's number (True if a key split instrument; PSX)
-    unnamed: str = '00'  # Number of the sample last selected if it has no GM instrument yet (SNES)
+    sample: str = '00'  # Number of the sample last selected (SNES)
+    named: bool = False  # Whether it has a GM instrument yet (SNES)
     percussion_mode: bool = False  # PSX drum kit mode: the note number selects a drum
     drums: Optional[List[Tuple[float, int]]] = None  # Expression and pan of each drum, if the kit sets them (FF7)
     transpose_octaves: int = 0  # From the patch map

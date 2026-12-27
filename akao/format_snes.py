@@ -1029,7 +1029,8 @@ class SNESUnified(SequenceFormat):
                     'written_duration': midi_dur,  # Full length, for notation
                     'percussion': bool(state.perc_key),
                     'program': event.metadata.get('program', state.program),
-                    'instrument': event.metadata.get('unnamed', state.unnamed),
+                    'instrument': event.metadata.get('sample', state.sample),
+                    'named': event.metadata.get('named', state.named),
                     'note': midi_note,
                     'velocity': note_velocity,
                     'slurred': state.slur_enabled  # Into the next note
@@ -1103,7 +1104,7 @@ class SNESUnified(SequenceFormat):
                     state.perc_key = 0
                     state.program = event.gm_patch
                     state.instrument = (False, event.inst_id or 0)
-                    state.unnamed = event.metadata['unnamed']
+                    state.sample, state.named = event.metadata['sample'], event.metadata['named']
                     state.transpose_octaves = event.transpose
                     state.midi_events.append({
                         'type': 'program_change',
@@ -1470,11 +1471,12 @@ class SNESUnified(SequenceFormat):
             instrument_table: Instrument table for inst_table lookups
 
         Returns:
-            Tuple of (gm_patch, transpose_octaves, perc_key, unnamed)
+            Tuple of (gm_patch, transpose_octaves, perc_key, sample, named)
             - gm_patch: General MIDI patch number (negative = percussion GM key)
             - transpose_octaves: Octave transpose for this instrument
             - perc_key: Percussion key (0 if not percussion, abs(gm_patch) if percussion)
-            - unnamed: The sample's number if it has no gm_patch yet, or ''
+            - sample: Number of the sample that inst_id stands for, as text
+            - named: False if the sample has no gm_patch yet
         """
         actual_inst_id = inst_id
         patch_map_to_use = self.patch_map
@@ -1510,9 +1512,9 @@ class SNESUnified(SequenceFormat):
 
         patch_info = patch_map_to_use.get(actual_inst_id, {})
         gm_patch = patch_info.get('gm_patch', 0)
-        unnamed = '' if 'gm_patch' in patch_info else f"{'low ' if patch_map_to_use is self.patch_map_low else ''}{actual_inst_id:02X}"
+        sample = f"{'low ' if patch_map_to_use is self.patch_map_low else ''}{actual_inst_id:02X}"
         perc_key = max(0, -gm_patch)
-        return gm_patch, patch_info.get('transpose', 0), perc_key, unnamed
+        return gm_patch, patch_info.get('transpose', 0), perc_key, sample, 'gm_patch' in patch_info
 
     def _parse_track_pass1(self, data: bytes, offset: int, track_num: int,
                           instrument_table: List[int], vaddroffset: int = 0,
@@ -1600,7 +1602,7 @@ class SNESUnified(SequenceFormat):
 
                         # Resolve patch mapping for percussion instrument
                         # Use game-wide instrument mapping
-                        gm_patch, perc_transpose, resolved_perc_key, unnamed = self._resolve_patch(
+                        gm_patch, perc_transpose, resolved_perc_key, sample, named = self._resolve_patch(
                             perc_inst_id, self.instrument_mapping, instrument_table
                         )
 
@@ -1615,7 +1617,8 @@ class SNESUnified(SequenceFormat):
                             'track_num': 9,  # MIDI percussion channel
                             'inst_id': perc_inst_id,
                             'program': max(gm_patch, 0),
-                            'unnamed': unnamed,
+                            'sample': sample,
+                            'named': named,
                             'percussion_mode': True
                         }
                         ir_events.append(event)
@@ -1714,7 +1717,7 @@ class SNESUnified(SequenceFormat):
 
                     # Use helper function to resolve patch mapping
                     inst_id = operands[0]
-                    gm_patch, transpose_octaves, perc_key, unnamed = self._resolve_patch(
+                    gm_patch, transpose_octaves, perc_key, sample, named = self._resolve_patch(
                         inst_id, handler, instrument_table
                     )
 
@@ -1727,7 +1730,7 @@ class SNESUnified(SequenceFormat):
                         line += f" -> GM patch {gm_patch}"
 
                     # Create IR event for patch change
-                    event = make_patch_change(p, inst_id, gm_patch, transpose_octaves, operands, unnamed=unnamed)
+                    event = make_patch_change(p, inst_id, gm_patch, transpose_octaves, operands, sample=sample, named=named)
                     ir_events.append(event)
 
                 elif semantic == "octave_set" and len(operands) >= 1:

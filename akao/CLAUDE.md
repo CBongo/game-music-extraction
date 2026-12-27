@@ -100,6 +100,8 @@ The AKAO extractor uses a two-pass architecture:
   FF2, FF5 and SoM songs have no slurs. The roll isn't written: it only closes the gaps between notes
 - **Keys in scores**: estimated by `estimate_key()`; `key: "D major"` on a song in the YAML file replaces the estimate
 - **Parts for players** (`--patch-based-tracks`): `arrange_parts()` gives each instrument as many parts as it has notes at the same time.
+  An instrument is a sample of the game: two samples with the same `gm_patch` stay apart, in scores and MIDI files. Names hold the sample's number,
+  not the song's slot (`instrument_name()`): "Flute 2 (17)". A PSX key split instrument has the numbers of its samples, "20-2B".
   Pianos, organs and harps become one part on two staves; guitar lines are joined if one player can reach them. Transposing instruments are written
   in their own key. One MusicXML file is both conductor score and parts: MuseScore makes a part per instrument when it opens it (Parts button).
   A strummed chord (voices in equal steps of a few ticks) gets one start time in `align_strums()`, and a strum sign or "simile" in `mark_strums()`.
@@ -109,8 +111,7 @@ The AKAO extractor uses a two-pass architecture:
   pedale", "let ring", "l.v.", "legatissimo"). A note that outlasts later ones, such as a bass below a melody, keeps its length.
   `drop_echoes()` leaves out passages in which a voice repeats a louder one of the same instrument after a fixed short delay, an imitated echo;
   `mark_echo()` writes "with echo" on the part that plays the notes, and "no echo" where a longer passage has none. MIDI and per-voice scores keep them.
-  A sample without `gm_patch` (SNES) or without an entry (PSX) has no name yet: it plays as piano, and its part is "Instrument 0A", by the game's sample
-  number, and never joined. `gm_patch: 0` is a real piano
+  A sample without `gm_patch` (SNES) or without an entry (PSX) has no name yet: it plays as piano, and its part is "Instrument 0A". `gm_patch: 0` is a real piano
 - **Repeats in scores**: MusicXML writes intro + one loop with repeat barlines when all voices repeat
   together (`find_repeat()`), otherwise intro + 2 loops. MIDI always has intro + 2 loops
 - **Jumps set by the game** (PSX `FE07`): taken if the song's `game_value` in the YAML file is at least the operand; the default is 0.

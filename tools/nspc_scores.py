@@ -49,7 +49,7 @@ def read_song(path: Path, ticks: int | None = None) -> tuple[dict, list, int, in
                            "levels": tuple(round(level) for level in note["levels"]), "slurred": False,
                            "percussion": note["program"] is None, "program": note["program"],
                            # The extractors have no real pianos: program 0 is a sample without a name
-                           "instrument": "" if note["program"] else note["instrument"]})
+                           "instrument": note["instrument"], "named": bool(note["program"])})
         voices.append({"voice_num": voice["voice"], "events": events})
     if voices:
         # The tempo at the start of the loop may differ from that at its end

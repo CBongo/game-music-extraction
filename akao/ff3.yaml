@@ -200,7 +200,7 @@ patch_map:
   0x1A: {gm_patch: 58, transpose: -2, name: "Trombone"}
   0x1B: {gm_patch: 46, transpose: 0, name: "Orchestral Harp"}
   0x1C: {gm_patch: 38, transpose: -2, name: "Synth Bass 1"}  # Moog bass
-  0x1D: {gm_patch: 27, transpose: -1, name: "Electric Guitar (clean)"}  # Bouzouki; not 25 like in FF5, which is sample 32
+  0x1D: {gm_patch: 25, transpose: -1, name: "Acoustic Guitar (steel)"}  # Bouzouki
   0x1E: {gm_patch: 30, transpose: 0, name: "Distortion Guitar"}
   0x1F: {gm_patch: 78, transpose: 1, name: "Whistle"}
   0x20: {gm_patch: 9, transpose: 0, name: "Glockenspiel"}
