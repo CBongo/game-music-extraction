@@ -36,6 +36,19 @@ General MIDI; Chrono Cross's often don't.
 The drums of Chrono Cross "Fates - Gods of Destiny" were named from their pitch, length and pattern after a listener heard wrong ones (`gme-9rr.45`):
 two layers of a 50 Hz bass drum that always play together, two 75 Hz toms trading fills, and hand drums from 240 to 850 Hz.
 
+`tools/akao_drums.py` named the clearest drums of the other Chrono Cross songs the same way (`gme-9rr.46`, 2026-12-27): 46 samples in 27 songs.
+Its rules only speak up for clear cases. `--check` compares them with the drum keys of FF8 and FF9:
+
+| Kind | What tells it apart | FF8 and FF9 samples on a fitting key | The others |
+|---|---|---|---|
+| bass drum | nearly all below 150 Hz, gone within 0.25 s | 15 of 18 | on whistle, snare and timbale, at 27-69 Hz |
+| tom | clear pitch from 60 to 170 Hz, rings longer | 13 of 14 | on key 87, which General MIDI doesn't have |
+| closed hi-hat | nearly all above 6 kHz, starts at once, over in 0.12 s | 6 of 7 | on conga, at 16 kHz |
+| shaker | the same, but swells for 6 ms or more | 2 of 5 | on tom, crash and closed hi-hat; the last may be right |
+
+Shakers are the least certain. They are written as maracas (70), because General MIDI has no plain shaker. In Chrono Cross most of them are on
+keys 84-92, which General MIDI doesn't define. Not named: snares, cymbals, open hi-hats, hand drums, and two very short ticks on key 40 (songs `0F`, `22`, `26`, `3C`).
+
 Tried on 2026-12-25 and rejected, because wrong names are worse than none:
 
 | Method | Test | Result |

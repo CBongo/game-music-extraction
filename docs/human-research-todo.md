@@ -28,6 +28,11 @@ Paths below that are gitignored exist only on the owner's machine.
 
 ## 1. Listen and look
 
+- [ ] **Do the drums of these Chrono Cross songs sound right?** (`gme-9rr.46`, asked 2026-12-27; ~5 minutes.) Four MIDI files are in
+  `akao/mid/review/2026-12-27-cc-drums/` (gitignored): "Time's Grasslands - Home World", "Gale", "Predicament" and "Zelbess". Bass drums, toms,
+  closed hi-hats and shakers are named by measurement now, in 27 songs. The snares, cymbals and hand drums are not, so they can still be wrong.
+  - The shakers are the least certain, and they are most of the notes. Are they shakers in the game, or hi-hats? They play as maracas.
+
 - [ ] **Do the dynamics and slurs help?** (`gme-9rr`, asked 2026-12-26; ~10 minutes.) Six PDFs are in `akao/xml/review/2026-12-26-dynamics/`
   (gitignored). Dynamics, hairpins and accents come from the volume in the song data, slurs from the driver's legato command.
   - Too many marks, too few, or about right? "Tyran Castle" has a hairpin on every string note; "Don't Be Afraid" and the FF7 song have many accents.

@@ -15,6 +15,7 @@ root. Paths come from arguments; the usage is at the top of each file.
 | What does a PSX song sound like with the game's own samples (MIDI, SF2, WAV)? | `akao_soundfonts.py` |
 | Which PSX samples sound an octave (or more) from the written note? | `akao_octaves.py` |
 | The same for the instruments of the SNES games? | `snes_octaves.py` |
+| Which PSX drum samples are clearly bass drums, toms, closed hi-hats or shakers? | `akao_drums.py` |
 | Do the extracted FF6 songs match what the game's own driver plays (notes, times, octaves)? | `ff6_driver_check.py` |
 | The same for CT, FF2, FF5, SD3 and SoM songs (notes, times, lengths)? | `snes_driver_check.py` |
 | The same for F-Zero, Mario World, Lemmings and Gradius III (Nintendo's driver, Perl extractors), with pan, loudness and octaves? | `nspc_driver_check.py` |
