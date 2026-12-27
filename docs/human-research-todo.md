@@ -105,6 +105,13 @@ Paths below that are gitignored exist only on the owner's machine.
   - **Short on time?** F-Zero `0A`, `20`, `0E`, `07` and `0D`; Mario World `0D`, `11`, `D0`, `D8` and `D3`.
   - Mario World `D0`-`D8` are drum commands. `D3` and `D4` have a guess from 2001 (high bongo, high wood block); is it right?
 
+- [ ] **What instruments are the Lemmings and Gradius III samples?** (`gme-cq9.8`, asked 2026-12-27; ~20 minutes for Lemmings, ~6 for Gradius III.)
+  Open `instruments_lem.html` (42 samples, 15 of them only drums) and `instruments_gradius3.html` (9) in `akao/mid/review/` (gitignored). They
+  work like the pages above; tell an agent where `lem_labels.json` and `gradius3_labels.json` are.
+  - **Short on time?** Lemmings `E8000`, `CF4D0`, `DA17A`, `CC738`, `C92FC`, `EFCC4` and `FC5A8` (two thirds of all notes); Gradius III `0C`, `0E` and `12`.
+  - Lemmings `FC7DC`: does it sound as low as the range on the page, or an octave lower? Put it in the comment.
+  - Gradius III `11`: does it sound like the notes on the page, or a fifth higher? `04` (choir now): the same pitch, or an octave lower?
+
 - [ ] **Do the new F-Zero, Mario World, Lemmings and Gradius III files sound right?** (`gme-cq9`, asked 2026-12-27; ~10 minutes.) Play a few from
   `mid/` in `snes/fzero`, `snes/mario`, `snes/lem` and `snes/gradius3` (gitignored). They match the game's drivers, but nobody has listened to
   them. Unnamed samples play as piano. In Lemmings that is every sample, and all drums are snares.

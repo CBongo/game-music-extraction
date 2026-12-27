@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Make a page for naming SNES samples by ear, with the game's own sound (gme-0r4.12, gme-cq9.2).
+"""Make a page for naming SNES samples by ear, with the game's own sound (gme-0r4.12, gme-cq9.2, gme-cq9.8).
 
 For each sample that plays as piano for want of a name (gm_patch 0 in akao/GAME.yaml), it finds a busy passage in the
 songs, and records it in MAME: the voice alone, and the whole band. The page saves the choices as GAME_labels.json:
 sample -> General MIDI program (0-127), or minus the drum key, and a comment.
 
-Usage: python tools/snes_instrument_page.py GAME ROM TRACES PAGE [--samples 11 2e ...] [--jobs 6]
+Usage: python tools/snes_instrument_page.py GAME ROM TRACES PAGE [--samples 11 2e ...] [--songs 1 a ...] [--jobs 6]
   GAME is ct or another game whose songs list their samples. TRACES is the output folder of snes_driver_check.py.
-  GAME can also be fzero or mario, with the output folder of nspc_driver_check.py. They need --samples: the numbers in the
-  sample directory, or for the drums of Mario World, their commands (d0-d8), because some share a sample.
+  GAME can also be fzero, mario, lem or gradius3, with the output folder of nspc_driver_check.py. Run the extractor in
+  snes/GAME first. They need --samples: the numbers in the sample directory, or for the drums of Mario World, their
+  commands (d0-d8), because some share a sample. In Lemmings it is the ROM address, and the default is all samples.
+  --songs looks only in these songs, to leave out sound effects.
   The page holds game audio, so keep it in an ignored folder such as akao/mid/review.
 """
 import argparse
@@ -44,12 +46,15 @@ NOTE = 2.0
 NAMES = "C C# D D# E F F# G G# A A# B".split()
 
 
-def scan(trace: Path, table: list | None, note_pc: int, wanted: set, drums: int = 0x100) -> tuple[dict, dict]:
+def scan(trace: Path, table: list | None, written: dict | None, note_pc: int, wanted: set, drums: int = 0x100,
+         first_source: int = FIRST_SOURCE) -> tuple[dict, dict]:
     """For one song, the best passage of each sample as (score, voice, start, index of its notes in the voice), and its keys.
 
     table has the samples of the song. Without it, the sample is the directory entry, or the note command from drums on.
+    written has the extracted notes of each voice; the keys are then those of the MIDI file, or None for a drum.
     """
     best, keys, found = {}, defaultdict(Counter), defaultdict(list)
+    written = written and {voice: iter(notes) for voice, notes in written.items()}
     captured = read_trace(trace.read_text(encoding="ascii"), note_pc, 0)
     for note in captured["notes"]:
         if table is None:
@@ -57,11 +62,12 @@ def scan(trace: Path, table: list | None, note_pc: int, wanted: set, drums: int 
             command = captured["memory"]["driver"][at - 0x200] if at is not None else 0
             sample = None if at is None else command if command >= drums else note["srcn"]
         else:
-            slot = note["srcn"] - FIRST_SOURCE
+            slot = note["srcn"] - first_source
             sample = table[slot] if 0 <= slot < len(table) else None
         found[note["voice"]].append((note, sample))
-        if sample in wanted:
-            keys[sample][note["key"]] += 1
+        ours = next(written.get(note["voice"], iter(())), None) if written and note["command_offset"] is not None else None
+        if sample in wanted and (ours or not written):  # The driver plays on after the last extracted note
+            keys[sample][note["key"] if not written else None if ours["percussion"] else ours["note"]] += 1
     for voice, notes in found.items():
         for i, (first, sample) in enumerate(notes):
             if sample not in wanted:
@@ -76,12 +82,13 @@ def scan(trace: Path, table: list | None, note_pc: int, wanted: set, drums: int 
     return best, keys
 
 
-def find_passages(songs_to_scan: list, tables: list, traces: Path, game: dict, wanted: set, jobs: int) -> tuple[dict, dict, dict]:
+def find_passages(songs_to_scan: list, tables: list, written: list, traces: Path, game: dict, wanted: set, jobs: int) -> tuple[dict, dict, dict]:
     """The best passage of each sample as (song, voice, start, index of its notes in the voice), and how often each song and key uses it."""
     best, songs, keys = {}, defaultdict(Counter), defaultdict(Counter)
     with ProcessPoolExecutor(jobs) as pool:
-        results = pool.map(partial(scan, note_pc=game["note"]["pc"], wanted=wanted, drums=game.get("drums", 0x100)),
-                           [traces / f"{s['id']:02x}" / "trace.txt" for s in songs_to_scan], tables)
+        results = pool.map(partial(scan, note_pc=game["note"]["pc"], wanted=wanted, drums=game.get("drums", 0x100),
+                                   first_source=0 if "samples" in game else FIRST_SOURCE),
+                           [traces / f"{s['id']:02x}" / "trace.txt" for s in songs_to_scan], tables, written)
         for song, (passages, used) in zip(songs_to_scan, results):
             for sample, (score, *passage) in passages.items():
                 if sample not in best or score > best[sample][0]:
@@ -140,8 +147,9 @@ def row(sample: int, passage: tuple, songs: Counter, keys: Counter, titles: dict
             clips.append(clip(rate, sound, notes[longest]["on"], ends[longest] - notes[longest]["on"]))
         clips.append(clip(rate, sound, start_here, PASSAGE))
     used = ", ".join(f"{titles[s]} ({n})" for s, n in songs.most_common(5)) + (", ..." if len(songs) > 5 else "")
-    low, high = min(keys) + octave, max(keys) + octave  # MIDI keys, before the octave in the YAML file or extractor
-    span = " to ".join(dict.fromkeys(f"{NAMES[k % 12]}{k // 12 - 1}" for k in (low, high)))
+    span = "played as a drum" if None in keys else ""
+    if pitched := [k + octave for k in keys if k is not None]:  # In Square's games, before the octave in the YAML file
+        span = " to ".join(dict.fromkeys(f"{NAMES[k % 12]}{k // 12 - 1}" for k in (min(pitched), max(pitched)))) + (span and f", also {span}")
     return (f'<section data-sample="{sample:02X}"><h2>Sample {sample:02X}</h2><p>{keys.total()} notes, {span}. '
             f'In {html.escape(used)}</p><p><b>One note</b> {clips[0]}</p>'
             f'<p><b>Alone</b> {clips[1]}</p><p><b>With the band</b> {clips[2]} '
@@ -179,6 +187,7 @@ def main() -> None:
     parser.add_argument("traces", type=Path)
     parser.add_argument("page", type=Path)
     parser.add_argument("--samples", nargs="*", type=lambda v: int(v, 16))
+    parser.add_argument("--songs", nargs="*", type=lambda v: int(v, 16))
     parser.add_argument("--jobs", type=int, default=6)
     parser.add_argument("--mame", type=Path, default=os.environ.get("GME_MAME", "mame"))
     parser.add_argument("--ipl-source", type=Path, default=os.environ.get("GME_SNES9X"))
@@ -186,24 +195,27 @@ def main() -> None:
     rom = args.rom.resolve()
     ipl, _ = _extract_ipl(args.ipl_source, IPL_OFFSET)
     if args.game in nspc.GAMES:
-        if not args.samples:
+        game, boot, octave, folder = nspc.GAMES[args.game], nspc.boot_cart, 0, REPO / "snes" / args.game
+        if not args.samples and "samples" not in game:
             parser.error(f"{args.game} needs --samples")
-        game, boot, octave, wanted = nspc.GAMES[args.game], nspc.boot_cart, 24, set(args.samples)
-        titles = {s: next((f.stem for f in (REPO / "snes" / args.game / "mid").glob(f"{s:02X} - *.mid")), f"{s:02X}") for s in game["songs"]}
+        titles = {s: next((f.stem for f in (folder / "mid").glob(f"{s:02X} - *.mid")), f"{s:02X}") for s in game["songs"]}
     else:
         config = REPO / "akao" / f"{args.game}.yaml"
         settings = yaml.safe_load(config.read_text(encoding="utf-8"))
         wanted = set(args.samples or (int(k) for k, v in settings["patch_map"].items() if v["gm_patch"] == 0))
         game, boot, octave = GAMES[args.game], boot_cart, 10
         titles = {s["id"]: s["title"] for s in settings["songs"]}
-    recorded = [{"id": s, "title": title} for s, title in titles.items() if (args.traces / f"{s:02x}" / "trace.txt").is_file()]
+    recorded = [{"id": s, "title": title} for s, title in titles.items()
+                if (not args.songs or s in args.songs) and (args.traces / f"{s:02x}" / "trace.txt").is_file()]
     if args.game in nspc.GAMES:
-        tables = [None] * len(recorded)
+        tables = [game["samples"](rom.read_bytes(), s["id"]) if "samples" in game else None for s in recorded]
+        written = [nspc.extracted(folder, s["id"])["notes"] for s in recorded]
+        wanted = set(args.samples or sum(tables, []))
     else:
         with contextlib.redirect_stdout(io.StringIO()):
             handler = SequenceExtractor(str(config), str(rom)).format_handler
-        tables = [handler._read_song_instrument_table(s["id"]) for s in recorded]
-    best, songs, keys = find_passages(recorded, tables, args.traces, game, wanted, args.jobs)
+        tables, written = [handler._read_song_instrument_table(s["id"]) for s in recorded], [None] * len(recorded)
+    best, songs, keys = find_passages(recorded, tables, written, args.traces, game, wanted, args.jobs)
     options = '<option value="">?</option><option value="none">No instrument</option><optgroup label="Drums">' + "".join(
         f'<option value="{-key}">{key} {name}</option>' for key, name in GM_DRUMS.items()) + "</optgroup>" + "".join(
         f'<optgroup label="{first + 1}-{first + 8}">' + "".join(
