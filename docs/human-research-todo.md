@@ -78,6 +78,11 @@ Paths below that are gitignored exist only on the owner's machine.
     1" has organs `25` and `3B`. Is "Church Organ (25)" the form you want?
   - Trumpets, clarinets, saxes and horns are written in their own key; the Concert Pitch button switches that. Right for you?
 
+- [ ] **Are the instrument changes in the per-voice scores right?** (`gme-9rr.44`, asked 2026-12-27; ~5 minutes.) Open
+  `akao/xml/review/2026-12-27-voices/` (gitignored). A change is written above the staff, and quick back and forth gets one text for the passage.
+  - SoM "The Boy Aims for Wild Fields" (short fills) and FF6 "Ending 1" (many changes): too many texts?
+  - FF6 "Techno de Chocobo" and FF5 "The Decisive Battle": is "alternating:" with the names enough there, or do you need to see which note has which instrument?
+
 - [ ] **Are these samples a piano?** (`gme-9rr.35`, asked 2026-12-27; ~5 minutes.) The community sheet says that these games have a piano, but not
   which sample it is. Listen in the game; a real piano gets a part on two staves, and the right sound in our MIDI files.
   - Secret of Mana `10`: "Color of the Summer Sky", "Where the Wind Ends", "Give Love its Rightful Time" (used in over 18 songs).

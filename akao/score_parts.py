@@ -25,6 +25,8 @@ ECHO_LEVEL = 0.95  # An echo has at most this part of the level of the voice it 
 ECHO_NOTES, ECHO_PITCHES = 16, 3  # Fewest notes in a row, and different pitches among them, to be an echo rather than chance
 WHOLE_ECHO = 8  # Fewest notes if the voice plays nothing else
 NO_ECHO = QUARTER * 16  # Shortest passage to get "no echo"; other voices of the part can play a few notes alone
+# Two instruments of a voice within this time alternate if at least so many follow each other like that; most names to write for them
+ALTERNATING, ALTERNATIONS, ALTERNATING_NAMES = QUARTER * 8, 4, 3
 STRUM_STEP = 3  # Ticks from string to string; less is inaccurate timing
 STRUM_SIGNS = 4  # More strummed chords in a row are "simile"
 GUITAR_NOTES, GUITAR_SPAN = 6, 28  # Most notes in a chord, and semitones between its lowest and highest
@@ -102,6 +104,7 @@ class ScoreNote:
     held: bool = False  # Outlasts other notes on the staff
     ringing: bool = False  # Cut at the next note, but held into it by the game
     echoed: bool = False  # As in Span
+    instrument: Tuple[int, str, bool] = (0, '', True)  # Program, instrument and named, as in Span
     slur: str = ''  # 'start' or 'stop' if a written slur begins or ends here
 
 
@@ -603,6 +606,46 @@ def mark_ringing(part: Part):
     first = next((a for a, b in zip(times, times[RINGING_NOTES - 1:]) if b - a <= QUARTER * 4), None)
     if first is not None:
         part.marks.append(Mark(first, 3, 'words', part.ring))
+
+
+def mark_instruments(part: Part, repeat: Optional[int]):
+    """Write the instrument at each change, if the part (a voice of the game) has several.
+
+    Where they alternate quickly, the passage gets one text with all of them.
+
+    Args:
+        part: A quantized part
+        repeat: Time at which a repeated section starts
+    """
+    notes = sorted((note for voice in part.voices for note in voice), key=lambda n: n.start)
+    runs = [(instrument, next(run).start) for instrument, run in groupby(notes, lambda note: note.instrument)]
+    if len(runs) < 2:
+        return
+    starts = [start for _, start in runs] + [notes[-1].end]
+    texts: Dict[int, str] = {}
+    first = 0
+    while first < len(runs):
+        last = first + 1  # After the passage
+        while last < len(runs) and starts[last + 1] - starts[last - 1] <= ALTERNATING:
+            last += 1
+        if last - first < ALTERNATIONS:
+            last = first + 1
+        names = [instrument_name(*i) for i, _ in Counter(i for i, _ in runs[first:last]).most_common()]
+        if len(names) > 1:
+            # On lines of their own, so that they don't run off the page
+            names[ALTERNATING_NAMES:] = ['others'] if len(names) > ALTERNATING_NAMES else []
+            texts[starts[first]] = '\n'.join(['alternating:', *names])
+        else:
+            texts[starts[first]] = names[0]
+        first = last
+    if repeat is not None:
+        # The instrument at the end may be another one
+        again = next((note.start for note in notes if note.start >= repeat), None)
+        if again is not None:
+            text = texts[max(time for time in texts if time <= again)]
+            if text != texts[max(texts)]:
+                texts[again] = text
+    part.marks += [Mark(time, 3, 'words', text) for time, text in texts.items()]
 
 
 def mark_echo(part: Part):

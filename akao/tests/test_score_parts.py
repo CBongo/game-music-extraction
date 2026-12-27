@@ -6,7 +6,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from musicxml_generator import build_measures, mark_staccato  # noqa: E402
-from score_parts import SHIFT, Part, ScoreNote, Span, align_strums, arrange_parts, choose_clefs, divide, drop_echoes, two_voices  # noqa: E402
+from score_parts import SHIFT, Part, ScoreNote, Span, align_strums, arrange_parts, choose_clefs, divide, drop_echoes, mark_instruments, two_voices  # noqa: E402
 
 
 def note(start, end, pitch, voice=0, program=73, instrument='17', named=True):
@@ -52,6 +52,29 @@ class ScorePartsTest(unittest.TestCase):
         parts = arrange_parts([Part('', [note(0, 96, 72, 0), note(0, 96, 67, 1, instrument='1B'), note(0, 96, 60, 2, 71)])], [0, 384])
         self.assertEqual([part.name for part in parts], ['Flute (17)', 'Flute (1B)', 'Clarinet (17)'])
         self.assertEqual([part.abbreviation for part in parts], ['Fl. (17)', 'Fl. (1B)', 'Cl.'])
+
+    def changes(self, lengths, repeat=None):
+        """Texts for a voice that plays the samples 17, 1B and 2C in turn, for so many quarter notes."""
+        part, time = Part('', [], voices=[[]]), 0
+        for sample, quarters in lengths:
+            for _ in range(quarters):
+                part.voices[0].append(ScoreNote(time, time + 96, [60], instrument=(73, sample, True)))
+                time += 96
+        mark_instruments(part, repeat)
+        return [(mark.time // 96, mark.text) for mark in sorted(part.marks)]
+
+    def test_instrument_changes_are_written(self):
+        self.assertEqual(self.changes([('17', 40)]), [])
+        self.assertEqual(self.changes([('17', 32), ('1B', 1), ('17', 31)]), [(0, 'Flute (17)'), (32, 'Flute (1B)'), (33, 'Flute (17)')])
+
+    def test_quick_changes_get_one_text(self):
+        self.assertEqual(self.changes([('17', 32), *[('1B', 2), ('17', 6)] * 4, ('2C', 16)]),
+                         [(0, 'Flute (17)'), (32, 'alternating:\nFlute (1B)\nFlute (17)'), (64, 'Flute (2C)')])
+
+    def test_instrument_after_the_jump_back(self):
+        lengths = [('17', 32), ('1B', 16)]
+        self.assertEqual(self.changes(lengths, 16 * 96), [(0, 'Flute (17)'), (16, 'Flute (17)'), (32, 'Flute (1B)')])
+        self.assertEqual(self.changes([*lengths, ('17', 16)], 16 * 96), [(0, 'Flute (17)'), (32, 'Flute (1B)'), (48, 'Flute (17)')])
 
     def test_piano_gets_two_staves(self):
         part, = arrange_parts([Part('', [note(0, 96, 76, 0, 1), note(0, 96, 40, 1, 1)])], [0, 384])

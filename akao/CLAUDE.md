@@ -112,6 +112,9 @@ The AKAO extractor uses a two-pass architecture:
   `drop_echoes()` leaves out passages in which a voice repeats a louder one of the same instrument after a fixed short delay, an imitated echo;
   `mark_echo()` writes "with echo" on the part that plays the notes, and "no echo" where a longer passage has none. MIDI and per-voice scores keep them.
   A sample without `gm_patch` (SNES) or without an entry (PSX) has no name yet: it plays as piano, and its part is "Instrument 0A". `gm_patch: 0` is a real piano
+- **Instrument changes in scores** (one part per voice): `mark_instruments()` writes the instrument where a voice changes it, however short the passage.
+  Where instruments alternate quickly (4 or more in a row, each two of them within 2 bars of 4/4), the passage gets one text, "alternating:" and their names.
+  Drums have none: their place on the staff shows them
 - **Repeats in scores**: MusicXML writes intro + one loop with repeat barlines when all voices repeat
   together (`find_repeat()`), otherwise intro + 2 loops. MIDI always has intro + 2 loops
 - **Jumps set by the game** (PSX `FE07`): taken if the song's `game_value` in the YAML file is at least the operand; the default is 0.
