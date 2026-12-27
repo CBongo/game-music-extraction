@@ -28,14 +28,6 @@ Paths below that are gitignored exist only on the owner's machine.
 
 ## 1. Listen and look
 
-- [ ] **Do big PlayStation songs play right in Sonar now?** (`gme-9rr.47`, asked 2026-12-27; ~5 minutes.) Open the three files in
-  `akao/mid/review/2026-12-27-channels/` (gitignored): Chrono Cross "Fates", FF8 "Force Your Way" and FF9 "Battle 1". Voices that take turns
-  share a channel now and set their own volume and pan each time. Listen for parts that jump left or right, or get suddenly loud or quiet.
-
-- [ ] **Are the octaves right in FF7 "Fighting" and Chrono Cross "Home Village Arni"?** (`gme-9rr`, asked 2026-12-26; ~5 minutes.) The PDFs didn't
-  settle it, so listen: both MIDI files are in `akao/mid/review/2026-12-27-octaves/` (gitignored, piano sounds). Is any voice an octave or more off
-  from the game? They are measured from the samples: 38% of the notes in FF7 moved (the bass of "Fighting" by two octaves), and a third in Chrono Cross.
-
 - [ ] **Do the dynamics and slurs help?** (`gme-9rr`, asked 2026-12-26; ~10 minutes.) Six PDFs are in `akao/xml/review/2026-12-26-dynamics/`
   (gitignored). Dynamics, hairpins and accents come from the volume in the song data, slurs from the driver's legato command.
   - Too many marks, too few, or about right? "Tyran Castle" has a hairpin on every string note; "Don't Be Afraid" and the FF7 song have many accents.
@@ -227,6 +219,8 @@ Tell an agent when that happens, or when a maintainer comments.
 
 | question | answer | bead |
 |---|---|---|
+| Do big PlayStation songs play right in Sonar now that voices share channels? | 2026-12-27: yes. "Fates", "Force Your Way" and "Battle 1" sound "pretty solid", with nothing too weird. | `gme-9rr.47` |
+| Are the octaves right in FF7 "Fighting" and Chrono Cross "Home Village Arni"? | 2026-12-27: "Arni" sounds good. "Fighting" is at least mostly good; the original is too busy to be sure of every voice. | `gme-9rr` |
 | Do the scores in `akao/xml/review/2026-12-26/` read better: staccato dots, the flute's range, the bass clef with an 8? | 2026-12-27: the staccato in "Serpent Trench" and "Moon" looks good. "Tell a Strange Tale" looked too low there, but fine in the parts of 2026-12-27. The clef with an 8 is fine wherever it means fewer ledger lines, so it no longer has to halve them. The octaves of "Fighting" and "Arni" can't be judged from a PDF. | `gme-9rr` |
 | Is Secret of Mana "Oracle" in the right key? Is "Bike Chase" right now? Do the own-instruments WAV files sound like the game? | 2026-12-27: "Bike Chase" sounds good and the WAV files "quite close to the game". In "Oracle", sample `20` (voice 04, bars 5-13) is percussion, closest to a rim shot; it is mapped to Side Stick. Much of the song is sound effects that won't suit MIDI or notation, so do not spend more on it. | `gme-9rr` |
 | Is Chrono Cross "Fates" right with its named drums? Are three Chrono Trigger songs in key? Does your program keep MIDI ports apart? | 2026-12-27: the tom fills are "definitely good", the hand drums better. "Kaeru's Theme" and "Courage and Pride" are right. "Bike Chase" had a bass and a guitar too high, but in a file older than the octave fixes. Cakewalk Sonar ignores the ports, so voices 16 and up share channels with 1-15. | `gme-9rr.45`, `gme-9rr.47` |
