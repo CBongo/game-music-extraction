@@ -99,6 +99,11 @@ Paths below that are gitignored exist only on the owner's machine.
   - Download the judgment and tell an agent where the file is.
   - **Why it matters:** the pitches and times are measured, but nobody has heard the result.
 
+- [ ] **Which key is Mario World's athletic theme in?** (`gme-cq9.4`, asked 2026-12-27; ~2 minutes.) Play `snes/mario/mid/B00 - SMWorld 2.mid`
+  (gitignored) next to the game or a recording. The song data is in F, but the piano sample sounds 5 semitones lower, so the game should be in
+  C. If you hear that, the file should be moved down too. Is anything else wrong in it? The new Mario World and F-Zero files (`snes/fzero/mid/`)
+  match the game's driver, but nobody has listened to them.
+
 ## 2. Things you know and the data doesn't
 
 - [ ] **Which song is FF9 `66`?** (`gme-9rr.13`, asked 2026-12-25; ~2 minutes.) It is only on disc 4, and it is not in your

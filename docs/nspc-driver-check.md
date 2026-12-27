@@ -36,3 +36,41 @@ Bugs it found (fixed):
 Song `11` has a wind sound on voices 3 and 4 that is part of the driver (`0A40`), not of the song. It isn't extracted.
 
 Not covered: vibrato, tremolo, slides, echo, and which instrument a sample is.
+
+## Super Mario World (`snes/mario/mariomus.pl`)
+
+Measured 2026-12-27 (`gme-cq9.3`), 42 songs in three banks: `A` (map), `B` (levels) and `C` (credits). Song `n` of a bank is requested with
+`n + 1` on port 2. In bank C, songs `00`-`07` are the same as `08`-`0B`, so only those four are extracted.
+
+| | Before | Now |
+|---|---|---|
+| Songs extracted | 37 | 42 |
+| Notes that match, in order | all but the last tick of some patterns | all 28,696 |
+| Tempo | 3% too slow to 1.5% too fast, more after a tempo fade | right |
+| Notes with a length off by over 30 ms | 10,455 in 36 songs | 22 in 9 songs |
+| Pan | left and right swapped | right |
+| Notes with a loudness off by over a quarter | not comparable | 81 of 27,523 |
+
+It had the same bugs as F-Zero's extractor, and these (fixed):
+
+- **Missing songs:** the credits bank (`$03E400`, loaded at `$8159`), and `B1C`, a short lead-in to the Bowser theme.
+- **Tempo:** the driver adds the tempo with the carry still set from the command dispatch (`0E14`), so it is 1 higher than in the song data.
+- **End of a pattern:** the first voice that ends starts the next pattern at once. Notes that other voices began in that tick are never heard,
+  and notes that were cut off sound on until their voice has another note or rest. Unlike in F-Zero, fades go on.
+- **Global transpose** (`E4`) was ignored, and `C8`-`CF` are rests.
+- **Voices without an instrument command** play instrument 0.
+- **Flute (`00`) and marimba (`03`)** sound an octave above the written note.
+
+The rest of the length differences are ties into the repeat of the song, which we don't write, and the start of `B07`. There the driver itself
+is late by up to 0.3 s: vibrato on eight voices is more than the sound processor can do in time.
+
+Things to know:
+
+- **Yoshi's bongos** are voice 5 of `B00`, `B01`, `B02` and `B05`. The driver mutes them unless the game sends 2 on port 1 (`0BC0`). We always
+  write them, and the check turns them on.
+- **Piano (sample `0A`)**, only in `B00`: the sample sounds 5 semitones below the written note, as nearly all notes of the song do. We write the
+  notes as in the song data, in F.
+- **Samples `02` and `10`** have overtones that aren't multiples of the pitch, so the check gives an odd offset. Their written notes fit the
+  harmony of the other voices. **`11`** is a power chord, which the check hears an octave low.
+
+Not covered: vibrato, tremolo, slides, echo, and which instrument a sample is.

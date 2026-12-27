@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Compare the songs of a Perl extractor with what the game's own Nintendo sound driver plays (gme-cq9.1).
+"""Compare the songs of a Perl extractor with what the game's own Nintendo sound driver plays
+(gme-cq9.1, gme-cq9.3).
 
 Plays each song in MAME with the game's upload routine and driver, and matches the driver's notes with the extractor's,
 voice by voice and by address: the listing in txt/ has the address of each note, the file in mid/ its time, length,
 key, volume and pan. Songs that repeat are compared up to where the extractor stops.
 
 Usage: python tools/nspc_driver_check.py GAME ROM EXTRACTED OUTPUT [--songs 1 a ...] [--jobs 6]
-  GAME is fzero. EXTRACTED is the folder with the extractor's mid/ and txt/.
+  GAME is fzero or mario (Super Mario World; song 0xb1c is song 1C of bank B). EXTRACTED is the folder with the extractor's mid/ and txt/.
   OUTPUT gets traces (kept: a rerun only compares again) and results.json.
 """
 import argparse
@@ -35,25 +36,38 @@ from snes_level_check import loudness  # noqa: E402
 from snes_octaves import decode_brr, measure  # noqa: E402
 from vgmtrans_compare import midi_events  # noqa: E402
 
-# upload: the subroutine that sends driver, samples and songs. request: the value for port 0, and ROM bytes to change
+# uploads: the subroutines that send driver, samples and songs. request: values for the four ports, and ROM bytes to change
 # first. note: the driver instruction that stores a new note's key, see snes/capture_sequence.lua
+OLD_NOTES = bytes.fromhex("a9 77 85 00 a9 81 85 01 64 02 4c 1d 81  10 00 b0 02") + bytes([0x24] * 16) + bytes.fromhex("00 00 00 05")
 GAMES = {
     # The driver plays songs 1-7. 6 stands for the song of the current track, whose number the game uploads to $07FE.
-    "fzero": {"upload": 0xF804, "songs": [*range(1, 6), *range(7, 0x12)], "request": lambda song: (song, {}) if song < 8 else (6, {0xE0B1: song}),
+    "fzero": {"uploads": lambda song: [0xF804], "songs": [*range(1, 6), *range(7, 0x12)],
+              "request": lambda song: ((song, 0, 0, 0), {}) if song < 8 else ((6, 0, 0, 0), {0xE0B1: song}),
               "note": {"first": 0x0361, "size": 16, "pc": 0x0961, "voice": 0, "pointer": 0x30, "octave": 0, "song": 0}},
+    # The code put at $816A (the unused NMI routine) gives each voice a note number ($02B0-$02BF), as an earlier song does in
+    # the game. With 0, vibrato before the first note slows the driver down: 0 goes negative (0644), and 12CE loops 250 times.
+    # Port 1 = 2: Mario rides Yoshi. Without it, voice 5 of level songs 1-3 and 6 (the bongos) is silent.
+    "mario": {"uploads": lambda song: [0x80E8, 0x816A, 0x80FD, {0xA: 0x810E, 0xB: 0x8148, 0xC: 0x8159}[song >> 8]],
+              "songs": [*range(0xA00, 0xA09), *range(0xB00, 0xB1D), *range(0xC08, 0xC0C)],
+              "request": lambda song: ((0, 2, (song & 0xFF) + 1, 0), dict(enumerate(OLD_NOTES, 0x16A))),
+              "note": {"first": 0x02B1, "size": 16, "pc": 0x05E8, "voice": 0, "pointer": 0x30, "octave": 0, "song": 0}},
 }
 LISTED = re.compile(r"^\s+([0-9A-F]{4}): ((?:[0-9A-F]{2} )+) *(Note|Perc)")
 
 
 def boot_cart(game: dict, rom: Path, song: int) -> bytes:
-    """The game with its reset code replaced: upload everything, clear the other ports, and keep asking for the song."""
+    """The game with its reset code replaced: upload everything, then keep asking for the song."""
     payload = rom.read_bytes()
     cart = bytearray(payload[len(payload) % 1024:])
-    value, changes = game["request"](song)
+    ports, changes = game["request"](song)
     for offset, byte in changes.items():
         cart[offset] = byte
-    code = bytes.fromhex("78 18 fb c2 30 a2 ff 06 9a a9 00 00 5b e2 30 4b ab 9c 00 42 20") + game["upload"].to_bytes(2, "little")
-    code += bytes.fromhex("e2 30 9c 41 21 9c 42 21 9c 43 21") + bytes([0xA9, value]) + bytes.fromhex("8d 40 21 80 fb")
+    code = bytes.fromhex("78 18 fb c2 30 a2 ff 06 9a a9 00 00 5b e2 30 4b ab 9c 00 42")
+    for upload in game["uploads"](song):
+        # After each one, wait 0.1 s: the driver must see the ports at 0 before the next request
+        code += bytes([0x20]) + upload.to_bytes(2, "little") + bytes.fromhex("e2 30 a2 60 a0 00 88 d0 fd ca d0 f8")
+    loop = b"".join(bytes([0xA9, value, 0x8D, 0x40 + port, 0x21]) for port, value in enumerate(ports))
+    code += loop + bytes([0x80, 256 - len(loop) - 2])
     offset = int.from_bytes(cart[0x7FFC:0x7FFE], "little") - 0x8000
     cart[offset:offset + len(code)] = code
     return bytes(cart)
