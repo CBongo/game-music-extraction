@@ -220,13 +220,17 @@ def dump_ir_to_text(song, track_data: Dict, loop_analysis: Dict) -> str:
 def time_signatures(song, parsed_tracks: List[Dict]) -> List[Tuple[int, int, int]]:
     """Collect the (time, beats, beat type) of all time signatures.
 
-    A signature in the song's configuration replaces those in the sequence.
+    A signature in the song's configuration replaces those in the sequence. If a voice sets several at the
+    same time, the last one counts.
     """
     if song.time_signature:
         beats, beat_type = song.time_signature.split('/')
         return [(0, int(beats), int(beat_type))]
-    return [(e['time'], e['beats'], e['beat_type']) for track in parsed_tracks for e in track['events']
-            if e['type'] == 'time_signature']
+    signatures = []
+    for track in parsed_tracks:
+        latest = {e['time']: (e['beats'], e['beat_type']) for e in track['events'] if e['type'] == 'time_signature'}
+        signatures.extend((time, *metre) for time, metre in latest.items())
+    return signatures
 
 
 def organize_by_patch(parsed_tracks: List[Dict]) -> Tuple[List[Dict], List[Dict]]:
