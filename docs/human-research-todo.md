@@ -154,8 +154,9 @@ holds the master copy, so ask an agent for changes, or edit it there. Tell an ag
   2. Paste into [akao-skipped-articulations](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-skipped-articulations?expand=1).
 
 - [ ] **Open a pull request to vgmtrans that fixes the drums' envelopes** (`gme-8lo.6.2.9` P2, asked 2026-12-26; ~2 minutes.) Every drum of FF8, FF9
-  and Chrono Cross stops 1 ms after its note ends in SF2 exports, and FF7's drums are random. It doesn't depend on the others.
-  1. If you like, listen first: nobody has heard the result yet.
+  and Chrono Cross stops 1 ms after its note ends in SF2 exports, and FF7's drums are random. It works with or without
+  [989](https://github.com/vgmtrans/vgmtrans/pull/989), but most FF8 drums are only heard with both.
+  1. If you like, listen first, because nobody has: `akao/xml/review/2026-12-26-drums/` has five songs, each before and after.
   2. `python -I tools/upstream-draft.py gme-8lo.6.2.9`
   3. Paste into [akao-drum-envelopes](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-drum-envelopes?expand=1).
 
