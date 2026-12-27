@@ -5,7 +5,8 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from score_parts import SHIFT, Part, ScoreNote, Span, arrange_parts, choose_clefs, divide, two_voices  # noqa: E402
+from musicxml_generator import build_measures, mark_staccato  # noqa: E402
+from score_parts import SHIFT, Part, ScoreNote, Span, align_strums, arrange_parts, choose_clefs, divide, two_voices  # noqa: E402
 
 
 def note(start, end, pitch, voice=0, program=73, instrument='00'):
@@ -75,11 +76,27 @@ class ScorePartsTest(unittest.TestCase):
         low, high = [[ScoreNote(t, t + 96, [pitch]) for t in range(0, 384 * 8, 96)] for pitch in (48, 76)]
         self.assertEqual(choose_clefs([low[:12] + high[12:16] + low[16:]], bars, True), [True] * 8)
         self.assertEqual(choose_clefs([low[:12] + high[12:]], bars, True), [True] * 3 + [False] * 5)
+        self.assertEqual(choose_clefs([high[12:]], bars, True), [False] * 8)  # Rests at the start have the clef of the first notes
 
     def test_strummed_chord_starts_together(self):
         spans = [note(t + 4 * i, t + 4 * i + 48, p, i, 25) for t in range(0, 384, 48) for i, p in enumerate((56, 59, 63))]
         part, = arrange_parts([Part('', spans)], [0])
         self.assertEqual([n.start for n in part.notes], [t + 4 for t in range(0, 384, 48) for _ in range(3)])
+
+    def test_strums_are_even_steps_in_order_of_pitch(self):
+        def strum(starts, pitches):
+            notes = align_strums([note(t, 200, p, i, 25) for i, (t, p) in enumerate(zip(starts, pitches))])
+            return len({n.start for n in notes}), {n.strum for n in notes}
+        self.assertEqual(strum((0, 6, 12, 18), (52, 59, 64, 67)), (1, {'up'}))
+        self.assertEqual(strum((0, 4, 8), (67, 64, 59)), (1, {'down'}))
+        self.assertEqual(strum((0, 0, 2), (52, 59, 64)), (1, {''}))
+        self.assertEqual(strum((0, 24, 48), (52, 59, 64)), (3, {''}))
+
+    def test_staccato_chords_between_full_notes(self):
+        voice = [ScoreNote(t, t + (96 if t % 192 == 0 else 48), [60]) for t in range(0, 768, 96)]
+        mark_staccato(voice, build_measures([], 768))
+        self.assertEqual([n.staccato for n in voice], [False, True] * 4)
+        self.assertEqual({n.end - n.start for n in voice}, {96})
 
     def test_guitar_chords_need_a_reachable_span(self):
         self.assertEqual(len(self.names([note(0, 96, p, p, 25) for p in (52, 59, 64)])), 1)

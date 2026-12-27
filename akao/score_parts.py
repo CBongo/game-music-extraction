@@ -20,6 +20,8 @@ SHIFT = 8  # Echo voices and some loops run up to this many ticks late
 
 TWO_STAVES = {*range(1, 9), *range(16, 21), 46}  # Pianos, harpsichord, clavi, celesta, organs, harp
 GUITARS = range(24, 32)
+STRUM_STEP = 3  # Ticks from string to string; less is inaccurate timing
+STRUM_SIGNS = 4  # More strummed chords in a row are "sim."
 GUITAR_NOTES, GUITAR_SPAN = 6, 28  # Most notes in a chord, and semitones between its lowest and highest
 # GM program -> direction for notes cut at the next one: by pedal, or with the fingers if there is none
 RING = {**dict.fromkeys((*range(1, 6), 8), 'con pedale'), **dict.fromkeys((6, 7, *range(16, 21)), 'legatissimo'),
@@ -35,7 +37,7 @@ BOTH_HANDS = 0.3
 TORN = 0.15  # Per ringing note that goes on in the other hand, and per chord divided between them
 CHANGED_HAND = 0.5  # Per line, or once if all lines change together
 # Ledger lines x quarter notes that a new clef must save: in general, after a bar of rest, or for a first clef that isn't the usual one
-CLEF_CHANGE, CLEF_AFTER_REST, FIRST_CLEF = 12, 8, 9
+CLEF_CHANGE, CLEF_AFTER_REST, FIRST_CLEF = 12, 8, 8
 RINGING_NOTES = 3  # As many cut notes within a whole note get the direction
 SAME_RHYTHM = 0.6  # Guitar lines have one rhythm if this part of the shorter one's notes start together
 
@@ -75,6 +77,7 @@ class Span(NamedTuple):
     voice: int = 0  # The game's voice, or the line of a player who has several
     program: int = 0  # GM program; 0 if the instrument has no name yet
     instrument: str = ''  # The game's own number, as text
+    strum: str = ''  # 'up' or 'down' if it belongs to a chord strummed from the lowest or highest note
 
 
 @dataclass
@@ -88,6 +91,7 @@ class ScoreNote:
     staccato: bool = False
     accent: bool = False
     line: int = 0  # Of the player, see divide()
+    strum: str = ''  # As in Span; signs are written on these
     held: bool = False  # Outlasts other notes on the staff
     ringing: bool = False  # Cut at the next note, but held into it by the game
     slur: str = ''  # 'start' or 'stop' if a written slur begins or ends here
@@ -172,20 +176,38 @@ def abbreviate(name: str) -> str:
 
 
 def align_strums(spans: List[Span]) -> List[Span]:
-    """Let the notes of a chord start together if the game strums it, one voice up to SHIFT ticks after the other."""
+    """Let the notes of a chord start together if the voices begin them up to SHIFT ticks apart.
+
+    If they begin one after the other in equal steps, from the lowest up or the highest down, the chord is strummed. That can
+    take longer, as long as all of them sound together.
+    """
     chords: List[List[Span]] = []
-    for span in sorted(spans, key=lambda s: s.start):
-        if not chords or span.start - chords[-1][0].start > SHIFT or any(span.voice == other.voice for other in chords[-1]):
-            chords.append([])
-        chords[-1].append(span)
+    for span in sorted(spans, key=lambda s: (s.start, s.pitch)):
+        chord = chords[-1] if chords else []
+        if (chord and all(span.voice != other.voice for other in chord)
+                and (span.start - chord[0].start <= SHIFT
+                     or strum_direction([*chord, span]) and min(other.end for other in chord) > span.start)):
+            chord.append(span)
+        else:
+            chords.append([span])
     # Notes that end where a strummed one begins move with it
     times = {span.start: median_low(other.start for other in chord) for chord in chords for span in chord}
     result = []
     for chord in chords:
+        strum = strum_direction(chord)
         for span in chord:
             start, end = times[span.start], times.get(span.end, span.end)
-            result.append(span._replace(start=start, end=end if end > start else span.end + start - span.start))
+            result.append(span._replace(start=start, end=end if end > start else span.end + start - span.start, strum=strum))
     return result
+
+
+def strum_direction(chord: List[Span]) -> str:
+    """'up' if the notes (sorted by start) begin in equal steps from the lowest to the highest, 'down' the other way, or ''."""
+    steps = {b.start - a.start for a, b in zip(chord, chord[1:])} - {0}
+    pitches = [span.pitch for span in chord]
+    if len({span.start for span in chord}) < 3 or len(steps) != 1 or not STRUM_STEP <= min(steps) <= SHIFT:
+        return ''
+    return 'up' if pitches == sorted(pitches) else 'down' if pitches == sorted(pitches, reverse=True) else ''
 
 
 def divide(spans: List[Span]) -> List[List[Span]]:
@@ -363,7 +385,9 @@ def choose_clefs(voices: List[List[ScoreNote]], bars: List[int], usual_bass: boo
                     resting[bar] = False
     costs = [0.0 if bass == usual_bass else FIRST_CLEF for bass in (False, True)]
     came_from = []
-    for bar, after_rest in zip(lines, [False, *resting]):
+    # Bars of rest before the first note have its clef
+    first = resting.index(False) if False in resting else 0
+    for bar, after_rest in zip(lines[first:], [False, *resting[first:]]):
         change = CLEF_AFTER_REST if after_rest else CLEF_CHANGE
         # If both are equal, change as late as possible
         origin = [(not bass) if costs[not bass] + change <= costs[bass] else bass for bass in (False, True)]
@@ -372,7 +396,7 @@ def choose_clefs(voices: List[List[ScoreNote]], bars: List[int], usual_bass: boo
     path = [costs[True] < costs[False]]
     for origin in reversed(came_from[1:]):
         path.append(origin[path[-1]])
-    return path[::-1]
+    return path[-1:] * first + path[::-1]
 
 
 def join_guitars(lines: List[List[Span]]) -> List[List[Span]]:
@@ -434,6 +458,7 @@ def two_voices(notes: List[ScoreNote], bars: List[int]) -> List[List[ScoreNote]]
                 together = list(group)
                 chord = max(together, key=lambda note: note.end)
                 chord.pitches = sorted({note.pitches[0] for note in together})
+                chord.strum = next((note.strum for note in together if note.strum), '')
                 chord.levels = max(note.levels[0] for note in together), max(note.levels[1] for note in together)
                 if voice:
                     cut(voice[-1], start)
@@ -485,6 +510,22 @@ def cut(note: ScoreNote, end: int):
         first, last = note.levels
         note.levels = first, round(first + (last - first) * (end - note.start) / (note.end - note.start))
         note.end, note.ringing, note.slurred = end, True, False
+
+
+def mark_strums(part: Part):
+    """Keep the strum signs on the first chords of a passage, and write "sim." after them."""
+    for staff in part.staves:
+        for voice in staff.voices:
+            run = 0
+            for note in voice:
+                if len(note.pitches) == 1:
+                    note.strum = ''
+                    continue
+                run = run + 1 if note.strum else 0
+                if run > STRUM_SIGNS:
+                    note.strum = ''
+                if run == STRUM_SIGNS + 1:
+                    part.marks.append(Mark(note.start, 3, 'words', 'sim.'))
 
 
 def mark_ringing(part: Part):

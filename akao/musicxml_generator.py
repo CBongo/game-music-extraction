@@ -18,7 +18,7 @@ from typing import Dict, List, Optional, Set, Tuple
 
 from format_base import GM_DRUMS, GM_INSTRUMENTS, merge_tempos
 from output_generators import time_signatures
-from score_parts import QUARTER, SHIFT, Mark, Part, ScoreNote, Span, arrange_parts, choose_clefs, mark_ringing, two_voices
+from score_parts import QUARTER, SHIFT, Mark, Part, ScoreNote, Span, arrange_parts, choose_clefs, mark_ringing, mark_strums, two_voices
 
 # Plain note values in ticks, and the same values inside a 3:2 tuplet
 TYPES = {384: 'whole', 192: 'half', 96: 'quarter', 48: 'eighth', 24: '16th', 12: '32nd', 6: '64th', 3: '128th'}
@@ -247,7 +247,8 @@ def quantize(part: Part, measures: List[Measure]) -> int:
     for (start, end, *line), spans in sorted(chords.items()):
         note = ScoreNote(start, end, sorted({span.pitch for span in spans}),
                          (max(span.levels[0] for span in spans), max(span.levels[1] for span in spans)),
-                         any(span.slurred for span in spans), line=line[0] if line else 0)
+                         any(span.slurred for span in spans), line=line[0] if line else 0,
+                         strum=next((span.strum for span in spans if span.strum), ''))
         dropped += len(spans) - len(note.pitches)
         notes.append(note)
     if part.ring:
@@ -281,7 +282,10 @@ def quantize(part: Part, measures: List[Measure]) -> int:
 
 
 def mark_staccato(voice: List[ScoreNote], measures: List[Measure]):
-    """Write runs of short notes with rests between them as longer notes with a dot, in place."""
+    """Write runs of short notes with rests between them as longer notes with a dot, in place.
+
+    Full notes of the same written length may alternate with them, as in a bass with short chords after the beat.
+    """
     bars = [measure.start for measure in measures]
 
     def fits(note: ScoreNote, ticks: int) -> bool:
@@ -296,21 +300,27 @@ def mark_staccato(voice: List[ScoreNote], measures: List[Measure]):
         return STRAIGHT.get(ticks, ('', 1))[1] == 0 or ticks in (32, 16)
 
     run: List[Tuple[ScoreNote, int]] = []
+    full: List[ScoreNote] = []  # Those in the run that keep their length
     for note, following in zip(voice, [*voice[1:], None]):
         ticks = following.start - note.start if following else 0
         if fits(note, ticks):
             run.append((note, ticks))
+            continue
+        if run and (not full or run[-1][0] is not full[-1]) and note.end - note.start == ticks == run[-1][1]:
+            run.append((note, ticks))
+            full.append(note)
             continue
         if run and run[-1][0].start + run[-1][1] == note.start:
             # The last note of a run is followed by a longer rest
             ticks = run[-1][1]
             if fits(note, ticks) and (not following or note.start + ticks <= following.start):
                 run.append((note, ticks))
-        if len(run) >= STACCATO_RUN:
+        if len(run) - len(full) >= STACCATO_RUN:
             for short, length in run:
-                short.end = short.start + length
-                short.staccato = True
-        run = []
+                if not any(short is other for other in full):
+                    short.end = short.start + length
+                    short.staccato = True
+        run, full = [], []
 
 
 def mark_slurs(part: Part):
@@ -688,6 +698,7 @@ class MusicXmlGenerator:
             mark_slurs(whole)
             if part.ring:
                 mark_ringing(part)
+                mark_strums(part)
             mark_dynamics(whole, forte, repeat_start)
             part.marks.sort()
 
@@ -1022,7 +1033,8 @@ class MusicXmlGenerator:
                         articulations.append('accent')
                     if note.staccato:
                         articulations.append('staccato')
-                if ties or tuplet or slur or articulations:
+                strum = note.strum if note and pos == note.start else ''
+                if ties or tuplet or slur or articulations or strum:
                     notations = ET.SubElement(note_elem, 'notations')
                     for tie in ties:
                         ET.SubElement(notations, 'tied', type=tie)
@@ -1030,6 +1042,9 @@ class MusicXmlGenerator:
                         ET.SubElement(notations, 'tuplet', type=kind)
                     if slur:
                         ET.SubElement(notations, 'slur', type=slur, number=voice)
+                    if strum:
+                        # Without an arrow, the sign means from the lowest note up
+                        ET.SubElement(notations, 'arpeggiate', {'direction': 'down'} if strum == 'down' else {})
                     if articulations:
                         group = ET.SubElement(notations, 'articulations')
                         for articulation in articulations:

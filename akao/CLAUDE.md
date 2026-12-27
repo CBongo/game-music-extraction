@@ -92,7 +92,7 @@ The AKAO extractor uses a two-pass architecture:
 - **Octaves**: notes are written where they sound, not where the game's key is. SNES: `transpose` in `patch_map`, measured with
   `tools/snes_octaves.py`. PSX: `octave_file` in the YAML file, written by `tools/akao_octaves.py --write`
 - **Staccato in scores**: `mark_staccato()` writes three or more short notes in a row, each at most half as long as the time to the next, as
-  longer notes with a dot. MIDI keeps the played lengths
+  longer notes with a dot; full notes may alternate with them (a bass with short chords). MIDI keeps the played lengths
 - **Dynamics in scores**: `mark_dynamics()` works from each note's `levels` (volume at its start and end). `choose_dynamics()` weighs
   the distance from the notes against a fixed cost per mark; gradual changes become hairpins, single loud notes accents. `forte_level` in the
   YAML file is the level written as *f*, because the games are mixed at different levels
@@ -102,7 +102,7 @@ The AKAO extractor uses a two-pass architecture:
 - **Parts for players** (`--patch-based-tracks`): `arrange_parts()` gives each instrument as many parts as it has notes at the same time.
   Pianos, organs and harps become one part on two staves; guitar lines are joined if one player can reach them. Transposing instruments are written
   in their own key. One MusicXML file is both conductor score and parts: MuseScore makes a part per instrument when it opens it (Parts button).
-  A strummed chord (each voice a few ticks after the other) gets one start time in `align_strums()`.
+  A strummed chord (voices in equal steps of a few ticks) gets one start time in `align_strums()`, and a strum sign or "sim." in `mark_strums()`.
   `keyboard_staves()` shares the lines between the hands: the lowest ones of each bar go to the left hand, as many as cost least over the song (two
   rhythms in a hand, wide chords, ledger lines, changes). `choose_clefs()` changes a keyboard staff's clef only where that saves enough ledger lines.
   On the staves of these instruments `two_voices()` cuts notes that ring into the next one, and `RING` holds the direction that says so ("con

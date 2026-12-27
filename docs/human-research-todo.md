@@ -69,8 +69,9 @@ Paths below that are gitignored exist only on the owner's machine.
     guitars, "l.v." for harp, "legatissimo" for organ and harpsichord. See FF6 "Prelude", "Spinach Rag" and "Dancing Mad 1", CT "Secret of
     the Forest". Are these the words you would write? They are in `RING` in `akao/score_parts.py`.
   - Keyboard notes are divided between the hands by what they do, not only by pitch (`gme-9rr.37`), and clefs change at most twice in a song.
-    Right in "Spinach Rag" (left hand in treble clef from bar 4) and "Dancing Mad 1" (from bar 11)? Known: Mario World "SMWorld 2" bar 5 is
+    Right in "Spinach Rag" (left hand in treble clef) and "Dancing Mad 1" (from bar 11)? Known: Mario World "SMWorld 2" bar 5 is
     too wide for the right hand.
+  - Strummed chords have a strum sign, and from the fifth in a row "sim." (`gme-9rr.38`): FF6 "Terra" and "Shadow". Right for you?
   - Trumpets, clarinets, saxes and horns are written in their own key; the Concert Pitch button switches that. Right for you?
 
 - [ ] **Do the scores of the other SNES games look right?** (`gme-9rr`, asked 2026-12-27; ~10 minutes.) Six PDFs are in
