@@ -48,6 +48,7 @@ GAMES = {
     # the game. With 0, vibrato before the first note slows the driver down: 0 goes negative (0644), and 12CE loops 250 times.
     # Port 1 = 2: Mario rides Yoshi. Without it, voice 5 of level songs 1-3 and 6 (the bongos) is silent.
     "mario": {"uploads": lambda song: [0x80E8, 0x816A, 0x80FD, {0xA: 0x810E, 0xB: 0x8148, 0xC: 0x8159}[song >> 8]],
+              "drums": 0xD0,  # The first drum command
               "songs": [*range(0xA00, 0xA09), *range(0xB00, 0xB1D), *range(0xC08, 0xC0C)],
               "request": lambda song: ((0, 2, (song & 0xFF) + 1, 0), dict(enumerate(OLD_NOTES, 0x16A))),
               "note": {"first": 0x02B1, "size": 16, "pc": 0x05E8, "voice": 0, "pointer": 0x30, "octave": 0, "song": 0}},

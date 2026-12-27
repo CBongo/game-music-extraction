@@ -99,10 +99,14 @@ Paths below that are gitignored exist only on the owner's machine.
   - Download the judgment and tell an agent where the file is.
   - **Why it matters:** the pitches and times are measured, but nobody has heard the result.
 
-- [ ] **Which key is Mario World's athletic theme in?** (`gme-cq9.4`, asked 2026-12-27; ~2 minutes.) Play `snes/mario/mid/B00 - SMWorld 2.mid`
-  (gitignored) next to the game or a recording. The song data is in F, but the piano sample sounds 5 semitones lower, so the game should be in
-  C. If you hear that, the file should be moved down too. Is anything else wrong in it? The new Mario World and F-Zero files (`snes/fzero/mid/`)
-  match the game's driver, but nobody has listened to them.
+- [ ] **What instruments are these F-Zero and Mario World samples?** (`gme-cq9.2` and `gme-cq9.4`, asked 2026-12-27; ~8 minutes per page.) Open
+  `instruments_fzero.html` (17 samples) and `instruments_mario.html` (11) in `akao/mid/review/` (gitignored). They work like the Chrono Trigger
+  page: pick the closest General MIDI instrument or drum, press Save, and tell an agent where `fzero_labels.json` and `mario_labels.json` are.
+  - **Short on time?** F-Zero `0A`, `20`, `0E`, `07` and `0D`; Mario World `0D`, `11`, `D0`, `D8` and `D3`.
+  - Mario World `D0`-`D8` are drum commands. `D3` and `D4` have a guess from 2001 (high bongo, high wood block); is it right?
+
+- [ ] **Do the new F-Zero and Mario World files sound right?** (`gme-cq9`, asked 2026-12-27; ~5 minutes.) Play a few from `snes/fzero/mid/` and
+  `snes/mario/mid/` (gitignored). They match the game's drivers, but nobody has listened to them. Unnamed samples (previous item) play as piano.
 
 ## 2. Things you know and the data doesn't
 

@@ -42,8 +42,9 @@ $tempo_factor = 2_000 * 256 * 48;
               0, -61, 0, 0, 0, 0, 0, 0, # 18-1F
               0, 0, 0);               # 20-22
 
-@transp   = ( 1, 0, 0, 1, 0, 0, 0, 0, # 00-07
-              0, 0, 0, 0, -1, 0, 0, 0, # 08-0F
+# semitones from the note in the song data to the sound
+@transp   = ( 12, 0, 0, 12, 0, 0, 0, 0, # 00-07
+              0, -5, 0, 0, -12, 0, 0, 0, # 08-0F
               0, 0, 0, 0, 0, 0, 0, 0, # 10-17
               0, 0, 0, 0, 0, 0, 0, 0, # 18-1F
               0, 0, 0);               # 20-22
@@ -255,7 +256,7 @@ for ($song = 0, $numdone = 0; $song < @{$dosong{$songbank}}; $song++) {
           	# note
             $cmd &= 0x7f;
             my ($octave, $note) = (int($cmd/0xc), $cmd % 0xc);
-            my $mnote = 12 * ($octave + $t[$v]+2) + $note + $transpose;
+            my $mnote = 12 * ($octave + 2) + $note + $t[$v] + $transpose;
             push @{$e[$v]}, ['note', $totaltime, $notedur, $channel[$v],
             	 $mnote, $velocity[$v]];
             &$hold($v);

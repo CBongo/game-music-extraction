@@ -68,8 +68,8 @@ Things to know:
 
 - **Yoshi's bongos** are voice 5 of `B00`, `B01`, `B02` and `B05`. The driver mutes them unless the game sends 2 on port 1 (`0BC0`). We always
   write them, and the check turns them on.
-- **Piano (sample `0A`)**, only in `B00`: the sample sounds 5 semitones below the written note, as nearly all notes of the song do. We write the
-  notes as in the song data, in F.
+- **Piano (sample `0A`)**, only in `B00`: the sample sounds 5 semitones below the note in the song data (4.8, measured in the recorded sound too).
+  We write what sounds, so the song is in C, not in F.
 - **Samples `02` and `10`** have overtones that aren't multiples of the pitch, so the check gives an odd offset. Their written notes fit the
   harmony of the other voices. **`11`** is a power chord, which the check hears an octave low.
 
