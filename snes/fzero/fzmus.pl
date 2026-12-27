@@ -4,7 +4,11 @@
 
 use MIDI;
 
-$tempo_factor = 24_000_000;  # 60M is std MIDI divisor
+# Checked against the game's own driver with tools/nspc_driver_check.py
+
+# microseconds per quarter note at tempo 1: a 2 ms timer, 256 / tempo timer
+# periods per tick, 48 ticks per quarter note
+$tempo_factor = 2_000 * 256 * 48;
 
 @songtitles = ("00", "Lights", "Ready", "You Lose", "Title", "Ranking", "06",
 				"Ending", "Mute City", "Big Blue", "Sand Ocean", "Silence",
@@ -31,14 +35,15 @@ $tempo_factor = 24_000_000;  # 60M is std MIDI divisor
               0, 0, 0, 0, 0, 0, 0, 0, # 08-0F
               0, 0, 0, 0, 0, 0, 0, 0, # 10-17
               0, 0, 0, 0, 0, 0, 0, 0, # 18-1F
-              0, 0, 0);               # 20-22
+              0, 1, 0);               # 20-22
 
 if (@ARGV) {
   foreach (@ARGV) {
     $dosong[hex $_] = 1;
   }
 } else {
-  @dosong = (1) x 0x12;
+  # 00 stops the music, and 06 plays the song of the current track
+  $dosong[$_] = 1 foreach (1..5, 7..0x11);
 }  
 
 open ROM, "< fzero.smc" or die;
@@ -120,15 +125,18 @@ for ($song = 0, $numdone = 0; $song < @dosong; $song++) {
   my $percbase = 0;
   my $tempo = 0x20;
   push @{$cevents},
-       ['set_tempo', 0, int($tempo_factor / $tempo)];
+       ['set_tempo', 0, int($tempo_factor / int $tempo)];
 
   my @dur;
   my @durpct;
   my @volume = (0xff) x 8;
   my @velocity;
-  my @pan = ($pantbl[0xa]) x 8;
+  my @pan = (0xa) x 8;
+  my (@volfade, @panfade, $mvolfade, $tempofade);
   my @channel = (0,1,2,3,4,5,6,7);
-  my @perckey;
+  my @held;  # note that a tie would make longer
+  my @drums;  # drum notes of this tick
+  my @inst = (0) x 8;
   my @t;  # transpose (from patch settings)
   my @transpose;
   my @substart;
@@ -145,14 +153,21 @@ for ($song = 0, $numdone = 0; $song < @dosong; $song++) {
     push @{$e[$v]}, ['track_name', 0, "Voice $v"];
     push @{$e[$v]}, ['control_change', 0, $v, 0, 0]; # bank 0
     #push @{$e[$v]}, ['patch_change', 0, $v, $patchmap[0]];
+    push @{$e[$v]}, ['control_change', 0, $channel[$v], 7,
+          int ($volume[$v] * $mvolume / 512)];
+    push @{$e[$v]}, ['control_change', 0, $channel[$v], 10, &pan_cc($pan[$v])];
     $t[$v] = $transp[0];
   }
+  # Drums share one channel, so their volume goes into the velocity
+  push @{$cevents}, ['control_change', 0, 9, 7, 127];
 
   VTBL:
   for ($vtblnum = 0; $vtblnum < @vtbls; $vtblnum++) {
     my @vtbl = @{$vtbls[$vtblnum]};
     my @p = @vtbl;
     my @nexttime = (1) x 8;
+    # a new pattern ends subroutines and voice fades, and note lengths start anew
+    @subcount = @volfade = @panfade = @held = ();
     
     for (;; $totaltime++) {
       VOICE:
@@ -188,19 +203,19 @@ for ($song = 0, $numdone = 0; $song < @dosong; $song++) {
           $$out .= "   " x (4-$opcount) . "  ";
           my $notedesc;
           
-          my $notedur = int($dur[v] * $durpct[v] / 256);
-          $notedur = $dur[v] - 2 if $notedur > $dur[v] - 2;
+          my $notedur = int($dur[$v] * $durpct[$v] / 256);
+          $notedur = $dur[$v] - 2 if $notedur > $dur[$v] - 2;
           $notedur = 1 if $notedur < 1;
           
           if ($cmd == 0xc8) {
           	# tie
-            my ($last_ev) = grep {$_->[0] eq 'note'} reverse @{$e[$v]};
-  	        $last_ev->[2] += $dur[$v];  # use full dur; already did notedur
-  	        $notedesc = "Tie";
+            $held[$v][2] = $totaltime + $notedur - $held[$v][1] if $held[$v];
+            $notedesc = "Tie";
           } elsif ($cmd == 0xc9) {
           	# rest
           	$notedesc = "Rest";
-          } elsif ($cmd < 0xca) {	
+          	$held[$v] = undef;
+          } elsif ($cmd < 0xca && $patchmap[$inst[$v]] >= 0) {
           	# note
             $cmd &= 0x7f;
             my ($octave, $note) = (int($cmd/0xc), $cmd % 0xc);
@@ -208,17 +223,17 @@ for ($song = 0, $numdone = 0; $song < @dosong; $song++) {
             					+ $transpose + $transpose[$v];
             push @{$e[$v]}, ['note', $totaltime, $notedur, $channel[$v],
             	 $mnote, $velocity[$v]];
+            $held[$v] = $e[$v][-1];
             $notedesc = sprintf "Note %-3s (%02X)",
             				 $notes[$note] . ($octave + 2), $mnote;
           } else {
-            # percussion note
-            my $mnote = -$patchmap[$cmd-0xca+$percbase];
-  #printf STDERR "perc cmd=%02x percbase=%02x mnote=%d\n", $cmd, $percbase, $mnote;
-            #my $mnote = 38;
-            push @{$e[$v]}, ['note', $totaltime, $notedur, 9, $mnote,
-            	 $velocity[$v]];
-            $notedesc = sprintf "Perc %02X (%02X)",
-            				 $cmd, $cmd - 0xca + $percbase;
+            # percussion note, or a drum sample used as an instrument
+            $inst[$v] = $cmd - 0xca + $percbase if $cmd >= 0xca;
+            push @{$e[$v]}, ['note', $totaltime, $notedur, 9,
+            	 -$patchmap[$inst[$v]], $velocity[$v]];
+            $held[$v] = $e[$v][-1];
+            push @drums, [$v, $held[$v]];
+            $notedesc = sprintf "Perc %02X (%02X)", $cmd, $inst[$v];
           }
           $nexttime[$v] = $dur[$v];
           $$out .= sprintf "%-15s Dur %02X (%02X)",
@@ -238,53 +253,36 @@ for ($song = 0, $numdone = 0; $song < @dosong; $song++) {
             if ($op[0] >= 0x80) {
               $op[0] = $op[0] - 0xca + $percbase;
             }
-            my $inst = $patchmap[$op[0]];
+            $inst[$v] = $op[0];
             $t[$v] = $transp[$op[0]];
-	    	push @{$e[$v]}, ['patch_change', $totaltime, $v, $inst];
+	    	push @{$e[$v]}, ['patch_change', $totaltime, $v, $patchmap[$op[0]]]
+	    	  if $patchmap[$op[0]] >= 0;
 		  } elsif ($cmd == 0xe1) {
 	  		# pan
-	  		my $pan = $op[0] & 0x1f;
-	 		my ($surroundL, $surroundR) = ($op[0] & 0x80, $op[0] & 0x40);
-          	$pan[$v] = $pantbl[$pan];
-	  		push @{$e[$v]}, ['control_change',
-	  						 $totaltime, $channel[$v], 10, $pan[$v]];
+	  		$pan[$v] = $op[0] & 0x1f;  # bits 7 and 6: invert left, right
+	  		push @{$e[$v]}, ['control_change', $totaltime, $channel[$v], 10,
+	  						 &pan_cc($pan[$v])];
 		  } elsif ($cmd == 0xe2) {
 	  		# pan fade - $op0 = duration, $op1 = target
-          	my ($tdelta, $cb);
-          	my $bdelta = ($pantbl[$op[1]]) - $pan[$v];
-          	my $stepinc = $bdelta / $op[0];
-	  		for ($tdelta = 1, $cb = $pan[$v] + $stepinc;
-                 	$tdelta < $op[0]; $tdelta++, $cb += $stepinc) {
-              push @{$e[$v]}, ['control_change', $totaltime + $tdelta * 2,
-                         $channel[$v], 10, int($cb)];
+	  		$panfade[$v] = &fade($pan[$v], @op);
+          } elsif ($cmd == 0xe5 || $cmd == 0xe6) {
+          	# master volume, master volume fade
+          	if ($cmd == 0xe5) {
+          	  $mvolume = $op[0];
+          	} else {
+          	  $mvolfade = &fade($mvolume, @op);
           	}
-          	$pan[$v] = $op[1];
-          } elsif ($cmd == 0xe5) {
-          	# master volume
-          	$mvolume = $op[0];
-          	push @{$e[$v]}, ['control_change', $totaltime, $channel[$v], 7,
-          			int ($volume[$v] * $mvolume / 512)];
-          } elsif ($cmd == 0xe6) {
-          	# master volume fade
-          	$mvolume = $op[1];
-          	push @{$e[$v]}, ['control_change', $totaltime, $channel[$v], 7,
-          			int ($volume[$v] * $mvolume / 512)];
+          	push @{$e[$_]}, ['control_change', $totaltime, $channel[$_], 7,
+          			int ($volume[$_] * $mvolume / 512)]
+          	  foreach (grep { $vused[$_] } 0..7);
           } elsif ($cmd == 0xe7) {
             # tempo
             $tempo = $op[0];
             push @{$cevents},
-	          ['set_tempo', $totaltime, int($tempo_factor / $tempo)];
+	          ['set_tempo', $totaltime, int($tempo_factor / int $tempo)];
           } elsif ($cmd == 0xe8) {
             # tempo fade
-            my ($tdelta, $cb);
-            my $bdelta = $op[1] - $tempo;
-            my $stepinc = $bdelta / $op[0];
-	    	for ($tdelta = 1, $cb = $tempo + $stepinc;
-                   $tdelta < $op[0]; $tdelta++, $cb += $stepinc) {
-               push @{$cevents}, ['set_tempo', $totaltime + $tdelta * 2, 
-                          int($tempo_factor / $cb)];
-            }
-            $tempo = $op[1];
+            $tempofade = &fade($tempo, @op);
       	  } elsif ($cmd == 0xed) {
 			# volume
 			$volume[$v] = $op[0];
@@ -292,21 +290,13 @@ for ($song = 0, $numdone = 0; $song < @dosong; $song++) {
           			int ($volume[$v] * $mvolume / 512)];
           } elsif ($cmd == 0xee) {
           	# volume fade
-          	my ($tdelta, $cb);
-          	my $bdelta = $op[1] - $volume[$v];
-          	my $stepinc = $bdelta / $op[0];
-          	for ($tdelta = 1, $cb = $volume[$v] + $stepinc;
-                 	$tdelta < $op[0]; $tdelta++, $cb += $stepinc) {
-	          push @{$e[$v]}, ['control_change', $totaltime + $tdelta * 2,
-	          	 	 $channel[$v], 7, int ($cb * $mvolume / 512)];
-          	}
-            $volume[$v] = $op[1];
+          	$volfade[$v] = &fade($volume[$v], @op);
 		  } elsif ($cmd == 0xe9) {
 		  	# transpose (global)
-		  	$transpose = $op[0];
+		  	$transpose = unpack "c", pack "C", $op[0];
 		  } elsif ($cmd == 0xea) {
 		  	# transpose (voice)
-		  	$transpose[$v] = $op[0];
+		  	$transpose[$v] = unpack "c", pack "C", $op[0];
           } elsif ($cmd == 0xef) {
             # gosub
             $subret[$v] = $p[$v];
@@ -332,8 +322,39 @@ for ($song = 0, $numdone = 0; $song < @dosong; $song++) {
           redo VOICE;  # keep going till we hit a note command
         }  # cmd/note switch
       } # for v
+
+      # the first step of a fade comes in the tick of its command
+      if ($tempofade) {
+        ($tempo, $tempofade) = &fade_step($tempofade);
+        push @{$cevents}, ['set_tempo', $totaltime, int($tempo_factor / int $tempo)];
+      }
+      my $mfading = $mvolfade;
+      ($mvolume, $mvolfade) = &fade_step($mvolfade) if $mvolfade;
+      foreach my $v (grep { $vused[$_] } 0..7) {
+        if ($volfade[$v] || $mfading) {
+          ($volume[$v], $volfade[$v]) = &fade_step($volfade[$v]) if $volfade[$v];
+          push @{$e[$v]}, ['control_change', $totaltime, $channel[$v], 7,
+          		int ($volume[$v] * $mvolume / 512)];
+        }
+        if ($panfade[$v]) {
+          ($pan[$v], $panfade[$v]) = &fade_step($panfade[$v]);
+          push @{$e[$v]}, ['control_change', $totaltime, $channel[$v], 10,
+          		&pan_cc($pan[$v])];
+        }
+      }
+      # volume commands of later voices in the same tick count too
+      foreach (@drums) {
+        my ($v, $note) = @$_;
+        $note->[5] = int($note->[5] * $volume[$v] * $mvolume / 512 / 127 + 0.5) || 1;
+      }
+      @drums = ();
     } # for totaltime
   } # foreach vtbl
+
+  # the end of the song also ends the notes
+  foreach my $note (grep { $_->[0] eq 'note' } map { @$_ } @e) {
+    $note->[2] = $totaltime - $note->[1] if $note->[1] + $note->[2] > $totaltime;
+  }
   
   $ctrack->events_r(MIDI::Score::score_r_to_events_r($cevents));
   for ($v = 0; $v < 8; $v++) {
@@ -368,6 +389,30 @@ sub hexdump {
 			 split //, substr($data, $p, $line)), "\n";
     }
   }
+}
+
+# The driver's pan goes from 0 (right) to 20 (left), and its table holds the
+# volume of the left side; the right side reads it from the other end.
+sub pan_cc {
+  my ($left, $right) = map {
+    my $i = int $_;
+    $pantbl[$i] + ($_ - $i) * (($pantbl[$i + 1] || 0) - $pantbl[$i]);
+  } ($_[0], 20 - $_[0]);
+  return int(atan2($right, $left) / atan2(1, 0) * 127 + 0.5);
+}
+
+# A fade is [value, change per tick, ticks left, target]
+sub fade {
+  my ($value, $ticks, $target) = @_;
+  return $ticks ? [$value, ($target - $value) / $ticks, $ticks, $target] : undef;
+}
+
+# Returns the new value, and the fade unless it is over
+sub fade_step {
+  my ($fade) = @_;
+  return ($fade->[3], undef) if --$fade->[2] <= 0;
+  $fade->[0] += $fade->[1];
+  return ($fade->[0], $fade);
 }
 
 sub s2o {
