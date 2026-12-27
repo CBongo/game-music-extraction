@@ -30,7 +30,7 @@ opcodes:
   0xFE04: {semantic: "percussion_mode_on", params: 0}
   0xFE05: {semantic: "percussion_mode_off", params: 0}         # CC only
   0xFE06: {semantic: "goto", params: 2}
-  0xFE07: {semantic: "conditional_branch", params: 3}  # Not played: the game's value is 0 at first (800160AC)
+  0xFE07: {semantic: "conditional_branch", params: 3}  # See game_value on song 1D. The value is 0 at first (800160AC)
   0xFE08: {semantic: "loop_branch", params: 3}
   0xFE09: {semantic: "loop_break", params: 3}
   0xFE0E: {semantic: "call_sub", params: 2}
@@ -349,6 +349,7 @@ songs:
 
   - id: 0x1D
     title: "Unidentified 1D"
+    game_value: 37  # Without it the song repeats a one-bar passage and never gets to its ending
     file_path: "/MUSIC/MUSIC028.DAT"
     offset: 0
     length: 0x3060

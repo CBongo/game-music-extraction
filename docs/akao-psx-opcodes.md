@@ -94,7 +94,8 @@ per voice, so calls don't nest; the repeat stack is separate.
 
 **Jumps set by the game** (`FE07`). Vagrant Story `05`, `11` and `1D` use it with the operands 18, 27 and 37. The jump is taken if the operand
 is at most the value at `+0x70` of the player's state, which is 0 when a song starts (`800160AC`) and which the game sets through
-`800187E4`. GME plays the song as it is without a jump, so the other sections of these three are missing from its output.
+`800187E4` (command `92`). In `05` and `11` the jumps skip a passage when the game has already moved on, so GME, which doesn't jump, writes
+everything. `1D` repeats one bar until the value is 37 and then plays its ending: `game_value: 37` in `vs.yaml` makes GME go there.
 
 **Start of a voice.** The expression is `3FFF0000`, or 127, until the first `A8` (FF8 `80017264`, FF9 `80059818`, CC `8004E2A4`,
 Vagrant Story `80015F5C`). FF8 `02`, `05`, `19` and CC `46` have voices that play before it.

@@ -100,7 +100,8 @@ The AKAO extractor uses a two-pass architecture:
 - **Keys in scores**: estimated by `estimate_key()`; `key: "D major"` on a song in the YAML file replaces the estimate
 - **Repeats in scores**: MusicXML writes intro + one loop with repeat barlines when all voices repeat
   together (`find_repeat()`), otherwise intro + 2 loops. MIDI always has intro + 2 loops
-- **Jumps set by the game** (PSX `FE07`): never taken. Vagrant Story `05`, `11` and `1D` have sections that are only reached that way
+- **Jumps set by the game** (PSX `FE07`): taken if the song's `game_value` in the YAML file is at least the operand; the default is 0.
+  Only three Vagrant Story songs have them
 
 ## Loop Analysis
 

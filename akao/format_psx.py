@@ -25,7 +25,7 @@ from ir_events import (
     make_octave_set, make_octave_inc, make_octave_dec,
     make_volume, make_volume_fade, make_pan, make_pan_fade,
     make_patch_change, make_time_signature, make_loop_start, make_loop_end, make_loop_branch, make_loop_break, make_goto,
-    make_call, make_return,
+    make_call, make_return, make_game_jump,
     make_vibrato_on, make_vibrato_off, make_tremolo_on, make_tremolo_off,
     make_slur_on, make_slur_off, make_roll_on, make_roll_off, make_utility_duration, make_fixed_duration, make_transpose, make_master_volume, make_percussion_mode_on, make_percussion_mode_off, make_halt, make_unknown
 )
@@ -787,7 +787,7 @@ class AKAONewStyle(AKAOBase):
         0x00: 'Set Tempo', 0x01: 'Tempo Fade',
         0x02: 'Set Reverb Vol', 0x03: 'Reverb Vol Fade',
         0x04: 'Perc Mode On', 0x05: 'Perc Mode Off',
-        0x06: 'Goto Relative', 0x07: 'Branch if vblk+6c >= op1',
+        0x06: 'Goto Relative', 0x07: 'Jump If Game Value >= Op1',
         0x08: 'Goto if arg == rptcount',
         0x09: 'Goto if arg == rptcount w/pop',
         0x0e: 'Call Sub', 0x0f: 'Return From Sub',
@@ -1239,6 +1239,13 @@ class AKAONewStyle(AKAOBase):
                         line += f" -> 0x{target_offset:04X}"
                         furthest_target = max(furthest_target, target_offset)
                         ir_events.append(make_call(p_start, target_offset, operands))
+
+                    elif semantic == "conditional_branch":
+                        # Value, then 16-bit offset relative to the offset field
+                        target_offset = p - 2 + struct.unpack('<h', bytes(operands[1:3]))[0]
+                        line += f" -> 0x{target_offset:04X}"
+                        furthest_target = max(furthest_target, target_offset)
+                        ir_events.append(make_game_jump(p_start, operands[0], target_offset, operands))
 
                     elif semantic == "return_sub":
                         ir_events.append(make_return(p_start))

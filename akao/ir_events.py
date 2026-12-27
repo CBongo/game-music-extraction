@@ -46,6 +46,7 @@ class IREventType(Enum):
     GOTO = "goto"
     CALL = "call"  # Jump to a subroutine (PSX)
     RETURN = "return"
+    GAME_JUMP = "game_jump"  # Jump if a value set by the game is at least `condition` (PSX)
     HALT = "halt"
     ENVELOPE = "envelope"
     GAIN = "gain"
@@ -105,7 +106,7 @@ class IREvent:
         """Check if this is a loop control event."""
         return self.type in (IREventType.LOOP_START, IREventType.LOOP_END,
                            IREventType.LOOP_BRANCH, IREventType.LOOP_BREAK, IREventType.LOOP_MARK, IREventType.GOTO,
-                           IREventType.CALL, IREventType.RETURN)
+                           IREventType.CALL, IREventType.RETURN, IREventType.GAME_JUMP)
 
 
 @dataclass
@@ -456,6 +457,12 @@ def make_call(offset: int, target_offset: int, operands: Optional[List[int]] = N
 def make_return(offset: int) -> IREvent:
     """Create an event that goes back to after the latest call."""
     return IREvent(type=IREventType.RETURN, offset=offset)
+
+
+def make_game_jump(offset: int, condition: int, target_offset: int, operands: Optional[List[int]] = None) -> IREvent:
+    """Create a jump that depends on a value set by the game (see SongMetadata.game_value)."""
+    return IREvent(type=IREventType.GAME_JUMP, offset=offset, condition=condition, target_offset=target_offset,
+                   operands=operands or [])
 
 
 def make_halt(offset: int, operands: Optional[List[int]] = None) -> IREvent:

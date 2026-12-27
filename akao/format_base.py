@@ -187,7 +187,7 @@ class SequenceFormat(ABC):
 
     CONTROL_FLOW = (IREventType.LOOP_START, IREventType.LOOP_END, IREventType.LOOP_BRANCH,
                     IREventType.LOOP_BREAK, IREventType.LOOP_COUNTER_RESET, IREventType.GOTO,
-                    IREventType.CALL, IREventType.RETURN)
+                    IREventType.CALL, IREventType.RETURN, IREventType.GAME_JUMP)
 
     @abstractmethod
     def _new_loop_state(self) -> Any:
@@ -643,6 +643,7 @@ class SongMetadata:
     file_path: Optional[str] = None  # ISO path or default_source_file path
     disc: Optional[int] = None  # For a game on several discs (see `discs` in ff9.yaml)
     time_signature: Optional[str] = None  # Such as "3/4", for songs whose data doesn't have it
+    game_value: int = 0  # Value that the game sets while the song plays: jumps that need more are left out (PSX FE07)
     key: Optional[str] = None  # Such as "D major" or "G# minor", where the estimate is wrong
 
 

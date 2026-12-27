@@ -823,6 +823,37 @@
    "WARNING: MusicXML 15: 38 notes too short or duplicated, left out of the score"
   ]
  },
+ "vs/1D": {
+  "ir": [
+   "28cb8cb32de6b626"
+  ],
+  "mid": [
+   "f5a53e94e27939fc"
+  ],
+  "musicxml": [
+   "5c8f787ff657bebe"
+  ],
+  "score": [
+   {
+    "accents": 140,
+    "dynamics": 34,
+    "hairpins": 0,
+    "measures": 39,
+    "notes": 2771,
+    "repeats": 0,
+    "rests": 1744,
+    "slurs": 0,
+    "ties": 165,
+    "tuplets": 168
+   }
+  ],
+  "txt": [
+   "0cc3e0b68ddb93d9"
+  ],
+  "warnings": [
+   "WARNING: MusicXML 1D: 62 notes too short or duplicated, left out of the score"
+  ]
+ },
  "vs/2F": {
   "ir": [
    "0f1a99f00e0dafed"

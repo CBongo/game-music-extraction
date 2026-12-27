@@ -14,6 +14,7 @@ import pycdlib.pycdlib as pycdlib_module
 
 # Import base classes
 from format_base import SequenceFormat, SongMetadata
+from ir_events import IREventType
 
 # Import format handlers
 from format_snes import SNESUnified
@@ -415,6 +416,8 @@ class SequenceExtractor:
                 track_boundaries=header.get('track_boundaries'),
                 percussion_table=percussion_table
             )
+            ir_events = [event for event in ir_events
+                         if event.type != IREventType.GAME_JUMP or event.condition <= song.game_value]
 
             tracks[voice_num] = {
                 'offset': offset,
