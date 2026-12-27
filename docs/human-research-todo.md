@@ -71,7 +71,7 @@ Paths below that are gitignored exist only on the owner's machine.
   - Keyboard notes are divided between the hands by what they do, not only by pitch (`gme-9rr.37`), and clefs change at most twice in a song.
     Right in "Spinach Rag" (left hand in treble clef) and "Dancing Mad 1" (from bar 11)? Known: Mario World "SMWorld 2" bar 5 is
     too wide for the right hand.
-  - Strummed chords have a strum sign, and from the fifth in a row "sim." (`gme-9rr.38`): FF6 "Terra" and "Shadow". Right for you?
+  - Strummed chords have a strum sign, and from the fifth in a row "simile" (`gme-9rr.38`): FF6 "Terra" and "Shadow". Right for you?
   - Trumpets, clarinets, saxes and horns are written in their own key; the Concert Pitch button switches that. Right for you?
 
 - [ ] **Are these samples a piano?** (`gme-9rr.35`, asked 2026-12-27; ~5 minutes.) The community sheet says that these games have a piano, but not

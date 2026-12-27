@@ -21,7 +21,7 @@ SHIFT = 8  # Echo voices and some loops run up to this many ticks late
 TWO_STAVES = {*range(9), *range(16, 21), 46}  # Pianos, harpsichord, clavi, celesta, organs, harp
 GUITARS = range(24, 32)
 STRUM_STEP = 3  # Ticks from string to string; less is inaccurate timing
-STRUM_SIGNS = 4  # More strummed chords in a row are "sim."
+STRUM_SIGNS = 4  # More strummed chords in a row are "simile"
 GUITAR_NOTES, GUITAR_SPAN = 6, 28  # Most notes in a chord, and semitones between its lowest and highest
 # GM program -> direction for notes cut at the next one: by pedal, or with the fingers if there is none
 RING = {**dict.fromkeys((*range(6), 8), 'con pedale'), **dict.fromkeys((6, 7, *range(16, 21)), 'legatissimo'),
@@ -519,7 +519,7 @@ def cut(note: ScoreNote, end: int):
 
 
 def mark_strums(part: Part):
-    """Keep the strum signs on the first chords of a passage, and write "sim." after them."""
+    """Keep the strum signs on the first chords of a passage, and write "simile" after them."""
     for staff in part.staves:
         for voice in staff.voices:
             run = 0
@@ -531,7 +531,7 @@ def mark_strums(part: Part):
                 if run > STRUM_SIGNS:
                     note.strum = ''
                 if run == STRUM_SIGNS + 1:
-                    part.marks.append(Mark(note.start, 3, 'words', 'sim.'))
+                    part.marks.append(Mark(note.start, 3, 'words', 'simile'))
 
 
 def mark_ringing(part: Part):
