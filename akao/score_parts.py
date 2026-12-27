@@ -18,13 +18,13 @@ from format_base import GM_INSTRUMENTS
 QUARTER = 96  # MIDI ticks per quarter note; also the MusicXML divisions value
 SHIFT = 8  # Echo voices and some loops run up to this many ticks late
 
-TWO_STAVES = {*range(1, 9), *range(16, 21), 46}  # Pianos, harpsichord, clavi, celesta, organs, harp
+TWO_STAVES = {*range(9), *range(16, 21), 46}  # Pianos, harpsichord, clavi, celesta, organs, harp
 GUITARS = range(24, 32)
 STRUM_STEP = 3  # Ticks from string to string; less is inaccurate timing
 STRUM_SIGNS = 4  # More strummed chords in a row are "sim."
 GUITAR_NOTES, GUITAR_SPAN = 6, 28  # Most notes in a chord, and semitones between its lowest and highest
 # GM program -> direction for notes cut at the next one: by pedal, or with the fingers if there is none
-RING = {**dict.fromkeys((*range(1, 6), 8), 'con pedale'), **dict.fromkeys((6, 7, *range(16, 21)), 'legatissimo'),
+RING = {**dict.fromkeys((*range(6), 8), 'con pedale'), **dict.fromkeys((6, 7, *range(16, 21)), 'legatissimo'),
         **dict.fromkeys(GUITARS, 'let ring'), 46: 'l.v.'}
 SECOND_VOICE, CROSSED_VOICES = 1.0, 0.5  # Cost of a bar with two voices, and with the higher one below, in quarter notes cut
 RINGING, MOST_RINGING = 0.25, 0.75  # Cost of cutting notes that ring, compared with held ones, and its limit: they alone need no second voice
@@ -76,7 +76,7 @@ class Span(NamedTuple):
     slurred: bool = False  # Into the next note
     voice: int = 0  # The game's voice, or the line of a player who has several
     program: int = 0  # GM program; 0 if the instrument has no name yet
-    instrument: str = ''  # The game's own number, as text
+    unnamed: str = ''  # The game's own number, as text, if it has no name yet
     strum: str = ''  # 'up' or 'down' if it belongs to a chord strummed from the lowest or highest note
 
 
@@ -144,14 +144,16 @@ def arrange_parts(parts: List[Part], bars: List[int]) -> List[Part]:
             result.append((SCORE_ORDER.index(None), replace(part, abbreviation=ABBREVIATIONS['Drums'])))
             continue
         for span in part.notes:
-            instruments[span.program, '' if span.program else span.instrument].append(span)
+            instruments[span.program, span.unnamed].append(span)
 
-    for (program, number), spans in sorted(instruments.items()):
-        name = GM_INSTRUMENTS[program] if program else f"Instrument {number}"
-        lines = divide(align_strums(spans) if program in RING else spans)
-        if program in RING:
+    for (program, unnamed), spans in sorted(instruments.items()):
+        name = f"Instrument {unnamed}" if unnamed else GM_INSTRUMENTS[program]
+        ring = '' if unnamed else RING.get(program, '')
+        two_staves = program in TWO_STAVES and not unnamed
+        lines = divide(align_strums(spans) if ring else spans)
+        if ring:
             lines = [[note._replace(voice=idx) for note in line] for idx, line in enumerate(lines)]
-        if program in TWO_STAVES and len(lines) > 1:
+        if two_staves and len(lines) > 1:
             players = [keyboard_staves(lines, bars)]
         else:
             players = [Part('', line) for line in (join_guitars(lines) if program in GUITARS else lines)]
@@ -160,12 +162,12 @@ def arrange_parts(parts: List[Part], bars: List[int]) -> List[Part]:
             for staff in player.staves:
                 staff.name, staff.program = name + suffix, program
                 staff.abbreviation = abbreviate(name) + suffix
-                staff.ring = RING.get(program, '')
+                staff.ring = ring
                 staff.transposition = TRANSPOSITIONS.get(program, (0, 0))
-                staff.keyboard = program in TWO_STAVES
+                staff.keyboard = two_staves
                 if program in TRANSPOSITIONS and program not in BASSES and len(player.staves) == 1:
                     staff.clef = ('G', '2', 0)
-            result.append((SCORE_ORDER.index(program) if program else len(SCORE_ORDER), player))
+            result.append((len(SCORE_ORDER) if unnamed else SCORE_ORDER.index(program), player))
     return [part for _, part in sorted(result, key=lambda item: item[0])]
 
 
@@ -193,8 +195,12 @@ def align_strums(spans: List[Span]) -> List[Span]:
     # Notes that end where a strummed one begins move with it
     times = {span.start: median_low(other.start for other in chord) for chord in chords for span in chord}
     result = []
-    for chord in chords:
-        strum = strum_direction(chord)
+    for before, chord, after in zip([None, *chords], chords, [*chords[1:], None]):
+        # If other notes follow at the same pace, it is a run, or voices that echo each other
+        step = max((b.start - a.start for a, b in zip(chord, chord[1:])), default=0)
+        alone = ((not before or chord[0].start - before[-1].start > step)
+                 and (not after or after[0].start - chord[-1].start > step))
+        strum = strum_direction(chord) if alone else ''
         for span in chord:
             start, end = times[span.start], times.get(span.end, span.end)
             result.append(span._replace(start=start, end=end if end > start else span.end + start - span.start, strum=strum))

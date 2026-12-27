@@ -799,13 +799,12 @@ class MusicXmlGenerator:
                     drums[hit] = max(drums.get(hit, (0, 0)), (e['velocity'], e['velocity']))
             melodic = [e for e in notes if not e['percussion']]
             if melodic:
-                counts = Counter(e['program'] for e in melodic)
+                counts = Counter((e['program'], e['instrument']) for e in melodic)
                 name = f"Voice {track['voice_num'] + 1}"
-                # Program 0 can also mean that the instrument is not known
-                known = [GM_INSTRUMENTS[p] for p, n in counts.most_common(2) if p and n * 5 >= len(melodic)]
+                known = [GM_INSTRUMENTS[p] for (p, unnamed), n in counts.most_common(2) if not unnamed and n * 5 >= len(melodic)]
                 if known:
                     name += f" ({', '.join(known)})"
-                parts.append(Part(name, spans(melodic), program=counts.most_common(1)[0][0]))
+                parts.append(Part(name, spans(melodic), program=counts.most_common(1)[0][0][0]))
         if drums:
             parts.append(Part("Drums", [Span(time, time + 1, drum, levels)
                                         for (time, drum), levels in sorted(drums.items())], True))

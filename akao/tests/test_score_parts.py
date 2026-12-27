@@ -9,8 +9,8 @@ from musicxml_generator import build_measures, mark_staccato  # noqa: E402
 from score_parts import SHIFT, Part, ScoreNote, Span, align_strums, arrange_parts, choose_clefs, divide, two_voices  # noqa: E402
 
 
-def note(start, end, pitch, voice=0, program=73, instrument='00'):
-    return Span(start, end, pitch, (100, 100), False, voice, program, instrument)
+def note(start, end, pitch, voice=0, program=73, unnamed=''):
+    return Span(start, end, pitch, (100, 100), False, voice, program, unnamed)
 
 
 class ScorePartsTest(unittest.TestCase):
@@ -45,6 +45,7 @@ class ScorePartsTest(unittest.TestCase):
     def test_names_and_order(self):
         spans = [note(0, 96, 40, 0, 33), note(0, 96, 72, 1), note(0, 96, 67, 2), note(0, 96, 60, 3, 0, '0A')]
         self.assertEqual(self.names(spans), ['Flute 1', 'Flute 2', 'Electric Bass (finger)', 'Instrument 0A'])
+        self.assertEqual(self.names([note(0, 96, 60, 0, 0), note(0, 96, 64, 1, 0, '0A')]), ['Acoustic Grand Piano', 'Instrument 0A'])
 
     def test_piano_gets_two_staves(self):
         part, = arrange_parts([Part('', [note(0, 96, 76, 0, 1), note(0, 96, 40, 1, 1)])], [0, 384])
@@ -91,12 +92,17 @@ class ScorePartsTest(unittest.TestCase):
         self.assertEqual(strum((0, 4, 8), (67, 64, 59)), (1, {'down'}))
         self.assertEqual(strum((0, 0, 2), (52, 59, 64)), (1, {''}))
         self.assertEqual(strum((0, 24, 48), (52, 59, 64)), (3, {''}))
+        self.assertEqual({n.strum for n in align_strums([note(t * 8, 400, 50 + t, t % 3, 25) for t in range(12)])}, {''})
 
     def test_staccato_chords_between_full_notes(self):
         voice = [ScoreNote(t, t + (96 if t % 192 == 0 else 48), [60]) for t in range(0, 768, 96)]
         mark_staccato(voice, build_measures([], 768))
         self.assertEqual([n.staccato for n in voice], [False, True] * 4)
         self.assertEqual({n.end - n.start for n in voice}, {96})
+
+    def test_fast_strums_are_strums(self):
+        spans = [note(t + 4 * i, t + 4 * i + 16, p, i, 25) for t in range(0, 160, 16) for i, p in enumerate((56, 59, 63))]
+        self.assertEqual({n.strum for n in align_strums(spans)}, {'up'})
 
     def test_guitar_chords_need_a_reachable_span(self):
         self.assertEqual(len(self.names([note(0, 96, p, p, 25) for p in (52, 59, 64)])), 1)

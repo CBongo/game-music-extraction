@@ -74,6 +74,12 @@ Paths below that are gitignored exist only on the owner's machine.
   - Strummed chords have a strum sign, and from the fifth in a row "sim." (`gme-9rr.38`): FF6 "Terra" and "Shadow". Right for you?
   - Trumpets, clarinets, saxes and horns are written in their own key; the Concert Pitch button switches that. Right for you?
 
+- [ ] **Are these samples a piano?** (`gme-9rr.35`, asked 2026-12-27; ~5 minutes.) The community sheet says that these games have a piano, but not
+  which sample it is. Listen in the game; a real piano gets a part on two staves, and the right sound in our MIDI files.
+  - Secret of Mana `10`: "Color of the Summer Sky", "Where the Wind Ends", "Give Love its Rightful Time" (used in over 18 songs).
+  - Seiken Densetsu 3 `2C`: "Legend", "Return to Forever"; `14`: "Electric Talk", "Hope Isolation Pray"; `15` (low): "Rolling Cradle", "Black Soup".
+  - Named from the sheet by an agent, tell us if one sounds wrong: Chrono Trigger `13` ("Memories of Green") and `14` ("Kingdom Trial"), SD3 `2D` ("Fable").
+
 - [ ] **Do the scores of the other SNES games look right?** (`gme-9rr`, asked 2026-12-27; ~10 minutes.) Six PDFs are in
   `akao/xml/review/2026-12-27-snes/` (gitignored): F-Zero "Mute City", Mario World "Water" and "SMWorld 2", Lemmings "Lemming1", Gradius III
   "Desert" and "High Speed". The rest are in `snes/*/xml/`.
@@ -92,7 +98,8 @@ Paths below that are gitignored exist only on the owner's machine.
   - **Why it matters:** the games don't name their samples, and automatic guessing was wrong most of the
     time (`docs/akao-psx-instruments.md`). Named voices get the right sound and a name in the score.
 
-- [ ] **What instruments are these Chrono Trigger samples?** (`gme-0r4.12` P3, asked 2026-12-26; ~10 minutes.) Open
+- [ ] **What instruments are these Chrono Trigger samples?** (`gme-0r4.12` P3, asked 2026-12-26; ~10 minutes.) **Better wait:** an agent can name
+  many of them from the community sheet first (`gme-9rr.39`). Open
   `akao/mid/review/instruments_ct.html` (gitignored). For each of 20 samples it plays one note, the voice alone, and the same six
   seconds with the band, all recorded from the game. Pick the closest General MIDI instrument or drum, "No instrument" for a sound
   effect, or leave "?". Press Save, and tell an agent where `ct_labels.json` is.

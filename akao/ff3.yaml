@@ -168,8 +168,9 @@ pitch_table:
 
 # Patch mapping: instrument_id -> General MIDI patch
 # Negative values indicate percussion (GM drum key number)
+# Without gm_patch, nobody has named the sample yet: it plays as piano, and scores give its number
 patch_map:
-  0x00: {gm_patch: 0, transpose: 0, name: "Acoustic Grand Piano"}
+  0x00: {transpose: 0}
   0x01: {gm_patch: 24, transpose: 0, name: "Acoustic Guitar (nylon)"}
   0x02: {gm_patch: 33, transpose: -3, name: "Acoustic Bass"}
   0x03: {gm_patch: 75, transpose: 1, name: "Pan Flute"}
@@ -181,7 +182,7 @@ patch_map:
   0x09: {gm_patch: 80, transpose: 0, name: "Square Lead"}
   0x0A: {gm_patch: 68, transpose: 0, name: "Oboe"}
   0x0B: {gm_patch: 17, transpose: -1, name: "Drawbar Organ"}
-  0x0C: {gm_patch: 1, transpose: 0, name: "Bright Acoustic Piano"}
+  0x0C: {gm_patch: 0, transpose: 0, name: "Acoustic Grand Piano"}  # 0C and 31 from "Final Fantasy Sound Sources (Detailed)"
   0x0D: {gm_patch: 48, transpose: 0, name: "String Ensemble 1"}
   0x0E: {gm_patch: 56, transpose: -1, name: "Trumpet"}
   0x0F: {gm_patch: -42, transpose: 0, name: "Closed Hi-Hat"}  # Percussion
@@ -218,7 +219,7 @@ patch_map:
   0x2E: {gm_patch: 116, transpose: 3, name: "Taiko Drum"}
   0x2F: {gm_patch: -69, transpose: 0, name: "Cabasa"}  # Percussion
   0x30: {gm_patch: 115, transpose: 3, name: "Woodblock"}
-  0x31: {gm_patch: 1, transpose: 1, name: "Bright Acoustic Piano"}
+  0x31: {gm_patch: 15, transpose: 1, name: "Dulcimer"}
   0x32: {gm_patch: 25, transpose: 0, name: "Acoustic Guitar (steel)"}
   0x33: {gm_patch: 109, transpose: 0, name: "Bagpipe"}
   0x34: {gm_patch: 77, transpose: 1, name: "Shakuhachi"}
@@ -232,16 +233,16 @@ patch_map:
   0x3C: {gm_patch: -65, transpose: 0, name: "Timbale"}  # Percussion
   0x3D: {gm_patch: -66, transpose: 0, name: "Low Timbale"}  # Percussion
   0x3E: {gm_patch: 13, transpose: 0, name: "Xylophone"}
-  0x3F: {gm_patch: 0, transpose: 0, name: "Acoustic Grand Piano"}
-  0x40: {gm_patch: 0, transpose: 0, name: "Acoustic Grand Piano"}
-  0x41: {gm_patch: 0, transpose: 0, name: "Acoustic Grand Piano"}
-  0x42: {gm_patch: 0, transpose: 0, name: "Acoustic Grand Piano"}
-  0x43: {gm_patch: 0, transpose: 0, name: "Acoustic Grand Piano"}
-  0x44: {gm_patch: 0, transpose: 0, name: "Acoustic Grand Piano"}
+  0x3F: {transpose: 0}
+  0x40: {transpose: 0}
+  0x41: {transpose: 0}
+  0x42: {transpose: 0}
+  0x43: {transpose: 0}
+  0x44: {transpose: 0}
 
 # Low patch variants (patches 0x00-0x1F when accessed directly)
 patch_map_low:
-  0x00: {gm_patch: 0, transpose: 0, name: "Piano"}
+  0x00: {transpose: 0}
   0x01: {gm_patch: 6, transpose: 0, name: "Harpsichord"}
   0x02: {gm_patch: 59, transpose: 0, name: "Muted Trumpet"}
   0x03: {gm_patch: 26, transpose: 0, name: "Electric Guitar (jazz)"}

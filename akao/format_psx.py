@@ -308,7 +308,7 @@ class AKAOBase(SequenceFormat):
             state.apply_multiplier, state.apply_master_volume_config
         )
 
-    def _gm_instrument(self, header: Dict, state: Pass2State, key: int) -> int:
+    def _gm_instrument(self, header: Dict, state: Pass2State, key: int) -> Optional[int]:
         """Find the General MIDI instrument for a note.
 
         Args:
@@ -317,9 +317,9 @@ class AKAOBase(SequenceFormat):
             key: The game's key number, transposed
 
         Returns:
-            GM program, or a negative GM drum key
+            GM program, or a negative GM drum key. None if nobody has named the sample yet
         """
-        return -max(1, key) if state.percussion_mode else 0
+        return -max(1, key) if state.percussion_mode else None
 
     def _octaves_above_key(self, header: Dict, state: Pass2State, key: int) -> int:
         """Octaves by which a melodic note sounds above the game's key (below if negative)."""
@@ -469,7 +469,8 @@ class AKAOBase(SequenceFormat):
                     key = state.octave * 12 + note_num + state.transpose_notes
                 key = max(0, min(127, key))
 
-                gm_instrument = self._gm_instrument(all_track_data['header'], state, key)
+                named_instrument = self._gm_instrument(all_track_data['header'], state, key)
+                gm_instrument = named_instrument or 0
                 if gm_instrument >= 0 and gm_instrument != state.program:
                     state.program = gm_instrument
                     state.midi_events.append({
@@ -509,7 +510,8 @@ class AKAOBase(SequenceFormat):
                     'written_duration': midi_dur,  # Full length, for notation
                     'percussion': gm_instrument < 0,
                     'program': state.program,
-                    'instrument': f"{'split ' if state.instrument[0] else ''}{state.instrument[1]:02X}",
+                    'instrument': '' if named_instrument is not None else
+                    f"{'split ' if state.instrument[0] else ''}{state.instrument[1]:02X}",
                     'note': -gm_instrument if gm_instrument < 0 else
                     max(0, min(127, key + 12 * self._octaves_above_key(all_track_data['header'], state, key))),
                     'velocity': 0,  # Set by advance(), with 'levels' at the start and end of the note
@@ -903,12 +905,12 @@ class AKAONewStyle(AKAOBase):
 
         return dispatch
 
-    def _gm_instrument(self, header: Dict, state: Pass2State, key: int) -> int:
+    def _gm_instrument(self, header: Dict, state: Pass2State, key: int) -> Optional[int]:
         """Find the General MIDI instrument for a note (see AKAOBase)."""
         gm = self.gm_instruments.get(header['sample_set'], {}).get(self._find_sample(header, state, key))
         if state.percussion_mode and (gm is None or gm >= 0):
             return -max(1, key)  # FF8 and FF9 drum keys mostly follow GM
-        return gm or 0
+        return gm
 
     def _find_sample(self, header: Dict, state: Pass2State, key: int) -> Optional[int]:
         """Find the sample that plays a note (see AKAOBase)."""

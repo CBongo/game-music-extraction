@@ -140,7 +140,7 @@ def main() -> None:
     # Give every instrument its ID as its program, so that the notes say which one plays them
     for base, table in maps.items():
         for i, patch in table.items():
-            if patch["gm_patch"] >= 0:
+            if patch.get("gm_patch", 0) >= 0:
                 patch["gm_patch"] = base + i
     total = defaultdict(Counter)
     with tempfile.TemporaryDirectory() as folder, ProcessPoolExecutor(args.jobs) as pool:
@@ -163,7 +163,7 @@ def main() -> None:
         rows.append((program, -notes.total(), agree / notes.total(), offset, odd, low, high))
     for program, count, agree, offset, odd, low, high in sorted(rows, key=lambda r: r[:2]):
         patch = info.get(program, {"name": "(not in patch_map)"})
-        name = patch.get("name") or GM_INSTRUMENTS[patch["gm_patch"] & 127]
+        name = patch.get("name") or (GM_INSTRUMENTS[patch["gm_patch"] & 127] if "gm_patch" in patch else "(no name yet)")
         print(f"  {program % LOW:02X}{'L' if program >= LOW else ' '} {patch.get('transpose', 0):+8} {-count:7} {agree:11.0%}"
               f"  {'    no' if offset is None else f'{offset:+6.1f}'}  {odd:4.0%} {low:3}-{high:<3} {name}")
 

@@ -205,43 +205,44 @@ pitch_table:
 # Patch mapping: instrument_id -> General MIDI patch
 # Negative values indicate percussion (GM drum key number)
 # SD3 patch indices range from 0x10-0x33
+# Without gm_patch, nobody has named the sample yet: it plays as piano, and scores give its number
 patch_map:
-  0x10: {gm_patch: 0, transpose: 0, name: "Piano"}
+  0x10: {transpose: 0}
   0x11: {gm_patch: -40, transpose: 0, name: "Snare Drum"}
   0x12: {gm_patch: -36, transpose: 0, name: "Bass Drum"}
   0x13: {gm_patch: -44, transpose: 0, name: "Pedal Hi-Hat"}
-  0x14: {gm_patch: 0, transpose: 1, name: "Piano +1"}
-  0x15: {gm_patch: 0, transpose: -2, name: "Piano"}
+  0x14: {transpose: 1}
+  0x15: {transpose: -2}
   0x16: {gm_patch: 4, transpose: 2, name: "Electric Piano 1"}
   0x17: {gm_patch: 73, transpose: 1, name: "Piccolo"}
-  0x18: {gm_patch: 0, transpose: 1, name: "Piano"}
+  0x18: {transpose: 1}
   0x19: {gm_patch: 108, transpose: 0, name: "Kalimba"}
   0x1A: {gm_patch: 12, transpose: -1, name: "Vibraphone"}
   0x1B: {gm_patch: 24, transpose: 0, name: "Acoustic Guitar (nylon)"}
-  0x1C: {gm_patch: 0, transpose: 0, name: "Piano"}
+  0x1C: {transpose: 0}
   0x1D: {gm_patch: 116, transpose: -1, name: "Taiko Drum"}
   0x1E: {gm_patch: 32, transpose: 0, name: "Acoustic Bass"}
   0x1F: {gm_patch: 33, transpose: -3, name: "Electric Bass (finger)"}
   0x20: {gm_patch: -54, transpose: 0, name: "Tambourine"}
   0x21: {gm_patch: 43, transpose: -1, name: "Contrabass"}
-  0x22: {gm_patch: 0, transpose: 0, name: "Piano"}
+  0x22: {transpose: 0}
   0x23: {gm_patch: 52, transpose: 0, name: "Choir Aahs"}
   0x24: {gm_patch: 48, transpose: 1, name: "String Ensemble 1"}
   0x25: {gm_patch: 14, transpose: 0, name: "Xylophone"}
   0x26: {gm_patch: 86, transpose: 0, name: "Lead 7 (fifths)"}
-  0x27: {gm_patch: 0, transpose: 0, name: "Piano"}
-  0x28: {gm_patch: 0, transpose: 0, name: "Piano"}
+  0x27: {transpose: 0}
+  0x28: {transpose: 0}
   0x29: {gm_patch: -38, transpose: 0, name: "Acoustic Snare"}
   0x2A: {gm_patch: -40, transpose: 0, name: "Electric Snare"}
   0x2B: {gm_patch: 63, transpose: 1, name: "Synth Brass 1"}
-  0x2C: {gm_patch: 0, transpose: 1, name: "Piano"}
-  0x2D: {gm_patch: 0, transpose: 1, name: "Piano"}
-  0x2E: {gm_patch: 0, transpose: -1, name: "Piano"}
-  0x2F: {gm_patch: 0, transpose: 0, name: "Piano"}
-  0x30: {gm_patch: 0, transpose: 0, name: "Piano"}
-  0x31: {gm_patch: 0, transpose: 0, name: "Piano"}
-  0x32: {gm_patch: 0, transpose: 0, name: "Piano"}
-  0x33: {gm_patch: 0, transpose: 0, name: "Piano"}
+  0x2C: {transpose: 1}
+  0x2D: {gm_patch: 0, transpose: 1, name: "Acoustic Grand Piano"}  # By the songs that "NEWER VGM Sound Sources" lists for GRAND PIANO1
+  0x2E: {transpose: -1}
+  0x2F: {transpose: 0}
+  0x30: {transpose: 0}
+  0x31: {transpose: 0}
+  0x32: {transpose: 0}
+  0x33: {transpose: 0}
 
 # Songs list
 # time_signature: the data has none, so 4/4 is assumed. The ones given here are estimates from

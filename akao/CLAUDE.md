@@ -107,7 +107,8 @@ The AKAO extractor uses a two-pass architecture:
   rhythms in a hand, wide chords, ledger lines, changes). `choose_clefs()` changes a keyboard staff's clef only where that saves enough ledger lines.
   On the staves of these instruments `two_voices()` cuts notes that ring into the next one, and `RING` holds the direction that says so ("con
   pedale", "let ring", "l.v.", "legatissimo"). A note that outlasts later ones, such as a bass below a melody, keeps its length.
-  GM program 0 means that nobody has named the sample, so those are split by the game's number ("Instrument 0A") and never joined
+  A sample without `gm_patch` (SNES) or without an entry (PSX) has no name yet: it plays as piano, and its part is "Instrument 0A", by the game's sample
+  number, and never joined. `gm_patch: 0` is a real piano
 - **Repeats in scores**: MusicXML writes intro + one loop with repeat barlines when all voices repeat
   together (`find_repeat()`), otherwise intro + 2 loops. MIDI always has intro + 2 loops
 - **Jumps set by the game** (PSX `FE07`): taken if the song's `game_value` in the YAML file is at least the operand; the default is 0.

@@ -154,12 +154,13 @@ pitch_table:
 
 # Patch mapping: SNES instrument -> General MIDI patch
 # Negative values indicate percussion (GM drum key number)
+# Without gm_patch, nobody has named the sample yet: it plays as piano, and scores give its number
 patch_map:
-  0x00: {gm_patch: 0, transpose: 0, name: "Acoustic Grand Piano"}
+  0x00: {transpose: 0}
   0x01: {gm_patch: 48, transpose: 1, name: "String Ensemble 1"}
-  0x02: {gm_patch: 46, transpose: 1, name: "Orchestral Harp"}
-  0x03: {gm_patch: 0, transpose: -1, name: "Acoustic Grand Piano"}
-  0x04: {gm_patch: 0, transpose: 1, name: "Acoustic Grand Piano"}
+  0x02: {gm_patch: 0, transpose: 1, name: "Acoustic Grand Piano"}  # High; 02-04 from "Final Fantasy Sound Sources (Detailed)"
+  0x03: {gm_patch: 0, transpose: -1, name: "Acoustic Grand Piano"}  # Low
+  0x04: {gm_patch: 46, transpose: 1, name: "Orchestral Harp"}
   0x05: {gm_patch: 19, transpose: 0, name: "Church Organ"}
   0x06: {gm_patch: 56, transpose: 0, name: "Trumpet"}
   0x07: {gm_patch: 73, transpose: 1, name: "Piccolo"}

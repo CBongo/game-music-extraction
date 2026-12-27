@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make a page for naming SNES samples by ear, with the game's own sound (gme-0r4.12, gme-cq9.2, gme-cq9.8).
 
-For each sample that plays as piano for want of a name (gm_patch 0 in akao/GAME.yaml), it finds a busy passage in the
+For each sample that plays as piano for want of a name (no gm_patch in akao/GAME.yaml), it finds a busy passage in the
 songs, and records it in MAME: the voice alone, and the whole band. The page saves the choices as GAME_labels.json:
 sample -> General MIDI program (0-127), or minus the drum key, and a comment.
 
@@ -202,7 +202,7 @@ def main() -> None:
     else:
         config = REPO / "akao" / f"{args.game}.yaml"
         settings = yaml.safe_load(config.read_text(encoding="utf-8"))
-        wanted = set(args.samples or (int(k) for k, v in settings["patch_map"].items() if v["gm_patch"] == 0))
+        wanted = set(args.samples or (int(k) for k, v in settings["patch_map"].items() if "gm_patch" not in v))
         game, boot, octave = GAMES[args.game], boot_cart, 10
         titles = {s["id"]: s["title"] for s in settings["songs"]}
     recorded = [{"id": s, "title": title} for s, title in titles.items()

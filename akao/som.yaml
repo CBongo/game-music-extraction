@@ -153,8 +153,9 @@ pitch_table:
 
 # Patch mapping: instrument_id -> General MIDI patch (per sommus.pl lines 44-49)
 # Negative values indicate percussion (GM drum key number)
+# Without gm_patch, nobody has named the sample yet: it plays as piano, and scores give its number
 patch_map:
-  0x00: {gm_patch: 0, transpose: 0, name: "Acoustic Grand Piano"}
+  0x00: {transpose: 0}
   0x01: {gm_patch: 25, transpose: -2, name: "Acoustic Guitar (steel)"}
   0x02: {gm_patch: 39, transpose: -3, name: "Synth Bass 1"}
   0x03: {gm_patch: 5, transpose: 0, name: "Electric Piano 1"}
@@ -170,7 +171,7 @@ patch_map:
   0x0D: {gm_patch: 21, transpose: 0, name: "Accordion"}
   0x0E: {gm_patch: 92, transpose: 1, name: "Pad 5 (bowed)"}
   0x0F: {gm_patch: 18, transpose: -1, name: "Rock Organ"}
-  0x10: {gm_patch: 0, transpose: 1, name: "Acoustic Grand Piano"}
+  0x10: {transpose: 1}
   0x11: {gm_patch: 4, transpose: 1, name: "Electric Piano 1"}
   0x12: {gm_patch: 23, transpose: 0, name: "Tango Accordion"}
   0x13: {gm_patch: 48, transpose: 0, name: "String Ensemble 1"}
@@ -185,8 +186,8 @@ patch_map:
   0x1C: {gm_patch: -49, transpose: 0, name: "Crash Cymbal 1"} # Percussion
   0x1D: {gm_patch: 13, transpose: -1, name: "Xylophone"}
   0x1E: {gm_patch: -37, transpose: 0, name: "Side Stick"}     # Percussion
-  0x1F: {gm_patch: 0, transpose: 0, name: "Acoustic Grand Piano"}  # Sample 0x1F is mana beast roar
-  0x20: {gm_patch: 0, transpose: 0, name: "Acoustic Grand Piano"}
+  0x1F: {transpose: 0}  # Sample 0x1F is mana beast roar
+  0x20: {transpose: 0}
   0x21: {gm_patch: 8, transpose: 1, name: "Celesta"}
 
 # Song titles (per sommus.pl lines 17-39)
