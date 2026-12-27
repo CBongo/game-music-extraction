@@ -6,6 +6,7 @@ Supports FF7, FF8, FF9, Chrono Cross via config-driven architecture.
 import io
 import struct
 import sys
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import List, Tuple, Dict, Optional, TYPE_CHECKING
 
@@ -24,6 +25,7 @@ from ir_events import (
     make_octave_set, make_octave_inc, make_octave_dec,
     make_volume, make_volume_fade, make_pan, make_pan_fade,
     make_patch_change, make_time_signature, make_loop_start, make_loop_end, make_loop_branch, make_loop_break, make_goto,
+    make_call, make_return,
     make_vibrato_on, make_vibrato_off, make_tremolo_on, make_tremolo_off,
     make_slur_on, make_slur_off, make_roll_on, make_roll_off, make_utility_duration, make_fixed_duration, make_transpose, make_master_volume, make_percussion_mode_on, make_percussion_mode_off, make_halt, make_unknown
 )
@@ -149,6 +151,13 @@ class Raw2352FileWrapper(io.BufferedIOBase):
         self.close()
 
 
+@dataclass
+class LoopState:
+    """What the driver remembers about a voice's repeats and calls."""
+    stack: List[List[int]] = field(default_factory=list)  # [start index, completed plays] per open loop
+    return_index: Optional[int] = None  # Event after the latest FE0E; calls don't nest (Vagrant Story 8001B4A8)
+
+
 class AKAOBase(SequenceFormat):
     """Base class for PSX AKAO formats with shared Pass 2 and loop analysis logic."""
 
@@ -165,18 +174,17 @@ class AKAOBase(SequenceFormat):
     rom_data: bytes
     exe_iso_reader: Optional['SequenceExtractor'] = None
 
-    def _new_loop_state(self) -> List[List[int]]:
-        """Create an empty stack of [start index, completed plays]."""
-        return []
+    def _new_loop_state(self) -> LoopState:
+        """Create the loop state of a voice at its start."""
+        return LoopState()
 
     def _next_event(self, all_track_data: Dict, voice_num: int, i: int,
-                    loops: List[List[int]]) -> Optional[Tuple[int, int]]:
+                    loops: LoopState) -> Optional[Tuple[int, int]]:
         """Execute one control flow event (see SequenceFormat)."""
         index = self._next_index(all_track_data['tracks'][voice_num]['ir_events'], i, loops)
         return None if index is None else (voice_num, index)
 
-    def _next_index(self, ir_events: List[IREvent], i: int,
-                    loop_stack: List[List[int]]) -> Optional[int]:
+    def _next_index(self, ir_events: List[IREvent], i: int, loops: LoopState) -> Optional[int]:
         """Execute the control flow event at index i.
 
         Follows the driver code, which is the same in FF8, FF9 and Chrono Cross
@@ -185,12 +193,19 @@ class AKAOBase(SequenceFormat):
         Args:
             ir_events: IR events for the track
             i: Index of a CONTROL_FLOW event
-            loop_stack: [start index, completed plays] per open loop; modified in place
+            loops: Modified in place
 
         Returns:
             Index of the next event to execute, or None to stop the track
         """
         event = ir_events[i]
+        loop_stack = loops.stack
+
+        if event.type == IREventType.RETURN:
+            return loops.return_index
+
+        if event.type == IREventType.CALL:
+            loops.return_index = i + 1
 
         if event.type == IREventType.LOOP_START:
             loop_stack.append([i + 1, 0])
@@ -217,7 +232,7 @@ class AKAOBase(SequenceFormat):
         return self._find_event_by_offset(ir_events, event.target_offset)
 
     def _is_endless_jump(self, event: IREvent, voice_num: int, i: int,
-                         target: Tuple[int, int], loops: List[List[int]]) -> bool:
+                         target: Tuple[int, int], loops: LoopState) -> bool:
         """Check if a control flow event jumps back unconditionally (song loop)."""
         if event.type == IREventType.GOTO:
             return target[1] <= i
@@ -1216,6 +1231,20 @@ class AKAONewStyle(AKAOBase):
                         line += f" {bpm:.1f} bpm"
                         event = make_tempo(p_start, bpm, operands)
                         ir_events.append(event)
+
+                    elif semantic == "call_sub":
+                        # Signed 16-bit offset relative to the first operand byte. The subroutine may follow the
+                        # voice's last jump back
+                        target_offset = p - 2 + struct.unpack('<h', bytes(operands))[0]
+                        line += f" -> 0x{target_offset:04X}"
+                        furthest_target = max(furthest_target, target_offset)
+                        ir_events.append(make_call(p_start, target_offset, operands))
+
+                    elif semantic == "return_sub":
+                        ir_events.append(make_return(p_start))
+                        if furthest_target < p:
+                            disasm.append(line)
+                            break
 
                     elif semantic == "goto":
                         # Signed 16-bit little-endian offset relative to first operand byte

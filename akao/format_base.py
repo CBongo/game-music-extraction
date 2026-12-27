@@ -186,7 +186,8 @@ class SequenceFormat(ABC):
         return None
 
     CONTROL_FLOW = (IREventType.LOOP_START, IREventType.LOOP_END, IREventType.LOOP_BRANCH,
-                    IREventType.LOOP_BREAK, IREventType.LOOP_COUNTER_RESET, IREventType.GOTO)
+                    IREventType.LOOP_BREAK, IREventType.LOOP_COUNTER_RESET, IREventType.GOTO,
+                    IREventType.CALL, IREventType.RETURN)
 
     @abstractmethod
     def _new_loop_state(self) -> Any:

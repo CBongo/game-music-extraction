@@ -162,7 +162,7 @@ opcodes:
 # Default state values
 default_tempo: 255
 default_octave: 4
-default_velocity: 64
+default_velocity: 127  # Expression at the start of a voice (80017264)
 tempo_factor: 13107200000
 
 # MIDI rendering configuration

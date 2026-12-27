@@ -86,9 +86,18 @@ Transpose does not affect notes in drum mode (`FE04`), because the note number s
 **Vagrant Story** (`SLUS_010.40`; length tables `8002F5A0` and `8002F600`, handler tables `800305E0` and `80030760`)
 was checked for `D0`, `E0`-`E2`, `E4` and `FE06`-`FE1F`. `D0` (`8001C380`) works in sound effects only. `E4` is unused. It matches FF9 there except that `FE0C` (`8001B70C`) reads 1 operand, although
 its length table says 0, and `FE1F` (`8001B20C`, 0 operands) ends the track if the game has set a flag.
-GME has no Vagrant Story configuration.
+`akao/vs.yaml` extracts all 169 sequences (`gme-bkw`). The length tables are the same as FF9's. `E3`-`EF`, `F0`-`FF`, `FE0D`,
+`FE13`, `FE17` and `FE18` go to the handler for unused opcodes (`8001CD2C`).
 
-GME does not implement `FE07`, or `FE0E`/`FE0F` in FF9 and CC. No song in the three games uses them.
+**Calls** (`FE0E`, `FE0F`). Only Vagrant Story songs use them: `1A`, `23` and `2F`. The handler (`8001B4A8`) keeps one return address
+per voice, so calls don't nest; the repeat stack is separate.
+
+**Jumps set by the game** (`FE07`). Vagrant Story `05`, `11` and `1D` use it with the operands 18, 27 and 37. The jump is taken if the operand
+is at most the value at `+0x70` of the player's state, which is 0 when a song starts (`800160AC`) and which the game sets through
+`800187E4`. GME plays the song as it is without a jump, so the other sections of these three are missing from its output.
+
+**Start of a voice.** The expression is `3FFF0000`, or 127, until the first `A8` (FF8 `80017264`, FF9 `80059818`, CC `8004E2A4`,
+Vagrant Story `80015F5C`). FF8 `02`, `05`, `19` and CC `46` have voices that play before it.
 
 **Drum mode and patch changes** (`gme-0r4.10`). `A1`, `FE0A` and `FE14` clear the voice's drum flag (mask `E6FFEFF7`),
 so the notes after them are melodic until the next `FE04`. FF8 `0D`, FF9 `53` and CC `0E` rely on it. `FE04` does nothing
@@ -153,6 +162,7 @@ and `gme-8lo.6.5`.
 | Sequences are rejected if the word at header `+0x28` isn't zero | CC `0x14`, `0x15`, `0x28`, `0x46` and 22 of 169 Vagrant Story sequences don't load. The word is a track mask, always a subset of `+0x20` |
 | `CA` (repeat forever) is read as an ordinary jump | 28 Vagrant Story sequences export about 1,000,000 ticks |
 | `FE1F` stops the track; in Vagrant Story it ends the track only if the game has asked for that | 8 Vagrant Story sequences lose notes |
+| `DC 00` keeps the last fixed length instead of turning it off (`gme-8lo.6.2.10`) | Vagrant Story `59`-`5C`: one voice's later notes come 537 ticks too early |
 | `FE19` reads 2 operands instead of 3 | None found: no song in the three games uses it |
 | `FE1A`, `FE1B` have no handler and stop the track | None found |
 | FF8 `FE0B`, `FE0C`, `FE0D`, `FE17`, `FE18` stop the track | None found |
@@ -161,3 +171,6 @@ and `gme-8lo.6.5`.
 
 vgmtrans was right where GME was wrong about transpose, `DC`, `E4`-`E6`, and `FE0E`/`FE0F` in FF8.
 The other SNES repeat rules (`loop_rules` in `akao/*.yaml`) agree.
+
+All 169 Vagrant Story sequences were compared note by note with a build that has most of these fixes (2026-12-26). Apart from
+`DC 00`, the only differences are silent notes, which GME leaves out, and held notes that vgmtrans cuts where a track's export ends.

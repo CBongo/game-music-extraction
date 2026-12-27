@@ -44,6 +44,8 @@ class IREventType(Enum):
     LOOP_COUNTER_RESET = "loop_counter_reset"
     LOOP_MARK = "loop_mark"  # Mark loop point for goto (SD3-style)
     GOTO = "goto"
+    CALL = "call"  # Jump to a subroutine (PSX)
+    RETURN = "return"
     HALT = "halt"
     ENVELOPE = "envelope"
     GAIN = "gain"
@@ -102,7 +104,8 @@ class IREvent:
     def is_loop_event(self) -> bool:
         """Check if this is a loop control event."""
         return self.type in (IREventType.LOOP_START, IREventType.LOOP_END,
-                           IREventType.LOOP_BRANCH, IREventType.LOOP_BREAK, IREventType.LOOP_MARK, IREventType.GOTO)
+                           IREventType.LOOP_BRANCH, IREventType.LOOP_BREAK, IREventType.LOOP_MARK, IREventType.GOTO,
+                           IREventType.CALL, IREventType.RETURN)
 
 
 @dataclass
@@ -443,6 +446,16 @@ def make_goto(offset: int, target_offset: int, operands: Optional[List[int]] = N
         target_offset=target_offset,
         operands=operands or []
     )
+
+
+def make_call(offset: int, target_offset: int, operands: Optional[List[int]] = None) -> IREvent:
+    """Create a subroutine call event."""
+    return IREvent(type=IREventType.CALL, offset=offset, target_offset=target_offset, operands=operands or [])
+
+
+def make_return(offset: int) -> IREvent:
+    """Create an event that goes back to after the latest call."""
+    return IREvent(type=IREventType.RETURN, offset=offset)
 
 
 def make_halt(offset: int, operands: Optional[List[int]] = None) -> IREvent:

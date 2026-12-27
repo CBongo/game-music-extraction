@@ -35,11 +35,11 @@ opcodes:
   0xFE04: {semantic: "percussion_mode_on", params: 0}
   0xFE05: {semantic: "percussion_mode_off", params: 0}         # CC only
   0xFE06: {semantic: "goto", params: 2}
-  0xFE07: {semantic: "conditional_jump", params: 3}
+  0xFE07: {semantic: "conditional_branch", params: 3}
   0xFE08: {semantic: "loop_branch", params: 3}
   0xFE09: {semantic: "loop_break", params: 3}
-  0xFE0E: {semantic: "call_subroutine", params: 2}
-  0xFE0F: {semantic: "return_subroutine", params: 0}
+  0xFE0E: {semantic: "call_sub", params: 2}
+  0xFE0F: {semantic: "return_sub", params: 0}
   0xFE10: {semantic: "set_next_avail_pv", params: 1}
   0xFE11: {semantic: "clear_next_avail_pv", params: 0}
   0xFE12: {semantic: "track_volume_fade", params: 2}      # CC only
@@ -171,7 +171,7 @@ tempo_resolution: 65536   # 16-bit tempo operands (range 0-65535)
 # Default state values
 default_tempo: 255
 default_octave: 4
-default_velocity: 64
+default_velocity: 127  # Expression at the start of a voice (80059818)
 
 # MIDI rendering configuration
 midi_render:

@@ -110,6 +110,10 @@ Paths below that are gitignored exist only on the owner's machine.
   are only a few notes long and may be sound effects.
   They are not on the soundtrack: none of the rips in your PSF collection has them.
 
+- [ ] **Which Vagrant Story pieces are these?** (`gme-bkw`, asked 2026-12-26; as many as you like, ~1 minute each.) 71 of the 169
+  sequences have no title. They are 35 different pieces: the PSF rip lists 16 sequences as "Unknown" and lacks the rest. Play the files in `akao/mid/review/vs/` (gitignored, piano
+  sounds) and name the ones you recognize. Low priority: only the file names depend on it.
+
 - [ ] **Are these SNES songs really in three?** (`gme-9rr.4` P2, asked 2026-12-25.) SNES song data has
   no time signatures. An estimate set these to 3/4, or 6/8 where marked; all others are written in 4/4.
   On PSX songs, which state their metre, it made no wrong call but missed 3 of 22. Choosing between 3/4

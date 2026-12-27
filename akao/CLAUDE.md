@@ -1,6 +1,6 @@
 # AKAO Sound Format
 
-The AKAO extractor in this folder extracts music from PlayStation games (Final Fantasy VII, VIII, IX, Chrono Cross) and Super NES games that share a common sound driver (AKAO).
+The AKAO extractor in this folder extracts music from PlayStation games (Final Fantasy VII, VIII, IX, Chrono Cross, Vagrant Story) and Super NES games that share a common sound driver (AKAO).
 
 ## Specific goals for the AKAO subproject
 - Move from perl scripts to Python to enable more collaboration with other developers
@@ -27,7 +27,7 @@ The extractor is organized into focused modules for maintainability:
 - **akao/extractor.py** - Main orchestrator: ROM/ISO loading, format detection, batch processing
 - **akao/format_base.py** - Base classes: SequenceFormat ABC, GM name tables, MIDI render strategies, shared utilities
 - **akao/format_snes.py** - SNES format handler: SNESUnified class for FF2/3/5, CT, SD3, SoM
-- **akao/format_psx.py** - PSX format handlers: AKAONewStyle for FF8/9 and Chrono Cross, AKAOFF7 for FF7 (both extend AKAOBase)
+- **akao/format_psx.py** - PSX format handlers: AKAONewStyle for FF8/9, Chrono Cross and Vagrant Story, AKAOFF7 for FF7 (both extend AKAOBase)
 - **akao/ir_events.py** - Intermediate representation event definitions
 - **akao/output_generators.py** - MIDI and text output generators
 - **akao/musicxml_generator.py** - MusicXML scores: quantizing, ties, rests, tuplets, clefs, estimated keys
@@ -100,6 +100,7 @@ The AKAO extractor uses a two-pass architecture:
 - **Keys in scores**: estimated by `estimate_key()`; `key: "D major"` on a song in the YAML file replaces the estimate
 - **Repeats in scores**: MusicXML writes intro + one loop with repeat barlines when all voices repeat
   together (`find_repeat()`), otherwise intro + 2 loops. MIDI always has intro + 2 loops
+- **Jumps set by the game** (PSX `FE07`): never taken. Vagrant Story `05`, `11` and `1D` have sections that are only reached that way
 
 ## Loop Analysis
 
