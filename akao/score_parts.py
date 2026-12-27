@@ -5,20 +5,28 @@ The games' voices are channels of the sound chip, and one voice can play several
 instrument as many parts as it has notes at the same time, and puts those of a piano or guitar together again as chords.
 """
 
+from bisect import bisect_left
 from collections import defaultdict
 from dataclasses import dataclass, field, replace
 from heapq import heappop, heappush
-from itertools import groupby
+from itertools import groupby, product
 from statistics import mean, median
 from typing import Dict, List, NamedTuple, Optional, Set, Tuple
 
 from format_base import GM_INSTRUMENTS
 
+QUARTER = 96  # MIDI ticks per quarter note; also the MusicXML divisions value
 SHIFT = 8  # Echo voices and some loops run up to this many ticks late
 
 TWO_STAVES = {*range(1, 9), *range(16, 21), 46}  # Pianos, harpsichord, clavi, celesta, organs, harp
 GUITARS = range(24, 32)
 GUITAR_NOTES, GUITAR_SPAN = 6, 28  # Most notes in a chord, and semitones between its lowest and highest
+# GM program -> direction for notes cut at the next one: by pedal, or with the fingers if there is none
+RING = {**dict.fromkeys((*range(1, 6), 8), 'con pedale'), **dict.fromkeys((6, 7, *range(16, 21)), 'legatissimo'),
+        **dict.fromkeys(GUITARS, 'let ring'), 46: 'l.v.'}
+SECOND_VOICE, CROSSED_VOICES = 1.0, 0.5  # Cost of a bar with two voices, and with the higher one below, in quarter notes cut
+RINGING, MOST_RINGING = 0.25, 0.75  # Cost of cutting notes that ring, compared with held ones, and its limit: they alone need no second voice
+RINGING_NOTES = 3  # As many cut notes within a whole note get the direction
 SAME_RHYTHM = 0.6  # Guitar lines have one rhythm if this part of the shorter one's notes start together
 
 # GM program -> semitones from the written to the sounding note, and sharps added to the key signature
@@ -54,7 +62,7 @@ class Span(NamedTuple):
     pitch: int
     levels: Tuple[int, int]  # Volume (0-127) at the start and end
     slurred: bool = False  # Into the next note
-    voice: int = 0  # The game's voice
+    voice: int = 0  # The game's voice, or the line of a player who has several
     program: int = 0  # GM program; 0 if the instrument has no name yet
     instrument: str = ''  # The game's own number, as text
 
@@ -69,6 +77,9 @@ class ScoreNote:
     slurred: bool = False  # Played legato into the next note
     staccato: bool = False
     accent: bool = False
+    line: int = 0  # Of the player, see divide()
+    held: bool = False  # Outlasts other notes on the staff
+    ringing: bool = False  # Cut at the next note, but held into it by the game
     slur: str = ''  # 'start' or 'stop' if a written slur begins or ends here
 
 
@@ -93,6 +104,7 @@ class Part:
     abbreviation: str = ''
     transposition: Tuple[int, int] = (0, 0)  # As in TRANSPOSITIONS
     clef: Optional[Tuple[str, str, int]] = None  # If it doesn't depend on the notes
+    ring: str = ''  # Direction for notes held into the next. If set, a staff has two voices at most
     lower: Optional['Part'] = None  # Lower staff of a keyboard instrument; its marks are on the upper one
 
     @property
@@ -122,6 +134,8 @@ def arrange_parts(parts: List[Part], bars: List[int]) -> List[Part]:
     for (program, number), spans in sorted(instruments.items()):
         name = GM_INSTRUMENTS[program] if program else f"Instrument {number}"
         lines = divide(spans)
+        if program in RING:
+            lines = [[note._replace(voice=idx) for note in line] for idx, line in enumerate(lines)]
         if program in TWO_STAVES and len(lines) > 1:
             players = [keyboard_staves(lines, bars)]
         else:
@@ -131,6 +145,7 @@ def arrange_parts(parts: List[Part], bars: List[int]) -> List[Part]:
             for staff in player.staves:
                 staff.name, staff.program = name + suffix, program
                 staff.abbreviation = abbreviate(name) + suffix
+                staff.ring = RING.get(program, '')
                 staff.transposition = TRANSPOSITIONS.get(program, (0, 0))
                 if program in TRANSPOSITIONS and program not in BASSES and len(player.staves) == 1:
                     staff.clef = ('G', '2', 0)
@@ -244,3 +259,87 @@ def playable_chords(notes: List[Span]) -> bool:
         if len(pitches) > GUITAR_NOTES or max(pitches) - min(pitches) > GUITAR_SPAN:
             return False
     return True
+
+
+def two_voices(notes: List[ScoreNote], bars: List[int]) -> List[List[ScoreNote]]:
+    """Write the lines of a staff as at most two voices, cutting notes that ring into the next one.
+
+    Each bar of a line goes into one voice. Of all ways to do that, take the one that costs least: sound that is cut off, and
+    the second voice, which makes a bar harder to read.
+
+    Args:
+        notes: Notes of all lines, sorted by start and end
+        bars: Start of each bar
+
+    Returns:
+        One or two voices, the upper one first
+    """
+    starts = [note.start for note in notes]
+    longest = max((note.end - note.start for note in notes), default=0)
+    for note in notes:
+        # A bass below a melody outlasts notes that began with it or later. Notes of an arpeggio end in the order they
+        # began, except where the game needs a voice again: such a note begins while another rings.
+        earlier = notes[bisect_left(starts, note.start - longest):bisect_left(starts, note.start)]
+        note.held = (any(other.end < note.end for other in notes[bisect_left(starts, note.start):bisect_left(starts, note.end)])
+                     and not any(note.start < other.end < note.end for other in earlier))
+
+    voices: Tuple[List[ScoreNote], List[ScoreNote]] = ([], [])
+    for bar, following in zip(bars, [*bars[1:], None]):
+        lines: Dict[int, List[ScoreNote]] = defaultdict(list)
+        for note in notes[bisect_left(starts, bar):bisect_left(starts, following) if following is not None else None]:
+            lines[note.line].append(note)
+        best = None
+        for choice in product((0, 1), repeat=len(lines)):
+            layers = [sorted((note for line, layer in zip(lines.values(), choice) if layer == number for note in line),
+                             key=lambda note: note.start) for number in (0, 1)]
+            cost = SECOND_VOICE if layers[1] else 0.0
+            if all(layers) and mean(n.pitches[0] for n in layers[0]) < mean(n.pitches[0] for n in layers[1]):
+                cost += CROSSED_VOICES
+            cost += sum(cutting_cost(voice[-1:] + layer) for voice, layer in zip(voices, layers))
+            if best is None or cost < best[0]:
+                best = cost, layers
+        assert best is not None
+        for voice, layer in zip(voices, best[1]):
+            for start, group in groupby(layer, lambda note: note.start):
+                together = list(group)
+                chord = max(together, key=lambda note: note.end)
+                chord.pitches = sorted({note.pitches[0] for note in together})
+                chord.levels = max(note.levels[0] for note in together), max(note.levels[1] for note in together)
+                if voice:
+                    cut(voice[-1], start)
+                voice.append(chord)
+    return [voice for voice in voices if voice]
+
+
+def cutting_cost(notes: List[ScoreNote]) -> float:
+    """What is lost, in quarter notes, by writing notes (sorted by start) as one voice. Ringing notes lose little."""
+    held = ringing = 0.0
+    following = None
+    for _, group in groupby(reversed(notes), lambda note: note.start):
+        chord = list(group)
+        end = max(note.end for note in chord)
+        if following is not None:
+            end = min(end, following)
+        for note in chord:
+            if note.held or note.end < end:
+                held += abs(note.end - end)
+            else:
+                ringing += note.end - end
+        following = chord[0].start
+    return held / QUARTER + min(MOST_RINGING, RINGING * ringing / QUARTER)
+
+
+def cut(note: ScoreNote, end: int):
+    """End a note at the next one if it lasts longer, in place."""
+    if note.end > end:
+        first, last = note.levels
+        note.levels = first, round(first + (last - first) * (end - note.start) / (note.end - note.start))
+        note.end, note.ringing, note.slurred = end, True, False
+
+
+def mark_ringing(part: Part):
+    """Write the direction for notes held into the next where the first passage of them begins."""
+    times = sorted({note.start for staff in part.staves for voice in staff.voices for note in voice if note.ringing})
+    first = next((a for a, b in zip(times, times[RINGING_NOTES - 1:]) if b - a <= QUARTER * 4), None)
+    if first is not None:
+        part.marks.append(Mark(first, 3, 'words', part.ring))

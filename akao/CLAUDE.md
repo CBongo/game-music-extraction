@@ -102,6 +102,8 @@ The AKAO extractor uses a two-pass architecture:
 - **Parts for players** (`--patch-based-tracks`): `arrange_parts()` gives each instrument as many parts as it has notes at the same time.
   Pianos, organs and harps become one part on two staves; guitar lines are joined if one player can reach them. Transposing instruments are written
   in their own key. One MusicXML file is both conductor score and parts: MuseScore makes a part per instrument when it opens it (Parts button).
+  On the staves of these instruments `two_voices()` cuts notes that ring into the next one, and `RING` holds the direction that says so ("con
+  pedale", "let ring", "l.v.", "legatissimo"). A note that outlasts later ones, such as a bass below a melody, keeps its length.
   GM program 0 means that nobody has named the sample, so those are split by the game's number ("Instrument 0A") and never joined
 - **Repeats in scores**: MusicXML writes intro + one loop with repeat barlines when all voices repeat
   together (`find_repeat()`), otherwise intro + 2 loops. MIDI always has intro + 2 loops

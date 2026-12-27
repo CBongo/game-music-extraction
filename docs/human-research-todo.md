@@ -63,11 +63,11 @@ Paths below that are gitignored exist only on the owner's machine.
   - Slurs: see FF6 "Setzer".
 
 - [ ] **Are the parts per instrument a good start for editing?** (`gme-9rr.32`, asked 2026-12-27; ~15 minutes.) Open the MusicXML files in
-  `akao/xml/review/2026-12-27-parts/` (gitignored) in MuseScore; the Parts button lists a part for each player.
+  `akao/xml/review/2026-12-27-ringing/` (gitignored) in MuseScore; the Parts button lists a part for each player.
   - SoM "Tell a Strange Tale": would you play from the Flute 1 and Electric Piano parts?
-  - Piano and guitar notes keep their full length, which can need two or three voices on a staff (Mario World "SMWorld 2", FF6 "Terra"
-    guitars). Would you rather have them cut at the next note, as an arpeggio that rings on (`gme-9rr.34`)?
-  - Some parts have only a few notes, because a third or fourth note sounds just once. Leave them out, or keep them for you to decide?
+  - Notes that ring are now cut at the next one, with a direction by instrument (`gme-9rr.34`): "con pedale" for pianos and celesta, "let ring" for
+    guitars, "l.v." for harp, "legatissimo" for organ and harpsichord. See FF6 "Prelude", "Spinach Rag" and "Dancing Mad 1", CT "Secret of
+    the Forest". Are these the words you would write? They are in `RING` in `akao/score_parts.py`.
   - Trumpets, clarinets, saxes and horns are written in their own key; the Concert Pitch button switches that. Right for you?
 
 - [ ] **Do the scores of the other SNES games look right?** (`gme-9rr`, asked 2026-12-27; ~10 minutes.) Six PDFs are in
@@ -232,3 +232,4 @@ Tell an agent when that happens, or when a maintainer comments.
 | What should happen to vgmtrans PR #914? | Closed without merging on 2026-12-26. `vgmtrans-shell` already exports a lone AKAO sequence (`sequence export <index> <path>`), so do not propose that change again. | `gme-4tn` |
 | Are the small vgmtrans pull requests open? | Ten of twelve, since 2026-12-26: [984](https://github.com/vgmtrans/vgmtrans/pull/984) to 993, in this order: `gme-8lo.6.2.1`, `gme-8lo.6.2.2`, `gme-8lo.6.2.4`, `gme-8lo.6.2.5`, `gme-1in`, `gme-8lo.6.2.7`, `gme-8lo.6.4`, `gme-8lo.6.5`, `gme-8lo.6.3`, `gme-8lo.6.6`. | `gme-8lo.6.2` |
 | Are the scores something you could put on a music stand? | Mostly (2026-12-26): repeats and rhythm notation are good. To fix: octaves that look one too low (`gme-9rr.25`), a bass 8 clef for low bass lines (`gme-9rr.26`), staccato dots (`gme-9rr.27`), and D major for SoM `0D` (`gme-9rr.28`). Do not change FF6 `06` Terra to A-flat minor; G-sharp minor stays | `gme-9rr` |
+| Should piano and guitar notes be cut at the next note, and small parts be left out? | Cut them, with a direction that they linger (2026-12-27). The words depend on the instrument, because "legato" was not precise enough. Keep parts with only a few notes: dropping them is the arranger's choice. The two uses of the scores are in `README.md`. | `gme-9rr.34` |

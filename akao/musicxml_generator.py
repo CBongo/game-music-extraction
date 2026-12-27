@@ -18,9 +18,7 @@ from typing import Dict, List, Optional, Set, Tuple
 
 from format_base import GM_DRUMS, GM_INSTRUMENTS, merge_tempos
 from output_generators import time_signatures
-from score_parts import SHIFT, Mark, Part, ScoreNote, Span, arrange_parts
-
-QUARTER = 96  # MIDI ticks per quarter note; also the MusicXML divisions value
+from score_parts import QUARTER, SHIFT, Mark, Part, ScoreNote, Span, arrange_parts, mark_ringing, two_voices
 
 # Plain note values in ticks, and the same values inside a 3:2 tuplet
 TYPES = {384: 'whole', 192: 'half', 96: 'quarter', 48: 'eighth', 24: '16th', 12: '32nd', 6: '64th', 3: '128th'}
@@ -202,8 +200,16 @@ def quantize(part: Part, measures: List[Measure]) -> int:
     def cell_of(time: int) -> int:
         return starts[bisect_right(starts, time) - 1]
 
+    onsets = sorted(span.start for span in part.notes)
+
+    def rings(start: int, end: int) -> bool:
+        """Whether a note sounds into a later one, which may cut it."""
+        following = bisect_right(onsets, start + SHIFT)
+        return bool(part.ring) and following < len(onsets) and onsets[following] < end - SHIFT
+
     for start, end, *_ in part.notes:
-        for time in (start,) if part.percussion else (start, end):
+        # The end of a ringing note says nothing about the rhythm
+        for time in (start,) if part.percussion or rings(start, end) else (start, end):
             if time < final:
                 cells[cell_of(time)].append(time - cell_of(time))
     grids = {start: choose_grid(points, lengths[start]) for start, points in cells.items()}
@@ -215,7 +221,7 @@ def quantize(part: Part, measures: List[Measure]) -> int:
         step, _, shift = grids[start]
         return start + max(0, int((time - start - shift) / step + 0.5) * step)
 
-    chords: Dict[Tuple[int, int], List[Span]] = defaultdict(list)
+    chords: Dict[Tuple[int, ...], List[Span]] = defaultdict(list)
     dropped = 0
     if part.percussion:
         # One voice: a drum lasts to the next hit or beat, however long the game holds it
@@ -230,18 +236,27 @@ def quantize(part: Part, measures: List[Measure]) -> int:
         first, last = snap(span.start), snap(span.end)
         if first == final:
             continue  # Early first note of the next loop, already written at the repeat
+        if last <= first and rings(span.start, span.end):
+            last = first + grids[cell_of(first)][0]  # Strummed: the next note is in the same chord
         if last <= first:
             dropped += 1
             continue
-        chords[(first, last)].append(span)
+        chords[(first, last, span.voice) if part.ring else (first, last)].append(span)
 
-    for (start, end), spans in sorted(chords.items()):
+    notes: List[ScoreNote] = []
+    for (start, end, *line), spans in sorted(chords.items()):
         note = ScoreNote(start, end, sorted({span.pitch for span in spans}),
                          (max(span.levels[0] for span in spans), max(span.levels[1] for span in spans)),
-                         any(span.slurred for span in spans))
+                         any(span.slurred for span in spans), line=line[0] if line else 0)
         dropped += len(spans) - len(note.pitches)
+        notes.append(note)
+    if part.ring:
+        part.voices = two_voices(notes, [measure.start for measure in measures])
+        dropped += len(notes) - sum(len(note.pitches) for voice in part.voices for note in voice)
+        notes = []
+    for note in notes:
         for voice in part.voices:
-            if voice[-1].end <= start:
+            if voice[-1].end <= note.start:
                 voice.append(note)
                 break
         else:
@@ -671,6 +686,8 @@ class MusicXmlGenerator:
         for part in parts:
             whole = replace(part, voices=[voice for staff in part.staves for voice in staff.voices])  # Shares the marks
             mark_slurs(whole)
+            if part.ring:
+                mark_ringing(part)
             mark_dynamics(whole, forte, repeat_start)
             part.marks.sort()
 

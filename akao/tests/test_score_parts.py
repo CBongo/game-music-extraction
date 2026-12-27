@@ -5,7 +5,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from score_parts import SHIFT, Part, Span, arrange_parts, divide  # noqa: E402
+from score_parts import SHIFT, Part, ScoreNote, Span, arrange_parts, divide, two_voices  # noqa: E402
 
 
 def note(start, end, pitch, voice=0, program=73, instrument='00'):
@@ -52,6 +52,31 @@ class ScorePartsTest(unittest.TestCase):
     def test_guitar_chords_need_a_reachable_span(self):
         self.assertEqual(len(self.names([note(0, 96, p, p, 25) for p in (52, 59, 64)])), 1)
         self.assertEqual(len(self.names([note(0, 96, p, p, 25) for p in (40, 80)])), 2)
+
+    def voices(self, *lines):
+        """Write lines of (start, end, pitch), in one bar, as voices of (start, end, pitches)."""
+        notes = [ScoreNote(start, end, [pitch], line=idx) for idx, line in enumerate(lines) for start, end, pitch in line]
+        written = two_voices(sorted(notes, key=lambda n: (n.start, n.end)), [0])
+        return [[(n.start, n.end, n.pitches) for n in voice] for voice in written]
+
+    def test_arpeggio_is_one_voice(self):
+        lines = [[(i * 48, i * 48 + 144, 60 + i)] for i in range(5)]
+        self.assertEqual(self.voices(*lines), [[(i * 48, i * 48 + (48 if i < 4 else 144), [60 + i]) for i in range(5)]])
+
+    def test_held_bass_keeps_its_length(self):
+        melody = [(t, t + 96, 72) for t in range(0, 384, 96)]
+        self.assertEqual(self.voices([(0, 384, 40)], melody), [[(s, e, [p]) for s, e, p in melody], [(0, 384, [40])]])
+
+    def test_two_voices_at_most_and_every_pitch_kept(self):
+        rng = random.Random(2)
+        for _ in range(100):
+            lines = [[(s, s + rng.choice((48, 96)), 40 + i * 5) for s in range(0, 384, 96) if rng.random() < 0.7] for i in range(5)]
+            voices = self.voices(*lines)
+            self.assertLessEqual(len(voices), 2)
+            self.assertEqual(sorted((s, p) for voice in voices for s, _, pitches in voice for p in pitches),
+                             sorted((s, p) for line in lines for s, _, p in line))
+            for voice in voices:
+                self.assertTrue(all(a[1] <= b[0] for a, b in zip(voice, voice[1:])))
 
 
 if __name__ == '__main__':
