@@ -72,13 +72,15 @@ Paths below that are gitignored exist only on the owner's machine.
     Right in "Spinach Rag" (left hand in treble clef) and "Dancing Mad 1" (from bar 11)? Known: Mario World "SMWorld 2" bar 5 is
     too wide for the right hand.
   - Strummed chords have a strum sign, and from the fifth in a row "simile" (`gme-9rr.38`): FF6 "Terra" and "Shadow". Right for you?
+  - Voices that only imitate an echo are left out, and the part says "with echo", or "no echo" where a long passage has none (`gme-9rr.40`): FF4
+    "Prelude", CT "Memories of Green". Right for you?
   - Trumpets, clarinets, saxes and horns are written in their own key; the Concert Pitch button switches that. Right for you?
 
 - [ ] **Are these samples a piano?** (`gme-9rr.35`, asked 2026-12-27; ~5 minutes.) The community sheet says that these games have a piano, but not
   which sample it is. Listen in the game; a real piano gets a part on two staves, and the right sound in our MIDI files.
   - Secret of Mana `10`: "Color of the Summer Sky", "Where the Wind Ends", "Give Love its Rightful Time" (used in over 18 songs).
-  - Seiken Densetsu 3 `2C`: "Legend", "Return to Forever"; `14`: "Electric Talk", "Hope Isolation Pray"; `15` (low): "Rolling Cradle", "Black Soup".
-  - Named from the sheet by an agent, tell us if one sounds wrong: Chrono Trigger `13` ("Memories of Green") and `14` ("Kingdom Trial"), SD3 `2D` ("Fable").
+  - Seiken Densetsu 3 `2C`: "Legend", "Return to Forever"; `14`: "Electric Talk", "Hope Isolation Pray".
+  - Named from the sheet by an agent, tell us if one sounds wrong: Chrono Trigger `13` ("Memories of Green") and `14` ("Kingdom Trial"), SD3 `2D` ("Fable") and `15` ("Rolling Cradle").
 
 - [ ] **Do the scores of the other SNES games look right?** (`gme-9rr`, asked 2026-12-27; ~10 minutes.) Six PDFs are in
   `akao/xml/review/2026-12-27-snes/` (gitignored): F-Zero "Mute City", Mario World "Water" and "SMWorld 2", Lemmings "Lemming1", Gradius III
@@ -98,12 +100,13 @@ Paths below that are gitignored exist only on the owner's machine.
   - **Why it matters:** the games don't name their samples, and automatic guessing was wrong most of the
     time (`docs/akao-psx-instruments.md`). Named voices get the right sound and a name in the score.
 
-- [ ] **What instruments are these Chrono Trigger samples?** (`gme-0r4.12` P3, asked 2026-12-26; ~10 minutes.) **Better wait:** an agent can name
-  many of them from the community sheet first (`gme-9rr.39`). Open
+- [ ] **What instruments are these Chrono Trigger samples?** (`gme-0r4.12` P3, asked 2026-12-26; ~10 minutes.) Most are named now, from the
+  community sheet (`gme-9rr.39`). On the page, label only `36` ("Rhythm of Wind, Sky, and Earth"; conga loop or rim?), `3B` ("Presentiment"; ticking clock?),
+  `30` ("Confusing Melody"; laughing baby?), `29` ("Ruined World"), `28` (bell?) and the sounds with low numbers. Skip the others. Open
   `akao/mid/review/instruments_ct.html` (gitignored). For each of 20 samples it plays one note, the voice alone, and the same six
   seconds with the band, all recorded from the game. Pick the closest General MIDI instrument or drum, "No instrument" for a sound
   effect, or leave "?". Press Save, and tell an agent where `ct_labels.json` is.
-  - **Short on time?** `13` (6,683 notes), `33`, `37`, `1E`, `35` and `26` cover 87% of the notes.
+  - **Short on time?** `36` (264 notes) and `3B` matter most; the others are mostly sound effects.
   - **Why it matters:** nobody has named these samples, so they play as piano and the scores call them piano.
 
 - [ ] **Do these organs and guitars sound an octave too high in our files?** (`gme-0r4.9.3`, asked 2026-12-25; ~5 minutes for the first.)

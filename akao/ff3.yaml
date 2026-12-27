@@ -169,6 +169,7 @@ pitch_table:
 # Patch mapping: instrument_id -> General MIDI patch
 # Negative values indicate percussion (GM drum key number)
 # Without gm_patch, nobody has named the sample yet: it plays as piano, and scores give its number
+# Instruments checked against the community sheet "Final Fantasy Sound Sources (Detailed)", which goes by sample number
 patch_map:
   0x00: {transpose: 0}
   0x01: {gm_patch: 24, transpose: 0, name: "Acoustic Guitar (nylon)"}
@@ -182,7 +183,7 @@ patch_map:
   0x09: {gm_patch: 80, transpose: 0, name: "Square Lead"}
   0x0A: {gm_patch: 68, transpose: 0, name: "Oboe"}
   0x0B: {gm_patch: 17, transpose: -1, name: "Drawbar Organ"}
-  0x0C: {gm_patch: 0, transpose: 0, name: "Acoustic Grand Piano"}  # 0C and 31 from "Final Fantasy Sound Sources (Detailed)"
+  0x0C: {gm_patch: 0, transpose: 0, name: "Acoustic Grand Piano"}
   0x0D: {gm_patch: 48, transpose: 0, name: "String Ensemble 1"}
   0x0E: {gm_patch: 56, transpose: -1, name: "Trumpet"}
   0x0F: {gm_patch: -42, transpose: 0, name: "Closed Hi-Hat"}  # Percussion
@@ -198,11 +199,11 @@ patch_map:
   0x19: {gm_patch: 45, transpose: 1, name: "Pizzicato Strings"}
   0x1A: {gm_patch: 58, transpose: -2, name: "Trombone"}
   0x1B: {gm_patch: 46, transpose: 0, name: "Orchestral Harp"}
-  0x1C: {gm_patch: 34, transpose: -2, name: "Electric Bass (pick)"}
-  0x1D: {gm_patch: 27, transpose: -1, name: "Electric Guitar (clean)"}
+  0x1C: {gm_patch: 38, transpose: -2, name: "Synth Bass 1"}  # Moog bass
+  0x1D: {gm_patch: 27, transpose: -1, name: "Electric Guitar (clean)"}  # Bouzouki; not 25 like in FF5, which is sample 32
   0x1E: {gm_patch: 30, transpose: 0, name: "Distortion Guitar"}
   0x1F: {gm_patch: 78, transpose: 1, name: "Whistle"}
-  0x20: {gm_patch: 11, transpose: 0, name: "Vibraphone"}
+  0x20: {gm_patch: 9, transpose: 0, name: "Glockenspiel"}
   0x21: {gm_patch: -38, transpose: 0, name: "Acoustic Snare"}  # Percussion
   0x22: {gm_patch: -35, transpose: 0, name: "Acoustic Bass Drum"}  # Percussion
   0x23: {gm_patch: -56, transpose: 0, name: "Cowbell"}  # Percussion
@@ -223,8 +224,8 @@ patch_map:
   0x32: {gm_patch: 25, transpose: 0, name: "Acoustic Guitar (steel)"}
   0x33: {gm_patch: 109, transpose: 0, name: "Bagpipe"}
   0x34: {gm_patch: 77, transpose: 1, name: "Shakuhachi"}
-  0x35: {gm_patch: 64, transpose: -1, name: "Soprano Sax"}
-  0x36: {gm_patch: 64, transpose: 0, name: "Soprano Sax"}
+  0x35: {gm_patch: 79, transpose: -1, name: "Ocarina"}
+  0x36: {gm_patch: 76, transpose: 0, name: "Blown Bottle"}  # Blown bottle?
   0x37: {gm_patch: -53, transpose: 0, name: "Ride Bell"}  # Percussion
   0x38: {gm_patch: 52, transpose: -1, name: "Choir Aahs"}
   0x39: {gm_patch: 52, transpose: -2, name: "Choir Aahs"}
@@ -232,7 +233,7 @@ patch_map:
   0x3B: {gm_patch: 19, transpose: 0, name: "Church Organ"}
   0x3C: {gm_patch: -65, transpose: 0, name: "Timbale"}  # Percussion
   0x3D: {gm_patch: -66, transpose: 0, name: "Low Timbale"}  # Percussion
-  0x3E: {gm_patch: 13, transpose: 0, name: "Xylophone"}
+  0x3E: {gm_patch: 12, transpose: 0, name: "Marimba"}
   0x3F: {transpose: 0}
   0x40: {transpose: 0}
   0x41: {transpose: 0}

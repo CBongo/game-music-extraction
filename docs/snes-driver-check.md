@@ -93,7 +93,8 @@ now follow it:
 - One that sounds lower is moved if the odd harmonics of the lower note have at least 30% of the power. Below that it is left, because an
   organ with a quiet low pipe, or a guitar chord, also repeats an octave below the note you would write: FF5 `08`, FF6 `25`, `1E`, `3B`, CT
   `16`, SoM `14`, and FF2 `05` after moving it down two octaves. FF5 `1D` is right at the limit and was left too.
-- Timpani, toms and other sounds without clear harmonics are left.
+- Timpani, toms and other sounds without clear harmonics are left. CT `33` and FF5 `15` and `1A` gave no reading because they are three octaves (`1A`: two)
+  lower than written; they were set from the wave length of the sample (`gme-9rr.42`). FF5 `1A` is a chord of root and fifth, and the root is written.
 
 The samples must come from SPC files made by `tools/snes_make_spc.py`. The game's loader keeps samples of the previous song, so a file
 saved while playing can hold them in another order than the traces have. The first measurement used such files; measured again with our

@@ -155,19 +155,20 @@ pitch_table:
 # Patch mapping: SNES instrument -> General MIDI patch
 # Negative values indicate percussion (GM drum key number)
 # Without gm_patch, nobody has named the sample yet: it plays as piano, and scores give its number
+# Instruments checked against the community sheet "Final Fantasy Sound Sources (Detailed)", which goes by sample number
 patch_map:
   0x00: {transpose: 0}
   0x01: {gm_patch: 48, transpose: 1, name: "String Ensemble 1"}
-  0x02: {gm_patch: 0, transpose: 1, name: "Acoustic Grand Piano"}  # High; 02-04 from "Final Fantasy Sound Sources (Detailed)"
+  0x02: {gm_patch: 0, transpose: 1, name: "Acoustic Grand Piano"}  # High
   0x03: {gm_patch: 0, transpose: -1, name: "Acoustic Grand Piano"}  # Low
   0x04: {gm_patch: 46, transpose: 1, name: "Orchestral Harp"}
   0x05: {gm_patch: 19, transpose: 0, name: "Church Organ"}
   0x06: {gm_patch: 56, transpose: 0, name: "Trumpet"}
   0x07: {gm_patch: 73, transpose: 1, name: "Piccolo"}
-  0x08: {gm_patch: 13, transpose: 0, name: "Xylophone"}
-  0x09: {gm_patch: 34, transpose: -2, name: "Electric Bass (finger)"}
+  0x08: {gm_patch: 12, transpose: 0, name: "Marimba"}
+  0x09: {gm_patch: 33, transpose: -2, name: "Electric Bass (finger)"}
   0x0A: {gm_patch: 47, transpose: -1, name: "Timpani"}
-  0x0B: {gm_patch: 43, transpose: -1, name: "Contrabass"}
+  0x0B: {gm_patch: 4, transpose: -1, name: "Electric Piano 1"}
   0x0C: {gm_patch: -40, transpose: 0, name: "Snare Drum"}        # Percussion
   0x0D: {gm_patch: -36, transpose: 0, name: "Bass Drum"}         # Percussion
   0x0E: {gm_patch: -38, transpose: 0, name: "Acoustic Snare"}    # Percussion
@@ -176,8 +177,8 @@ patch_map:
   0x11: {gm_patch: -42, transpose: 0, name: "Closed Hi-Hat"}     # Percussion
   0x12: {gm_patch: 113, transpose: 0, name: "Agogo"}
   0x13: {gm_patch: -69, transpose: 0, name: "Cabasa"}            # Percussion
-  0x14: {gm_patch: 85, transpose: 1, name: "Lead 6 (voice)"}
-  0x15: {gm_patch: 117, transpose: 1, name: "Melodic Tom"}
+  0x14: {gm_patch: -78, transpose: 0, name: "Mute Cuica"}
+  0x15: {gm_patch: -65, transpose: 0, name: "High Timbale"}
   0x16: {gm_patch: -72, transpose: 0, name: "Long Whistle"}      # Percussion
 
 # Song list

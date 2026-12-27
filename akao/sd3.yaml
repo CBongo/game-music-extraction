@@ -212,7 +212,7 @@ patch_map:
   0x12: {gm_patch: -36, transpose: 0, name: "Bass Drum"}
   0x13: {gm_patch: -44, transpose: 0, name: "Pedal Hi-Hat"}
   0x14: {transpose: 1}
-  0x15: {transpose: -2}
+  0x15: {gm_patch: 0, transpose: -2, name: "Acoustic Grand Piano"}  # GRAND PF #2
   0x16: {gm_patch: 4, transpose: 2, name: "Electric Piano 1"}
   0x17: {gm_patch: 73, transpose: 1, name: "Piccolo"}
   0x18: {transpose: 1}

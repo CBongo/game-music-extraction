@@ -180,6 +180,7 @@ pitch_table:
 # Negative values indicate percussion (GM drum key number)
 # From ctmus.pl lines 44-52
 # Without gm_patch, nobody has named the sample yet: it plays as piano, and scores give its number
+# Instruments checked against the community sheet "NEWER VGM Sound Sources": the songs it lists for an instrument are those that use the sample
 patch_map:
   0x00: {transpose: 0}
   0x01: {gm_patch: -39, transpose: 0, name: "Hand Clap"}
@@ -198,46 +199,46 @@ patch_map:
   0x0E: {gm_patch: -63, transpose: 0, name: "Open Hi Conga"}
   0x0F: {gm_patch: -76, transpose: 0, name: "High Wood Block"}
   0x10: {gm_patch: -64, transpose: 0, name: "Low Conga"}
-  0x11: {transpose: -1}
+  0x11: {gm_patch: 28, transpose: -1, name: "Electric Guitar (muted)"}  # Guitar mutes
   0x12: {gm_patch: 66, transpose: -1, name: "Tenor Sax"}
-  0x13: {gm_patch: 0, transpose: 2, name: "Acoustic Grand Piano"}  # Steinway Grand C5: the songs that "NEWER VGM Sound Sources" lists for it
-  0x14: {gm_patch: 0, transpose: -1, name: "Acoustic Grand Piano"}  # 9ft Grand C#1, likewise
+  0x13: {gm_patch: 0, transpose: 2, name: "Acoustic Grand Piano"}  # Steinway
+  0x14: {gm_patch: 0, transpose: -1, name: "Acoustic Grand Piano"}
   0x15: {gm_patch: 45, transpose: 1, name: "Pizzicato Strings"}
   0x16: {gm_patch: 19, transpose: 0, name: "Church Organ"}
-  0x17: {gm_patch: 73, transpose: 1, name: "Piccolo"}
-  0x18: {gm_patch: 4, transpose: 1, name: "Electric Piano 1"}
+  0x17: {gm_patch: 72, transpose: 1, name: "Piccolo"}
+  0x18: {gm_patch: 46, transpose: 1, name: "Orchestral Harp"}
   0x19: {gm_patch: 33, transpose: -2, name: "Acoustic Bass"}
   0x1A: {gm_patch: 32, transpose: -2, name: "Acoustic Bass"}
   0x1B: {gm_patch: 54, transpose: 0, name: "Synth Voice"}
-  0x1C: {gm_patch: 5, transpose: 0, name: "Electric Piano 2"}
+  0x1C: {gm_patch: 25, transpose: 0, name: "Acoustic Guitar (steel)"}  # 12-string guitar
   0x1D: {gm_patch: 21, transpose: 0, name: "Accordion"}
-  0x1E: {transpose: -1}
+  0x1E: {gm_patch: 29, transpose: -1, name: "Overdriven Guitar"}  # Fender Strat, dirty
   0x1F: {gm_patch: -69, transpose: 0, name: "Cabasa"}
   0x20: {gm_patch: -51, transpose: 0, name: "Ride Cymbal 1"}
-  0x21: {gm_patch: 10, transpose: 1, name: "Glockenspiel"}
-  0x22: {transpose: 2}
-  0x23: {transpose: 0}
+  0x21: {gm_patch: 10, transpose: 1, name: "Music Box"}
+  0x22: {gm_patch: 68, transpose: 2, name: "Oboe"}
+  0x23: {gm_patch: 89, transpose: 0, name: "Pad 2 (warm)"}  # Soft synth pad
   0x24: {gm_patch: 56, transpose: 0, name: "Trumpet"}
   0x25: {gm_patch: -38, transpose: 0, name: "Acoustic Snare"}
-  0x26: {transpose: 0}
+  0x26: {gm_patch: 60, transpose: 0, name: "French Horn"}
   0x27: {gm_patch: -49, transpose: 0, name: "Crash Cymbal 1"}
   0x28: {transpose: 0}
   0x29: {transpose: 0}
   0x2A: {transpose: 0}
-  0x2B: {gm_patch: 13, transpose: 1, name: "Xylophone"}
+  0x2B: {gm_patch: 12, transpose: 1, name: "Marimba"}
   0x2C: {gm_patch: 48, transpose: 1, name: "String Ensemble 1"}
   0x2D: {gm_patch: 11, transpose: 1, name: "Vibraphone"}
   0x2E: {transpose: 0}
-  0x2F: {gm_patch: 7, transpose: -1, name: "Harpsichord"}
+  0x2F: {gm_patch: 104, transpose: -1, name: "Sitar"}
   0x30: {transpose: 0}
-  0x31: {transpose: 0}
+  0x31: {gm_patch: -74, transpose: 0, name: "Long Guiro"}
   0x32: {gm_patch: 75, transpose: 1, name: "Pan Flute"}
-  0x33: {transpose: 0}
+  0x33: {gm_patch: 35, transpose: -3, name: "Fretless Bass"}
   0x34: {gm_patch: 17, transpose: 0, name: "Percussive Organ"}
-  0x35: {transpose: 2}
+  0x35: {gm_patch: 88, transpose: 2, name: "Pad 1 (new age)"}  # Fanta Bell
   0x36: {transpose: 0}
-  0x37: {transpose: 0}
-  0x38: {gm_patch: 73, transpose: 0, name: "Piccolo"}
+  0x37: {gm_patch: 4, transpose: 0, name: "Electric Piano 1"}  # Rhodes
+  0x38: {gm_patch: 71, transpose: 0, name: "Clarinet"}
   0x39: {transpose: 0}
   0x3A: {gm_patch: 52, transpose: 0, name: "Choir Aahs"}
   0x3B: {transpose: 0}
