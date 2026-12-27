@@ -243,6 +243,7 @@ Tell an agent when that happens, or when a maintainer comments.
 
 | question | answer | bead |
 |---|---|---|
+| Do SD3 "Little Sweet Cafe", FF6 "Ending 1", FF8 "Force Your Way", FF9 "Battle 1" and Chrono Cross "Fates - Gods of Destiny" sound right as MIDI? | 2026-12-27: the first is fine, "Ending 1" plausible, "Force Your Way" and "Battle 1" OK. "Fates" had the wrong drums where the game has rolling tom fills; its drums are named now, and a new file waits for a listen. | `gme-9rr`, `gme-9rr.45` |
 | Do you have FF9 discs 2-4? | Yes. All 54 missing songs were found on them, plus two that were not listed (`66`, `6A`). Files made before 2026-12-25 for the 54 songs, and for `42`, `68`, `69` and `78`, have the wrong title: do not use them. | `gme-9rr.13` |
 | Is there an FF7 disc image? | Yes, US disc 1, with its unpacked files and most songs already extracted. 83 of 89 songs extract; six are still to be found. | `gme-9rr.23` |
 | Where are the images of FF7 discs 2 and 3? | On `D:`. They have the same songs as disc 1, so the extractor does not need them. "World Crisis" (`61`) and "Staff Roll" (`63`) are on all three discs, in `/MOVIE/STAFF2.BIN`. `52` is "One-Winged Angel": the PSF rip has the same bytes. | `gme-9rr.24` |
