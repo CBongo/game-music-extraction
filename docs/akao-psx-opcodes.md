@@ -111,7 +111,8 @@ table `80049AA8`, look-ahead `800318BC`, notes `80030E7C`. The length table matc
 - **`AA`** (`80031FC0`): pan 0-127, used without the later games' offset of 64; the center is 64.
 - **`C9`, `F0`, `F1`** count like the later games' `C9`, `FE08`, `FE09`. `F1` changes the loop level only when it jumps.
 - **`EC`** (`800334EC`): drum mode, with a relative pointer to 12 entries of 5 bytes: sample, key, expression (16 bits,
-  `127 << 7` is full) and pan. A drum note (`8003107C`) replaces the voice's expression and pan with the entry's.
+  `127 << 7` is full) and pan. A drum note (`8003107C`) replaces the voice's expression and pan with the entry's. The envelope is the
+  sample's own, from `INSTR.DAT`.
 - **`F2`** (`80032274`): patch change that keeps the current release. `EF` (`80033818`): jump if a value set by the game is at least the operand; no song uses it.
 - **`F4`-`F7`**: play a second voice with another sample at the same time, and set or fade the balance between the two.
   Only song `0A` uses them. **`F8`, `F9`**: alternate between two voices. GME reads all of these but does not play them.

@@ -15,6 +15,10 @@ Applies to Final Fantasy VIII, Final Fantasy IX and Chrono Cross (CC).
   ended by a zero word.
 - Drum mode (`FE04`) uses the table at `+0x34` (also relative): 8 bytes per key, starting with the sample
   and the key at which to play it. A patch change ends drum mode, except in FF7 (`docs/akao-psx-opcodes.md`).
+- Both kinds of entry change the sample's envelope. Drum bytes 2-5 (key split: 3-6) are attack rate, sustain rate, sustain mode
+  (3, 5 or 7 set the top bits of the ADSR2 register to `4000`, `8000` or `C000`) and release rate. The decay, the sustain level, and whether attack
+  and release are exponential come from the sample. Next is the volume, and a drum's last byte is pan, with bit 7 for reverb.
+  Drum routines: FF8 `8001B820`, FF9 `8005E170`, CC `80053430`. Key splits: `8001B42C`, `8005DD7C`, `80053078` (`gme-8lo.6.2.9`).
 - A sample plays at `44100 Hz x tune x 2^((key - unity key) / 12)`. Pitches measured from clips made this
   way land on whole semitones.
 
