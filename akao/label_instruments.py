@@ -10,7 +10,7 @@ instrument in some songs, and pick a name for each in a browser:
 
 Then save the names. They apply to every song that uses the same samples:
 
-    python label_instruments.py ff9.yaml ff9_disc1.bin --apply labels.json
+    python label_instruments.py ff9.yaml ff9_disc1.bin --apply labels.json --more-discs ff9_disc2.bin ff9_disc3.bin ff9_disc4.bin
 """
 
 import argparse
@@ -151,11 +151,11 @@ def make_clip(sample: Dict, pitch: float) -> bytes:
     return file.getvalue()
 
 
-def used_samples(extractor: SequenceExtractor, song: SongMetadata) -> Tuple[int, Dict[Tuple, Counter]]:
+def used_samples(extractor: SequenceExtractor, song: SongMetadata) -> Tuple[Dict, Dict[Tuple, Counter]]:
     """Play a song through Pass 2 and note which samples it uses.
 
     Returns:
-        Tuple of (sample set, dict of (is drum, instrument) -> Counter of (sample, key))
+        Tuple of (song header, dict of (is drum, instrument) -> Counter of (sample, key))
     """
     handler = extractor.format_handler
     data = extractor.extract_sequence_data(song)
@@ -239,15 +239,56 @@ document.getElementById('save').onclick = () => {{
     return len(seen)
 
 
-def apply_labels(labels: Dict[str, int], sets: Dict[int, Dict[int, Dict]], path: Path) -> int:
+def complete_labels(labels: Dict[str, int], sets: Dict[int, Dict[int, Dict]], extractors: List[SequenceExtractor]) -> Dict[int, Dict[int, int]]:
+    """Find what the labels name in the songs beyond the songs' own sample sets.
+
+    - The common sets: songs refer to those samples by their own set's number, because it can replace them (FF9).
+    - The other samples of a key split instrument, in place in `labels`, if the named ones agree. The page
+      only has those that its songs play.
+
+    Returns:
+        Sample set of a song -> sample -> GM program or negative GM drum key
+    """
+    songs = []
+    for extractor in extractors:
+        for config in extractor.config['songs']:
+            song = SongMetadata(**config)
+            if extractor.disc in (None, song.disc):
+                songs.append(used_samples(extractor, song))
+    for header, _ in songs:
+        for regions in header['split_instruments'].values():
+            parts = {info['hash'] for sample, _, _ in regions if (info := find_sample(sets, header['sample_set'], sample))}
+            names = {labels[part] for part in parts if part in labels}
+            if len(names) == 1 and min(names) >= 0:
+                labels.update(dict.fromkeys(parts, names.pop()))
+    found: Dict[int, Dict[int, int]] = defaultdict(dict)
+    for header, used in songs:
+        number = header['sample_set']
+        samples = {sample for regions in header['split_instruments'].values() for sample, _, _ in regions}
+        for sample in {*samples, *(sample for notes in used.values() for sample, _ in notes)} - sets.get(number, {}).keys():
+            info = find_sample(sets, number, sample)
+            if info and info['hash'] in labels:
+                found[number][sample] = labels[info['hash']]
+    return found
+
+
+def apply_labels(labels: Dict[str, int], sets: Dict[int, Dict[int, Dict]], extractors: List[SequenceExtractor], path: Path) -> int:
     """Add names to an instrument file, wherever the samples occur. Returns the number of entries set."""
+    common = complete_labels(labels, sets, extractors)
     text = path.read_text(encoding='utf-8')
     comments = ''.join(line for line in text.splitlines(True) if line.startswith('#'))
     known = yaml.safe_load(text) or {}
     changed = 0
+    for number, names in common.items():
+        known.setdefault(number, {}).update(names)
+        changed += len(names)
     for number, samples in sets.items():
+        if number < COMMON_SETS:
+            continue
         for sample, info in samples.items():
-            if info['hash'] in labels:
+            if info['hash'] == samples.get(sample - 1, {}).get('hash') == samples[max(samples)]['hash']:
+                known.get(number, {}).pop(sample, None)  # Unused numbers at the end of a set repeat its last sample
+            elif info['hash'] in labels:
                 known.setdefault(number, {})[sample] = int(labels[info['hash']])
                 changed += 1
     lines = [f"0x{number:02X}: {{{', '.join(f'0x{s:02X}: {gm}' for s, gm in sorted(known[number].items()))}}}\n"
@@ -263,17 +304,21 @@ def main():
     parser.add_argument('--song', action='append', type=lambda s: int(s, 0), default=[], help='song ID; repeatable')
     parser.add_argument('--output', type=Path, default=Path('instruments.html'))
     parser.add_argument('--apply', type=Path, metavar='LABELS', help='labels.json saved from the page')
+    parser.add_argument('--more-discs', type=Path, nargs='*', default=[], metavar='IMAGE',
+                        help="the other discs of FF9, for --apply; the samples are all on the first")
     args = parser.parse_args()
     if not args.apply and not args.song:
         parser.error('give --song or --apply')
 
     sets = read_sample_sets(args.image)
+    extractor = SequenceExtractor(str(args.config), str(args.image))
     if args.apply:
         config = yaml.safe_load(args.config.read_text(encoding='utf-8'))
         path = args.config.with_name(config['instrument_file'])
-        print(f"{apply_labels(json.loads(args.apply.read_text()), sets, path)} samples named in {path}")
+        others = [SequenceExtractor(str(args.config), str(image)) for image in args.more_discs]
+        count = apply_labels(json.loads(args.apply.read_text()), sets, [extractor, *others], path)
+        print(f"{count} samples named in {path}")
         return
-    extractor = SequenceExtractor(str(args.config), str(args.image))
     songs = [SongMetadata(**s) for s in extractor.config['songs'] if s['id'] in args.song]
     print(f"{write_page(extractor, sets, songs, args.output)} clips in {args.output}")
 

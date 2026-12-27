@@ -12,7 +12,8 @@ Applies to Final Fantasy VIII, Final Fantasy IX and Chrono Cross (CC).
 - `A1 nn` selects sample `nn` directly.
 - `FE14 nn` selects a key split instrument from the table at `+0x30` (offset relative to that field):
   16 pointers, relative to `+0x20` of the table, to 8-byte regions `sample, lowest key, highest key, ...`,
-  ended by a zero word.
+  ended by a zero word. Every key plays something: going up, the driver takes the first region whose highest key reaches the note, or the last
+  region; going down, the last one whose lowest key does (FF8 `8001B42C`, CC `80053078`). The extractor always looks from below.
 - Drum mode (`FE04`) uses the table at `+0x34` (also relative): 8 bytes per key, starting with the sample
   and the key at which to play it. A patch change ends drum mode, except in FF7 (`docs/akao-psx-opcodes.md`).
 - Both kinds of entry change the sample's envelope. Drum bytes 2-5 (key split: 3-6) are attack rate, sustain rate, sustain mode
@@ -32,6 +33,11 @@ the notes. Names therefore come from listening, with `akao/label_instruments.py`
 `akao/*_instruments.yaml`. One answer applies wherever the same sample data occurs. Unnamed melodic
 instruments play as piano, and unnamed drums keep the game's own key. FF8 and FF9 drum keys mostly follow
 General MIDI; Chrono Cross's often don't.
+
+The first three songs were named on 2026-12-27: FF8 "Force Your Way", FF9 "Battle 1" and Chrono Cross "Fates - Gods of Destiny". The strings of
+"Force Your Way" are in FF8's common set, and 42 songs use them. Songs refer to common samples by number, and in FF9 a song's own set can replace
+them, so `--apply` writes such names under the set of each song. It also names the rest of a key split instrument. If one drum sample plays
+several of the game's keys (closed and open hi-hat, or several toms), leave it out of the labels: the keys say more.
 
 The drums of Chrono Cross "Fates - Gods of Destiny" were named from their pitch, length and pattern after a listener heard wrong ones (`gme-9rr.45`):
 two layers of a 50 Hz bass drum that always play together, two 75 Hz toms trading fills, and hand drums from 240 to 850 Hz.
@@ -77,7 +83,8 @@ samples that sound an octave low, with the songs that use them.
 Scores and MIDI files show the octave that sounds. `akao/*_octaves.yaml`, written by `tools/akao_octaves.py --write`, lists
 the samples to move: 39 in FF7, 78 in FF8, 131 in FF9 and 328 in CC (2026-12-26). The `.ir` files keep the game's key. Not moved:
 
-- samples two or three octaves off, unless the loop is a single wave, whose length gives the pitch exactly. Most of the others
+- samples two or three octaves off, unless the loop is a single wave, whose length gives the pitch exactly, or the sample sounds lower and a
+  listener has named it a bass or a melodic tom (the basses of "Fates" and FF9 "Battle 1"). Most of the others
   rest on one song each, and some would put a part where nobody could play it
 - samples whose low octave is weak (an organ with a quiet low pipe, a guitar chord), and moves out of the range E1 to C7
 

@@ -75,15 +75,18 @@ Paths below that are gitignored exist only on the owner's machine.
   - Mario World "Water", "Title" and "Cave" have an odd bar (11/16, 7/8, 19/16) at the end of the intro, because the intro is that long. Would you write it another way?
   - Parts are named after the MIDI instruments, and unnamed samples by number, such as "Instrument 0D" (the PDFs still say only "Voice 2"). Naming them is the item about the listening pages below.
 
-- [ ] **What instruments are these?** (`gme-9rr.10` P2, asked 2026-12-25; ~5 minutes per page.) Open
-  `instruments_ff9.html`, `instruments_ff8.html` and `instruments_chrono_cross.html` in
-  `akao/mid/review/` (gitignored). They hold the samples of FF9 "Battle 1", FF8 "Force Your Way" and
-  Chrono Cross "Fates - Gods of Destiny". Pick the closest General MIDI instrument for each clip, leave
-  "?" where unsure, press Save, and tell an agent where each `labels.json` is.
-  - **Which songs next?** Name the ones you want to play. An agent can make a page for any of them.
-  - **Hear them in context:** the WAV files in `own-instruments/` play these songs with the same samples.
-  - **Why it matters:** the games don't name their samples, and automatic guessing was wrong most of the
-    time (`docs/akao-psx-instruments.md`). Named voices get the right sound and a name in the score.
+- [ ] **Which kit is right in "Fates - Gods of Destiny"?** (`gme-9rr.10`, asked 2026-12-27; ~3 minutes.) On the page you named four drums differently
+  from the version whose tom fills you called "definitely good". Both are in `akao/mid/review/2026-12-27-named/` (gitignored): "kit as approved" has two
+  bass drums and two low toms, "kit from the page" has a low-mid tom, a high bongo and two timbales. The samples are very low (27, 51 and
+  75 Hz), so small speakers may play only their click. The extractor has the approved kit for now.
+
+- [ ] **Do these three songs sound right with their named instruments?** (`gme-9rr.10`, asked 2026-12-27; ~10 minutes.) FF8 "Force Your Way", FF9 "Battle 1" and
+  "Fates" are in the same folder. The basses of "Battle 1" and "Fates" are two octaves lower than before. In "Fates", the instrument you called a low-mid tom
+  plays a tune, so it is General MIDI's Melodic Tom.
+
+- [ ] **Which PlayStation songs do you want to play next?** (`gme-9rr.10` P2, asked 2026-12-25.) Name some, and an agent makes pages like the last three for them.
+  - **Why it matters:** the games don't name their samples, and automatic guessing was wrong most of the time
+    (`docs/akao-psx-instruments.md`). Named voices get the right sound and a name in the score.
 
 - [ ] **What instruments are these Chrono Trigger samples?** (`gme-0r4.12` P3, asked 2026-12-26; ~10 minutes.) Most are named now, from the
   community sheet (`gme-9rr.39`). On the page, label only `36` ("Rhythm of Wind, Sky, and Earth"; conga loop or rim?), `3B` ("Presentiment"; ticking clock?),
@@ -224,6 +227,7 @@ Tell an agent when that happens, or when a maintainer comments.
 
 | question | answer | bead |
 |---|---|---|
+| What instruments are the samples of FF9 "Battle 1", FF8 "Force Your Way" and Chrono Cross "Fates"? | 2026-12-27: named on the three pages and applied. The strings of FF8 are used in 42 songs. | `gme-9rr.10` |
 | Do big PlayStation songs play right in Sonar now that voices share channels? | 2026-12-27: yes. "Fates", "Force Your Way" and "Battle 1" sound "pretty solid", with nothing too weird. | `gme-9rr.47` |
 | Are the octaves right in FF7 "Fighting" and Chrono Cross "Home Village Arni"? | 2026-12-27: "Arni" sounds good. "Fighting" is at least mostly good; the original is too busy to be sure of every voice. | `gme-9rr` |
 | Do the scores in `akao/xml/review/2026-12-26/` read better: staccato dots, the flute's range, the bass clef with an 8? | 2026-12-27: the staccato in "Serpent Trench" and "Moon" looks good. "Tell a Strange Tale" looked too low there, but fine in the parts of 2026-12-27. The clef with an 8 is fine wherever it means fewer ledger lines, so it no longer has to halve them. The octaves of "Fighting" and "Arni" can't be judged from a PDF. | `gme-9rr` |

@@ -9,7 +9,8 @@ whatever key plays it, so each sample is measured once and weighted by the notes
 that sounds lower than written is only moved if the odd harmonics of the lower note have 30% of the power: an organ with a
 quiet low pipe, or a guitar chord, also repeats an octave below the note you would write. All samples of a key split
 instrument move together. Moves out of the range E1 to C7 are left out, and so are moves of more than one octave,
-unless the sample's loop is a single wave, whose length gives the pitch exactly.
+unless the sample's loop is a single wave, whose length gives the pitch exactly, or the move goes down and a listener has named
+the instrument a bass or a melodic tom (akao/GAME_instruments.yaml).
 --more-discs names the other discs of FF9, for their songs. The samples are all on the first.
 """
 
@@ -38,6 +39,7 @@ ATTACK = 0.05  # Seconds to skip
 KEY = 60
 LOW_SHARE = 0.3  # See --write
 RANGE = range(28, 97)  # Low E of a bass to C7
+LOW_INSTRUMENTS = {*range(32, 40), 117}  # General MIDI basses and melodic tom
 
 
 def read_ff7_samples(extractor: SequenceExtractor) -> Dict[int, Dict[int, Dict]]:
@@ -142,21 +144,26 @@ def measure(sample: Dict) -> Tuple[Optional[int], float, bool]:
     return round(offset), odd, bool(looped) and round((whole - loop) / wave) == 1
 
 
-def octaves_to_move(offset: Optional[int], odd: float, one_wave: bool) -> int:
+def octaves_to_move(offset: Optional[int], odd: float, one_wave: bool, named_low: bool) -> int:
     """Octaves by which to move the notes of a sample."""
-    if offset is None or offset % 12 or (offset < 0 and odd < LOW_SHARE) or (abs(offset) > 12 and not one_wave):
+    if offset is None or offset % 12 or (offset < 0 and odd < LOW_SHARE):
+        return 0
+    if abs(offset) > 12 and not one_wave and not (offset < 0 and named_low):
         return 0
     return offset // 12
 
 
-def write_octaves(path: Path, game: str, instruments: Dict, measured: Dict) -> None:
+def write_octaves(path: Path, game: str, instruments: Dict, measured: Dict, named: Dict[int, Dict[int, int]]) -> None:
     """Save sample set -> sample -> octaves. Instruments are (set, split, number) -> Counter of (sample, name, key)."""
     votes: Dict[Tuple[int, int], Counter] = defaultdict(Counter)
     for (sample_set, _, _), used in instruments.items():
         octaves: Counter = Counter()
-        for (_, name, _), count in used.items():
-            octaves[octaves_to_move(*measured[name])] += count
-        move = octaves.most_common(1)[0][0]
+        for (number, name, _), count in used.items():
+            named_low = named.get(sample_set, {}).get(number) in LOW_INSTRUMENTS
+            if measured[name][0] is None and named_low:
+                continue  # The samples with a clear pitch decide
+            octaves[octaves_to_move(*measured[name], named_low)] += count
+        move = octaves.most_common(1)[0][0] if octaves else 0
         keys = [key for (_, _, key), count in used.items() for _ in range(count)]
         if median(keys) + 12 * move not in RANGE:
             move = 0
@@ -233,7 +240,8 @@ def main() -> None:
                 print(f'{notes[name]:5}  {" ".join(sorted(places[name]))}')
 
     if args.write:
-        write_octaves(args.write, extractor.config['game'], instruments, measured)
+        write_octaves(args.write, extractor.config['game'], instruments, measured,
+                      getattr(extractor.format_handler, 'gm_instruments', {}))
 
 
 if __name__ == '__main__':

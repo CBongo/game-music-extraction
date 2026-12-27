@@ -933,7 +933,9 @@ class AKAONewStyle(AKAOBase):
             return header['drum_samples'].get(key)
         if split:
             regions = header['split_instruments'].get(number, [])
-            return next((sample for sample, low, high in regions if low <= key <= high), None)
+            # The driver takes the first region that reaches the key, or the last one (FF8 8001B460, CC 80053094). After
+            # a higher note it searches by the lower limits (CC 800530EC), which only matters where regions overlap or have a gap
+            return next((sample for sample, _, high in regions if key <= high), regions[-1][0] if regions else None)
         return number
 
     @staticmethod
