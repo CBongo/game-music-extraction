@@ -5,13 +5,13 @@ The games' voices are channels of the sound chip, and one voice can play several
 instrument as many parts as it has notes at the same time, and puts those of a piano or guitar together again as chords.
 """
 
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from dataclasses import dataclass, field, replace
 from heapq import heappop, heappush
 from itertools import groupby, product
-from statistics import mean, median
-from typing import Dict, List, NamedTuple, Optional, Set, Tuple
+from statistics import mean, median, median_low
+from typing import Dict, Iterator, List, NamedTuple, Optional, Set, Tuple
 
 from format_base import GM_INSTRUMENTS
 
@@ -26,6 +26,16 @@ RING = {**dict.fromkeys((*range(1, 6), 8), 'con pedale'), **dict.fromkeys((6, 7,
         **dict.fromkeys(GUITARS, 'let ring'), 46: 'l.v.'}
 SECOND_VOICE, CROSSED_VOICES = 1.0, 0.5  # Cost of a bar with two voices, and with the higher one below, in quarter notes cut
 RINGING, MOST_RINGING = 0.25, 0.75  # Cost of cutting notes that ring, compared with held ones, and its limit: they alone need no second voice
+# Costs of dividing notes between the hands, in the same unit
+HAND_SPAN = 12  # Semitones that a hand reaches easily
+WIDE_CHORD = 0.1  # Per semitone more
+LEDGER_LINE = 0.05
+UNUSUAL_CLEF = 0.3  # Treble clef for the left hand in a bar, or bass clef for the right
+BOTH_HANDS = 0.3
+TORN = 0.15  # Per ringing note that goes on in the other hand, and per chord divided between them
+CHANGED_HAND = 0.5  # Per line, or once if all lines change together
+# Ledger lines x quarter notes that a new clef must save: in general, after a bar of rest, or for a first clef that isn't the usual one
+CLEF_CHANGE, CLEF_AFTER_REST, FIRST_CLEF = 12, 8, 9
 RINGING_NOTES = 3  # As many cut notes within a whole note get the direction
 SAME_RHYTHM = 0.6  # Guitar lines have one rhythm if this part of the shorter one's notes start together
 
@@ -104,6 +114,7 @@ class Part:
     abbreviation: str = ''
     transposition: Tuple[int, int] = (0, 0)  # As in TRANSPOSITIONS
     clef: Optional[Tuple[str, str, int]] = None  # If it doesn't depend on the notes
+    keyboard: bool = False  # Its clef can change
     ring: str = ''  # Direction for notes held into the next. If set, a staff has two voices at most
     lower: Optional['Part'] = None  # Lower staff of a keyboard instrument; its marks are on the upper one
 
@@ -133,7 +144,7 @@ def arrange_parts(parts: List[Part], bars: List[int]) -> List[Part]:
 
     for (program, number), spans in sorted(instruments.items()):
         name = GM_INSTRUMENTS[program] if program else f"Instrument {number}"
-        lines = divide(spans)
+        lines = divide(align_strums(spans) if program in RING else spans)
         if program in RING:
             lines = [[note._replace(voice=idx) for note in line] for idx, line in enumerate(lines)]
         if program in TWO_STAVES and len(lines) > 1:
@@ -147,6 +158,7 @@ def arrange_parts(parts: List[Part], bars: List[int]) -> List[Part]:
                 staff.abbreviation = abbreviate(name) + suffix
                 staff.ring = RING.get(program, '')
                 staff.transposition = TRANSPOSITIONS.get(program, (0, 0))
+                staff.keyboard = program in TWO_STAVES
                 if program in TRANSPOSITIONS and program not in BASSES and len(player.staves) == 1:
                     staff.clef = ('G', '2', 0)
             result.append((SCORE_ORDER.index(program) if program else len(SCORE_ORDER), player))
@@ -157,6 +169,23 @@ def abbreviate(name: str) -> str:
     """Short instrument name for all systems after the first."""
     words = [ABBREVIATIONS.get(word) or (word if len(word) <= 5 else f"{word[:4]}.") for word in name.split()]
     return ABBREVIATIONS.get(name) or ' '.join(words)
+
+
+def align_strums(spans: List[Span]) -> List[Span]:
+    """Let the notes of a chord start together if the game strums it, one voice up to SHIFT ticks after the other."""
+    chords: List[List[Span]] = []
+    for span in sorted(spans, key=lambda s: s.start):
+        if not chords or span.start - chords[-1][0].start > SHIFT or any(span.voice == other.voice for other in chords[-1]):
+            chords.append([])
+        chords[-1].append(span)
+    # Notes that end where a strummed one begins move with it
+    times = {span.start: median_low(other.start for other in chord) for chord in chords for span in chord}
+    result = []
+    for chord in chords:
+        for span in chord:
+            start, end = times[span.start], times.get(span.end, span.end)
+            result.append(span._replace(start=start, end=end if end > start else span.end + start - span.start))
+    return result
 
 
 def divide(spans: List[Span]) -> List[List[Span]]:
@@ -211,27 +240,139 @@ def divide(spans: List[Span]) -> List[List[Span]]:
 
 
 def keyboard_staves(lines: List[List[Span]], bars: List[int]) -> Part:
-    """Put the lines of a keyboard instrument on two staves, each whole bar of a line on the one nearest to it."""
-    hands: Tuple[List[Span], List[Span]] = ([], [])
-    for line in lines:
-        hand = median(note.pitch for note in line) < 60
-        remaining = iter([*bars[1:], None])
-        bar_end = next(remaining)
-        in_bar: Dict[Optional[int], List[Span]] = defaultdict(list)
-        for note in line:
-            while bar_end is not None and note.start >= bar_end:
-                bar_end = next(remaining)
-            in_bar[bar_end].append(note)
-        for notes in in_bar.values():
-            pitch = mean(note.pitch for note in notes)
-            if abs(pitch - 60) > 3:
-                hand = pitch < 60
-            hands[hand].extend(notes)
-    upper, lower = (Part('', sorted(hand)) for hand in hands)
+    """Share the lines of a keyboard instrument between the hands, bar by bar.
+
+    The lowest lines of a bar go to the left hand. How many costs least is decided over the whole song, in the unit of
+    cutting_cost(): two rhythms in one hand, wide chords, ledger lines, and lines that change hands or are torn apart.
+    """
+    in_bar: Dict[int, Dict[int, List[ScoreNote]]] = defaultdict(lambda: defaultdict(list))
+    notes = []
+    for number, line in enumerate(lines):
+        for span in line:
+            start, end = (round(time / 12) * 12 for time in (span.start, span.end))
+            note = ScoreNote(start, max(end, start + 6), [span.pitch], line=number)
+            notes.append(note)
+            in_bar[bisect_right(bars, span.start) - 1][number].append(note)
+    mark_held(sorted(notes, key=lambda note: (note.start, note.end)))
+
+    # Cheapest way to each choice for a bar: its cost, and the lines in the left hand in all bars so far
+    ways: List[Tuple[float, List[Set[int]]]] = [(0.0, [])]
+    previous: Dict[int, List[ScoreNote]] = {}
+    for bar in sorted(in_bar):
+        current = in_bar[bar]
+        by_pitch = sorted(current, key=lambda number: mean(note.pitches[0] for note in current[number]))
+        choices = []
+        for count in range(len(by_pitch) + 1):
+            left = set(by_pitch[:count])
+            hands = [sorted((note for number in by_pitch if (number in left) == is_left for note in current[number]),
+                            key=lambda note: note.start) for is_left in (False, True)]
+            cost = sum(hand_cost(hand, is_left) for is_left, hand in enumerate(hands)) + torn_cost(*hands)
+            if not all(hands):
+                # One hand alone plays in its own clef, or the other hand would do it
+                hand = hands[0] or hands[1]
+                alone = [sum(ledger_lines(note.pitches[0], bass) for note in hand) for bass in (not hands[0], bool(hands[0]))]
+                cost += SECOND_VOICE * (alone[1] < alone[0])
+            cheapest = min(((so_far + change_cost(previous, chosen[-1] if chosen else None, current, left, hands), chosen)
+                            for so_far, chosen in ways), key=lambda way: way[0])
+            choices.append((cost + cheapest[0], [*cheapest[1], left]))
+        ways, previous = choices, current
+
+    lefts = dict(zip(sorted(in_bar), min(ways, key=lambda way: way[0])[1]))
+    staves: Tuple[List[Span], List[Span]] = ([], [])
+    for number, line in enumerate(lines):
+        for span in line:
+            staves[number in lefts[bisect_right(bars, span.start) - 1]].append(span)
+    upper, lower = (Part('', sorted(staff)) for staff in staves)
     if not upper.notes or not lower.notes:
         return upper if upper.notes else lower
-    upper.clef, lower.clef, upper.lower = ('G', '2', 0), ('F', '4', 0), lower
+    upper.lower = lower
     return upper
+
+
+def hand_cost(notes: List[ScoreNote], is_left: bool) -> float:
+    """How hard one bar of a hand is to read and play. Notes are sorted by start."""
+    if not notes:
+        return 0.0
+    cost = cutting_cost(notes)
+    if cost > SECOND_VOICE:
+        cost = min(cost, SECOND_VOICE + min(sum(map(cutting_cost, layers)) for layers in layer_choices(notes)))
+    ledgers = [sum(ledger_lines(note.pitches[0], bass) for note in notes) * LEDGER_LINE for bass in (is_left, not is_left)]
+    cost += min(ledgers[0], ledgers[1] + UNUSUAL_CLEF)
+    for start, group in groupby(notes, lambda note: note.start):
+        chord = [note.pitches[0] for note in group]
+        chord += [note.pitches[0] for note in notes if note.held and note.start < start < note.end]
+        cost += WIDE_CHORD * max(0, max(chord) - min(chord) - HAND_SPAN)
+    return cost
+
+
+def torn_cost(right: List[ScoreNote], left: List[ScoreNote]) -> float:
+    """Cost of using both hands in a bar, and of an arpeggio or chords divided between them."""
+    if not right or not left:
+        return 0.0
+    order = sorted([(note.start, note.end, note.held, 0) for note in right] + [(note.start, note.end, note.held, 1) for note in left])
+    torn = sum(a[3] != b[3] and a[0] < b[0] < a[1] < b[1] and not a[2] and not b[2] for a, b in zip(order, order[1:]))
+    # Nor should notes of one chord be divided, least of all close ones
+    chords: Dict[Tuple[int, int], int] = {}
+    for note in right:
+        chords[note.start, note.end] = min(chords.get((note.start, note.end), 127), note.pitches[0])
+    gaps: Dict[Tuple[int, int], int] = {}
+    for note in left:
+        if (note.start, note.end) in chords:
+            gaps[note.start, note.end] = min(gaps.get((note.start, note.end), 127), abs(chords[note.start, note.end] - note.pitches[0]))
+    return BOTH_HANDS + TORN * (torn + sum(max(0, 1 - gap / HAND_SPAN) for gap in gaps.values()))
+
+
+def change_cost(previous: Dict[int, List[ScoreNote]], previous_left: Optional[Set[int]], current: Dict[int, List[ScoreNote]],
+                left: Set[int], hands: List[List[ScoreNote]]) -> float:
+    """Cost of lines that change hands at a barline, and of notes held across it below or above new ones in the same hand."""
+    if previous_left is None:
+        return 0.0
+    changed = [(number in left) != (number in previous_left) for number in current if number in previous]
+    cost = CHANGED_HAND * (1 if changed and all(changed) else sum(changed))
+    for is_left, hand in enumerate(hands):
+        if hand and any(line[-1].end > hand[0].start for number, line in previous.items() if (number in previous_left) == is_left):
+            cost += SECOND_VOICE
+    return cost
+
+
+def ledger_lines(pitch: int, bass: bool) -> float:
+    """About how many ledger lines a note needs in the bass or treble clef. Middle C is free in both."""
+    lowest, highest = (40, 60) if bass else (60, 81)
+    return max(lowest - pitch, pitch - highest, 0) / 3.5
+
+
+def choose_clefs(voices: List[List[ScoreNote]], bars: List[int], usual_bass: bool) -> List[bool]:
+    """Choose the clef of a keyboard staff for each bar. It changes only where that saves enough ledger lines.
+
+    Args:
+        voices: Notes of the staff
+        bars: Start of each bar
+        usual_bass: Whether a staff like this normally has the bass clef
+
+    Returns:
+        For each bar, whether it has the bass clef
+    """
+    lines = [[0.0, 0.0] for _ in bars]
+    resting = [True] * len(bars)
+    for voice in voices:
+        for note in voice:
+            for bar in range(bisect_right(bars, note.start) - 1, bisect_left(bars, note.end)):
+                for bass in (False, True):
+                    lines[bar][bass] += (max(ledger_lines(pitch, bass) for pitch in note.pitches)
+                                         * min(1, (note.end - note.start) / QUARTER))
+                    resting[bar] = False
+    costs = [0.0 if bass == usual_bass else FIRST_CLEF for bass in (False, True)]
+    came_from = []
+    for bar, after_rest in zip(lines, [False, *resting]):
+        change = CLEF_AFTER_REST if after_rest else CLEF_CHANGE
+        # If both are equal, change as late as possible
+        origin = [(not bass) if costs[not bass] + change <= costs[bass] else bass for bass in (False, True)]
+        costs = [costs[origin[bass]] + change * (origin[bass] != bass) + bar[bass] for bass in (False, True)]
+        came_from.append(origin)
+    path = [costs[True] < costs[False]]
+    for origin in reversed(came_from[1:]):
+        path.append(origin[path[-1]])
+    return path[::-1]
 
 
 def join_guitars(lines: List[List[Span]]) -> List[List[Span]]:
@@ -274,24 +415,13 @@ def two_voices(notes: List[ScoreNote], bars: List[int]) -> List[List[ScoreNote]]
     Returns:
         One or two voices, the upper one first
     """
+    mark_held(notes)
     starts = [note.start for note in notes]
-    longest = max((note.end - note.start for note in notes), default=0)
-    for note in notes:
-        # A bass below a melody outlasts notes that began with it or later. Notes of an arpeggio end in the order they
-        # began, except where the game needs a voice again: such a note begins while another rings.
-        earlier = notes[bisect_left(starts, note.start - longest):bisect_left(starts, note.start)]
-        note.held = (any(other.end < note.end for other in notes[bisect_left(starts, note.start):bisect_left(starts, note.end)])
-                     and not any(note.start < other.end < note.end for other in earlier))
-
     voices: Tuple[List[ScoreNote], List[ScoreNote]] = ([], [])
     for bar, following in zip(bars, [*bars[1:], None]):
-        lines: Dict[int, List[ScoreNote]] = defaultdict(list)
-        for note in notes[bisect_left(starts, bar):bisect_left(starts, following) if following is not None else None]:
-            lines[note.line].append(note)
+        in_bar = notes[bisect_left(starts, bar):bisect_left(starts, following) if following is not None else None]
         best = None
-        for choice in product((0, 1), repeat=len(lines)):
-            layers = [sorted((note for line, layer in zip(lines.values(), choice) if layer == number for note in line),
-                             key=lambda note: note.start) for number in (0, 1)]
+        for layers in layer_choices(in_bar):
             cost = SECOND_VOICE if layers[1] else 0.0
             if all(layers) and mean(n.pitches[0] for n in layers[0]) < mean(n.pitches[0] for n in layers[1]):
                 cost += CROSSED_VOICES
@@ -309,6 +439,26 @@ def two_voices(notes: List[ScoreNote], bars: List[int]) -> List[List[ScoreNote]]
                     cut(voice[-1], start)
                 voice.append(chord)
     return [voice for voice in voices if voice]
+
+
+def layer_choices(notes: List[ScoreNote]) -> Iterator[List[List[ScoreNote]]]:
+    """Every way to give each line of a bar to one of two voices. Notes are sorted by start."""
+    lines = sorted({note.line for note in notes})
+    for choice in product((0, 1), repeat=len(lines)):
+        voice_of = dict(zip(lines, choice))
+        yield [[note for note in notes if voice_of[note.line] == number] for number in (0, 1)]
+
+
+def mark_held(notes: List[ScoreNote]):
+    """Find the notes that are really held, and don't just ring, in place. Notes are sorted by start and end."""
+    starts = [note.start for note in notes]
+    longest = max((note.end - note.start for note in notes), default=0)
+    for note in notes:
+        # A bass below a melody outlasts notes that began with it or later. Notes of an arpeggio end in the order they
+        # began, except where the game needs a voice again: such a note begins while another rings.
+        earlier = notes[bisect_left(starts, note.start - longest):bisect_left(starts, note.start)]
+        note.held = (any(other.end < note.end for other in notes[bisect_left(starts, note.start):bisect_left(starts, note.end)])
+                     and not any(note.start < other.end < note.end for other in earlier))
 
 
 def cutting_cost(notes: List[ScoreNote]) -> float:

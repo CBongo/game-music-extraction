@@ -63,11 +63,14 @@ Paths below that are gitignored exist only on the owner's machine.
   - Slurs: see FF6 "Setzer".
 
 - [ ] **Are the parts per instrument a good start for editing?** (`gme-9rr.32`, asked 2026-12-27; ~15 minutes.) Open the MusicXML files in
-  `akao/xml/review/2026-12-27-ringing/` (gitignored) in MuseScore; the Parts button lists a part for each player.
+  `akao/xml/review/2026-12-27-hands/` (gitignored) in MuseScore; the Parts button lists a part for each player.
   - SoM "Tell a Strange Tale": would you play from the Flute 1 and Electric Piano parts?
   - Notes that ring are now cut at the next one, with a direction by instrument (`gme-9rr.34`): "con pedale" for pianos and celesta, "let ring" for
     guitars, "l.v." for harp, "legatissimo" for organ and harpsichord. See FF6 "Prelude", "Spinach Rag" and "Dancing Mad 1", CT "Secret of
     the Forest". Are these the words you would write? They are in `RING` in `akao/score_parts.py`.
+  - Keyboard notes are divided between the hands by what they do, not only by pitch (`gme-9rr.37`), and clefs change at most twice in a song.
+    Right in "Spinach Rag" (left hand in treble clef from bar 4) and "Dancing Mad 1" (from bar 11)? Known: Mario World "SMWorld 2" bar 5 is
+    too wide for the right hand.
   - Trumpets, clarinets, saxes and horns are written in their own key; the Concert Pitch button switches that. Right for you?
 
 - [ ] **Do the scores of the other SNES games look right?** (`gme-9rr`, asked 2026-12-27; ~10 minutes.) Six PDFs are in

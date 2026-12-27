@@ -18,7 +18,7 @@ from typing import Dict, List, Optional, Set, Tuple
 
 from format_base import GM_DRUMS, GM_INSTRUMENTS, merge_tempos
 from output_generators import time_signatures
-from score_parts import QUARTER, SHIFT, Mark, Part, ScoreNote, Span, arrange_parts, mark_ringing, two_voices
+from score_parts import QUARTER, SHIFT, Mark, Part, ScoreNote, Span, arrange_parts, choose_clefs, mark_ringing, two_voices
 
 # Plain note values in ticks, and the same values inside a 3:2 tuplet
 TYPES = {384: 'whole', 192: 'half', 96: 'quarter', 48: 'eighth', 24: '16th', 12: '32nd', 6: '64th', 3: '128th'}
@@ -821,6 +821,16 @@ class MusicXmlGenerator:
             key -= 12 if key > 7 else 0
         clefs = [staff.clef or choose_clef([p - interval for voice in staff.voices for note in voice for p in note.pitches])
                  for staff in part.staves]
+        clef_changes: Dict[int, List[Tuple[int, Tuple[str, str, int]]]] = defaultdict(list)  # Bar -> staff, clef
+        for number, staff in enumerate(part.staves, 1):
+            if staff.keyboard and not staff.clef:
+                usual_bass = staff is part.lower or not part.lower and clefs[0][0] == 'F'
+                in_bass = choose_clefs(staff.voices, [measure.start for measure in measures], usual_bass)
+                names = [('F', '4', 0) if bass else ('G', '2', 0) for bass in in_bass]
+                clefs[number - 1] = names[0]
+                for idx in range(1, len(names)):
+                    if names[idx] != names[idx - 1]:
+                        clef_changes[idx + 1].append((number, names[idx]))
         # MusicXML numbers the voices of all staves together, and MuseScore expects four to a staff
         first_voices = [1, max(5, len(part.voices) + 1)]
         voices = [(staff, number, voice) for staff, first in zip(part.staves, first_voices)
@@ -832,8 +842,9 @@ class MusicXmlGenerator:
             elem = ET.SubElement(part_elem, 'measure', number=str(number))
             if measure.repeat_start:
                 self._write_repeat(elem, 'left', 'heavy-light', 'forward')
-            if number == 1 or measure.new_metre:
+            if number == 1 or measure.new_metre or number in clef_changes:
                 attributes = ET.SubElement(elem, 'attributes')
+            if number == 1 or measure.new_metre:
                 if number == 1:
                     ET.SubElement(attributes, 'divisions').text = str(QUARTER)
                     if key is not None and not part.percussion:
@@ -844,13 +855,8 @@ class MusicXmlGenerator:
                 if number == 1:
                     if part.lower:
                         ET.SubElement(attributes, 'staves').text = '2'
-                    for staff_number, (sign, line, octave_change) in enumerate(clefs, 1):
-                        clef = ET.SubElement(attributes, 'clef', {'number': str(staff_number)} if part.lower else {})
-                        ET.SubElement(clef, 'sign').text = 'percussion' if part.percussion else sign
-                        if not part.percussion:
-                            ET.SubElement(clef, 'line').text = line
-                            if octave_change:
-                                ET.SubElement(clef, 'clef-octave-change').text = str(octave_change)
+                    for staff_number, clef in enumerate(clefs, 1):
+                        self._write_clef(attributes, part, staff_number, clef)
                     if interval:
                         octaves = int(interval / 12)
                         transpose = ET.SubElement(attributes, 'transpose')
@@ -860,6 +866,8 @@ class MusicXmlGenerator:
                         ET.SubElement(transpose, 'chromatic').text = str(interval - octaves * 12)
                         if octaves:
                             ET.SubElement(transpose, 'octave-change').text = str(octaves)
+            for staff_number, clef in clef_changes[number]:
+                self._write_clef(attributes, part, staff_number, clef)
 
             stop = measure.start + measure.length
             for time, bpm in tempos:
@@ -897,6 +905,17 @@ class MusicXmlGenerator:
                 written = True
             if measure.repeat_end:
                 self._write_repeat(elem, 'right', 'light-heavy', 'backward')
+
+    @staticmethod
+    def _write_clef(attributes: ET.Element, part: Part, staff_number: int, clef: Tuple[str, str, int]):
+        """Write a clef (sign, line, octave change)."""
+        sign, line, octave_change = clef
+        elem = ET.SubElement(attributes, 'clef', {'number': str(staff_number)} if part.lower else {})
+        ET.SubElement(elem, 'sign').text = 'percussion' if part.percussion else sign
+        if not part.percussion:
+            ET.SubElement(elem, 'line').text = line
+            if octave_change:
+                ET.SubElement(elem, 'clef-octave-change').text = str(octave_change)
 
     @staticmethod
     def _write_repeat(elem: ET.Element, location: str, style: str, direction: str):

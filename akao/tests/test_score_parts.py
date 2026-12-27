@@ -5,7 +5,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from score_parts import SHIFT, Part, ScoreNote, Span, arrange_parts, divide, two_voices  # noqa: E402
+from score_parts import SHIFT, Part, ScoreNote, Span, arrange_parts, choose_clefs, divide, two_voices  # noqa: E402
 
 
 def note(start, end, pitch, voice=0, program=73, instrument='00'):
@@ -48,6 +48,38 @@ class ScorePartsTest(unittest.TestCase):
     def test_piano_gets_two_staves(self):
         part, = arrange_parts([Part('', [note(0, 96, 76, 0, 1), note(0, 96, 40, 1, 1)])], [0, 384])
         self.assertEqual([[n.pitch for n in staff.notes] for staff in part.staves], [[76], [40]])
+
+    def hands(self, *lines):
+        """Pitches in the right and left hand, for piano lines of (start, end, pitch) in bars of 4/4."""
+        spans = [note(*n, voice=idx, program=1) for idx, line in enumerate(lines) for n in line]
+        part, = arrange_parts([Part('', spans)], list(range(0, max(s.end for s in spans), 384)))
+        return [sorted({n.pitch for n in staff.notes}) for staff in part.staves]
+
+    def test_held_middle_c_is_for_the_left_hand(self):
+        chords = [[(192, 288, 63 + p), (288, 384, 62 + p)] for p in (0, 2, 7)]
+        self.assertEqual(self.hands([(0, 384, 60)], *chords)[1], [60])
+
+    def test_accompaniment_is_for_the_left_hand(self):
+        melody = [(t, t + 48, 78 + t // 48 % 3) for t in range(0, 1536, 48)]
+        bass = [(t, t + 96, 62) for t in range(0, 1536, 192)]
+        chord = [[(t + 96, t + 144, p) for t in range(0, 1536, 192)] for p in (66, 69)]
+        self.assertEqual(self.hands(melody, bass, *chord), [[78, 79, 80], [62, 66, 69]])
+
+    def test_arpeggio_stays_in_one_hand(self):
+        pitches = [48, 50, 52, 55, 60, 62, 64, 67, 72, 74, 76, 79, 84, 86, 88, 91]
+        lines = [[(i * 24, i * 24 + 192, pitches[i]) for i in range(first, 16, 8)] for first in range(8)]
+        self.assertEqual(self.hands(*lines), [pitches])
+
+    def test_clef_changes_only_for_a_passage(self):
+        bars = list(range(0, 384 * 8, 384))
+        low, high = [[ScoreNote(t, t + 96, [pitch]) for t in range(0, 384 * 8, 96)] for pitch in (48, 76)]
+        self.assertEqual(choose_clefs([low[:12] + high[12:16] + low[16:]], bars, True), [True] * 8)
+        self.assertEqual(choose_clefs([low[:12] + high[12:]], bars, True), [True] * 3 + [False] * 5)
+
+    def test_strummed_chord_starts_together(self):
+        spans = [note(t + 4 * i, t + 4 * i + 48, p, i, 25) for t in range(0, 384, 48) for i, p in enumerate((56, 59, 63))]
+        part, = arrange_parts([Part('', spans)], [0])
+        self.assertEqual([n.start for n in part.notes], [t + 4 for t in range(0, 384, 48) for _ in range(3)])
 
     def test_guitar_chords_need_a_reachable_span(self):
         self.assertEqual(len(self.names([note(0, 96, p, p, 25) for p in (52, 59, 64)])), 1)

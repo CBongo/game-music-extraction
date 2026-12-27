@@ -241,19 +241,19 @@
    "bd3be07091e7a1d8"
   ],
   "musicxml": [
-   "c54f64fe933dd6be"
+   "19e8c40c22df96d3"
   ],
   "score": [
    {
     "accents": 0,
-    "dynamics": 18,
-    "hairpins": 7,
+    "dynamics": 15,
+    "hairpins": 6,
     "measures": 37,
     "notes": 2275,
     "repeats": 1,
-    "rests": 242,
+    "rests": 222,
     "slurs": 0,
-    "ties": 103,
+    "ties": 64,
     "tuplets": 142
    }
   ],
@@ -299,7 +299,7 @@
    "0acf5490b09b45f9"
   ],
   "musicxml": [
-   "6286a707c328746e"
+   "d477310bc4e66e7a"
   ],
   "score": [
    {
@@ -309,9 +309,9 @@
     "measures": 250,
     "notes": 5375,
     "repeats": 0,
-    "rests": 3969,
+    "rests": 3966,
     "slurs": 19,
-    "ties": 398,
+    "ties": 401,
     "tuplets": 486
    }
   ],
@@ -885,7 +885,7 @@
    "48e91d9cc9b40bb4"
   ],
   "musicxml": [
-   "6565265be1cf5de8"
+   "9afb3ec3b608f870"
   ],
   "score": [
    {
@@ -895,7 +895,7 @@
     "measures": 44,
     "notes": 1399,
     "repeats": 1,
-    "rests": 328,
+    "rests": 332,
     "slurs": 0,
     "ties": 161,
     "tuplets": 0
