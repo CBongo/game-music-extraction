@@ -28,20 +28,14 @@ Paths below that are gitignored exist only on the owner's machine.
 
 ## 1. Listen and look
 
-- [ ] **Do these MIDI files sound right?** (`gme-9rr`, asked 2026-12-25; ~10 minutes.) They are in `akao/mid/review/` (gitignored).
-  "Little Sweet Cafe", FF6 "Ending 1", FF8 "Force Your Way" and FF9 "Battle 1" were fine (2026-12-27).
-  1. `49 303 Fates - Gods of Destiny - new drums` (Chrono Cross, `gme-9rr.45`): are the bass drum and the tom fills right now? The four
-     hand drums (key 60, 62, 63, 64) are written as bongo and congas, by pitch: right, or are they toms too?
-  2. That song, "Force Your Way" and "Battle 1" use more than 15 voices, split over two MIDI ports. Does your player or notation
-     program keep the ports apart? If it ignores them, voices 16 and up share channels with 1-15.
-  3. `2A Kaeru's Theme`, `2C Bike Chase`, `0C Courage and Pride` (Chrono Trigger) and `0C Oracle`
-     (Secret of Mana): are they in the same key as in the game? The driver's transpose command used to
-     be ignored. In `0C Oracle` only some passages of two voices moved, so listen for clashes.
-  - PSX melodic voices play as piano until someone names their instruments (next item).
-  - `akao/mid/review/own-instruments/` has WAV files of the three songs in number 2, and of FF9 "Ruins of
+- [ ] **Is Secret of Mana "Oracle" in the right key?** (`gme-9rr`, asked 2026-12-25; ~5 minutes.) Use `akao/mid/review/0C Oracle - 2026-12-27.mid`
+  (gitignored), not the older `0C Oracle.mid`, whose celesta is an octave too low. The driver's transpose command used to be ignored, and only
+  some passages of two voices moved, so listen for clashes. The bells at the start (voices 04-07) are written as the game has them; they
+  seem a fifth off because their overtones differ from a MIDI bell's (`docs/snes-driver-check.md`).
+  - Bike Chase was old too: `2C Bike Chase - 2026-12-27.mid` has the bass three octaves lower and the guitar one. Right now?
+  - `akao/mid/review/own-instruments/` has WAV files of Chrono Cross "Fates", FF8 "Force Your Way", FF9 "Battle 1" and FF9 "Ruins of
     Madain Sari", with the game's own samples (made with vgmtrans and FluidSynth, 90 seconds each). Do they sound like
     the game?
-  - On number 2: FluidSynth is one player that ignores the ports.
 
 - [ ] **Do the scores read better now?** (`gme-9rr`, asked 2026-12-26; ~10 minutes.) Seven PDFs are in
   `akao/xml/review/2026-12-26/` (gitignored), made after your first review.
@@ -243,6 +237,7 @@ Tell an agent when that happens, or when a maintainer comments.
 
 | question | answer | bead |
 |---|---|---|
+| Is Chrono Cross "Fates" right with its named drums? Are three Chrono Trigger songs in key? Does your program keep MIDI ports apart? | 2026-12-27: the tom fills are "definitely good", the hand drums better. "Kaeru's Theme" and "Courage and Pride" are right. "Bike Chase" had a bass and a guitar too high, but in a file older than the octave fixes. Cakewalk Sonar ignores the ports, so voices 16 and up share channels with 1-15. | `gme-9rr.45`, `gme-9rr.47` |
 | Do SD3 "Little Sweet Cafe", FF6 "Ending 1", FF8 "Force Your Way", FF9 "Battle 1" and Chrono Cross "Fates - Gods of Destiny" sound right as MIDI? | 2026-12-27: the first is fine, "Ending 1" plausible, "Force Your Way" and "Battle 1" OK. "Fates" had the wrong drums where the game has rolling tom fills; its drums are named now, and a new file waits for a listen. | `gme-9rr`, `gme-9rr.45` |
 | Do you have FF9 discs 2-4? | Yes. All 54 missing songs were found on them, plus two that were not listed (`66`, `6A`). Files made before 2026-12-25 for the 54 songs, and for `42`, `68`, `69` and `78`, have the wrong title: do not use them. | `gme-9rr.13` |
 | Is there an FF7 disc image? | Yes, US disc 1, with its unpacked files and most songs already extracted. 83 of 89 songs extract; six are still to be found. | `gme-9rr.23` |
