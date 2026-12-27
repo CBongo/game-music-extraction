@@ -30,6 +30,7 @@ The extractor is organized into focused modules for maintainability:
 - **akao/format_psx.py** - PSX format handlers: AKAONewStyle for FF8/9, Chrono Cross and Vagrant Story, AKAOFF7 for FF7 (both extend AKAOBase)
 - **akao/ir_events.py** - Intermediate representation event definitions
 - **akao/output_generators.py** - MIDI and text output generators
+- **akao/midi_channels.py** - Which voices share a MIDI channel in songs with more than 15
 - **akao/musicxml_generator.py** - MusicXML scores: quantizing, ties, rests, tuplets, clefs, estimated keys. `write_score()` is also used by `tools/nspc_scores.py` for other SNES games
 - **akao/score_parts.py** - Parts for players: shares the notes of each instrument among as few players as can play them
 - **akao/*.yaml** - Song configuration files (ff2.yaml, ff3.yaml, ff9.yaml, etc.)
@@ -87,8 +88,9 @@ The AKAO extractor uses a two-pass architecture:
   held to its end (`Pass2State.gated()`). FF2's `DE` and SD3's `DD` shorten notes further. A tie after a rest is silent
 - **Tempo**: all voices share it, and any tempo command cancels a running fade. Pass 2 records the commands;
   `merge_tempos()` turns those of all voices into one list
-- **Channels**: Pass 2 marks drum notes with `percussion`; `MidiGenerator._assign_channels()` picks channels.
-  Each melodic voice gets its own, 15 to a MIDI port (over half the PSX songs need two ports); drums use channel 10
+- **Channels**: Pass 2 marks drum notes with `percussion`; `assign_channels()` in `midi_channels.py` picks channels. Drums use channel 10.
+  Over half the PSX songs have more than 15 melodic voices, and many programs ignore MIDI ports, so there the voices that sound together
+  least share a channel. Each sets its own instrument, volume and pan again when it takes over. Only voices that do overlap get another port
 - **Octaves**: notes are written where they sound, not where the game's key is. SNES: `transpose` in `patch_map`, measured with
   `tools/snes_octaves.py`. PSX: `octave_file` in the YAML file, written by `tools/akao_octaves.py --write`
 - **Staccato in scores**: `mark_staccato()` writes three or more short notes in a row, each at most half as long as the time to the next, as

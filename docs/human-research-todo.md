@@ -28,14 +28,9 @@ Paths below that are gitignored exist only on the owner's machine.
 
 ## 1. Listen and look
 
-- [ ] **Is Secret of Mana "Oracle" in the right key?** (`gme-9rr`, asked 2026-12-25; ~5 minutes.) Use `akao/mid/review/0C Oracle - 2026-12-27.mid`
-  (gitignored), not the older `0C Oracle.mid`, whose celesta is an octave too low. The driver's transpose command used to be ignored, and only
-  some passages of two voices moved, so listen for clashes. The bells at the start (voices 04-07) are written as the game has them; they
-  seem a fifth off because their overtones differ from a MIDI bell's (`docs/snes-driver-check.md`).
-  - Bike Chase was old too: `2C Bike Chase - 2026-12-27.mid` has the bass three octaves lower and the guitar one. Right now?
-  - `akao/mid/review/own-instruments/` has WAV files of Chrono Cross "Fates", FF8 "Force Your Way", FF9 "Battle 1" and FF9 "Ruins of
-    Madain Sari", with the game's own samples (made with vgmtrans and FluidSynth, 90 seconds each). Do they sound like
-    the game?
+- [ ] **Do big PlayStation songs play right in Sonar now?** (`gme-9rr.47`, asked 2026-12-27; ~5 minutes.) Open the three files in
+  `akao/mid/review/2026-12-27-channels/` (gitignored): Chrono Cross "Fates", FF8 "Force Your Way" and FF9 "Battle 1". Voices that take turns
+  share a channel now and set their own volume and pan each time. Listen for parts that jump left or right, or get suddenly loud or quiet.
 
 - [ ] **Do the scores read better now?** (`gme-9rr`, asked 2026-12-26; ~10 minutes.) Seven PDFs are in
   `akao/xml/review/2026-12-26/` (gitignored), made after your first review.
@@ -94,7 +89,7 @@ Paths below that are gitignored exist only on the owner's machine.
   Chrono Cross "Fates - Gods of Destiny". Pick the closest General MIDI instrument for each clip, leave
   "?" where unsure, press Save, and tell an agent where each `labels.json` is.
   - **Which songs next?** Name the ones you want to play. An agent can make a page for any of them.
-  - **Hear them in context:** the WAV files in `own-instruments/` (previous item) play these songs with the same samples.
+  - **Hear them in context:** the WAV files in `own-instruments/` play these songs with the same samples.
   - **Why it matters:** the games don't name their samples, and automatic guessing was wrong most of the
     time (`docs/akao-psx-instruments.md`). Named voices get the right sound and a name in the score.
 
@@ -237,6 +232,7 @@ Tell an agent when that happens, or when a maintainer comments.
 
 | question | answer | bead |
 |---|---|---|
+| Is Secret of Mana "Oracle" in the right key? Is "Bike Chase" right now? Do the own-instruments WAV files sound like the game? | 2026-12-27: "Bike Chase" sounds good and the WAV files "quite close to the game". In "Oracle", sample `20` (voice 04, bars 5-13) is percussion, closest to a rim shot; it is mapped to Side Stick. Much of the song is sound effects that won't suit MIDI or notation, so do not spend more on it. | `gme-9rr` |
 | Is Chrono Cross "Fates" right with its named drums? Are three Chrono Trigger songs in key? Does your program keep MIDI ports apart? | 2026-12-27: the tom fills are "definitely good", the hand drums better. "Kaeru's Theme" and "Courage and Pride" are right. "Bike Chase" had a bass and a guitar too high, but in a file older than the octave fixes. Cakewalk Sonar ignores the ports, so voices 16 and up share channels with 1-15. | `gme-9rr.45`, `gme-9rr.47` |
 | Do SD3 "Little Sweet Cafe", FF6 "Ending 1", FF8 "Force Your Way", FF9 "Battle 1" and Chrono Cross "Fates - Gods of Destiny" sound right as MIDI? | 2026-12-27: the first is fine, "Ending 1" plausible, "Force Your Way" and "Battle 1" OK. "Fates" had the wrong drums where the game has rolling tom fills; its drums are named now, and a new file waits for a listen. | `gme-9rr`, `gme-9rr.45` |
 | Do you have FF9 discs 2-4? | Yes. All 54 missing songs were found on them, plus two that were not listed (`66`, `6A`). Files made before 2026-12-25 for the 54 songs, and for `42`, `68`, `69` and `78`, have the wrong title: do not use them. | `gme-9rr.13` |

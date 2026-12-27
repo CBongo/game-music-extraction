@@ -187,7 +187,7 @@ patch_map:
   0x1D: {gm_patch: 13, transpose: -1, name: "Xylophone"}
   0x1E: {gm_patch: -37, transpose: 0, name: "Side Stick"}     # Percussion
   0x1F: {transpose: 0}  # Sample 0x1F is mana beast roar
-  0x20: {transpose: 0}
+  0x20: {gm_patch: -37, transpose: 0, name: "Side Stick"}     # Percussion; by ear in "Oracle", its main user
   0x21: {gm_patch: 8, transpose: 1, name: "Celesta"}
 
 # Song titles (per sommus.pl lines 17-39)
