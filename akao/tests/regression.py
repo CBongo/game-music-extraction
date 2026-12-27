@@ -39,6 +39,7 @@ GAMES = {
     'chrono_cross': ('psx/cc/CHRONOCROSS1.BIN', [0x14, 0x18, 0x46]),
     'vs': ('psx/vs/SLUS-01040.BIN', [0x15, 0x1D, 0x2F, 0x59]),
 }
+PLAYERS = {'ct/15', 'ff3/06', 'ff3/53', 'som/0D', 'ff7/08'}  # Also extracted with --patch-based-tracks
 
 
 def check_score(path: Path) -> dict:
@@ -118,12 +119,12 @@ def fingerprint(path: Path) -> str:
     return hashlib.sha256(path.read_bytes().replace(b'\r\n', b'\n')).hexdigest()[:16]
 
 
-def run_song(game: str, image: Path, song: int, out_dir: Path) -> dict:
+def run_song(game: str, image: Path, song: int, out_dir: Path, *options: str) -> dict:
     """Extract one song and return its fingerprints and score counts."""
     out_dir.mkdir(parents=True)
     result = subprocess.run(
         [sys.executable, str(AKAO_DIR / 'extract_akao.py'), str(AKAO_DIR / f'{game}.yaml'), str(image),
-         '--song', hex(song)], cwd=out_dir, capture_output=True, text=True, timeout=300)
+         '--song', hex(song), *options], cwd=out_dir, capture_output=True, text=True, timeout=300)
     log = result.stdout + result.stderr
     problems = [line for line in log.splitlines() if 'ERROR' in line or 'WARNING' in line]
     if result.returncode or 'ERROR' in log or 'OK: Generated' not in log:
@@ -163,6 +164,9 @@ def main() -> int:
                     skipped += 1
                 else:
                     jobs[name] = pool.submit(run_song, game, image, song, root / name)
+                    if name in PLAYERS:
+                        jobs[f'{name}/players'] = pool.submit(run_song, game, image, song, root / f'{name}-players',
+                                                              '--patch-based-tracks')
 
         for name, job in jobs.items():
             try:

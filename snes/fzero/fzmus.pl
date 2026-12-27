@@ -232,7 +232,7 @@ for ($song = 0, $numdone = 0; $song < @dosong; $song++) {
             my $mnote = 12 * ($octave + $t[$v]+2) + $note 
             					+ $transpose + $transpose[$v];
             push @{$e[$v]}, ['note', $totaltime, $notedur, $channel[$v],
-            	 $mnote, $velocity[$v], $dur[$v]];
+            	 $mnote, $velocity[$v], $dur[$v], $inst[$v]];
             $held[$v] = $e[$v][-1];
             $notedesc = sprintf "Note %-3s (%02X)",
             				 $notes[$note] . ($octave + 2), $mnote;
@@ -240,7 +240,7 @@ for ($song = 0, $numdone = 0; $song < @dosong; $song++) {
             # percussion note, or a drum sample used as an instrument
             $inst[$v] = $cmd - 0xca + $percbase if $cmd >= 0xca;
             push @{$e[$v]}, ['note', $totaltime, $notedur, 9,
-            	 -$patchmap[$inst[$v]], $velocity[$v], $dur[$v]];
+            	 -$patchmap[$inst[$v]], $velocity[$v], $dur[$v], $inst[$v]];
             $held[$v] = $e[$v][-1];
             push @drums, [$v, $held[$v]];
             $notedesc = sprintf "Perc %02X (%02X)", $cmd, $inst[$v];

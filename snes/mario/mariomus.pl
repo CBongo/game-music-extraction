@@ -153,6 +153,7 @@ for ($song = 0, $numdone = 0; $song < @{$dosong{$songbank}}; $song++) {
   my @durpct;
   my @volume = (0xff) x 8;
   my @velocity;
+  my @inst;
   my @pan = (0xa) x 8;
   my (@volfade, @panfade, $mvolfade, $tempofade);
   my @channel = (0,1,2,3,4,5,6,7);
@@ -268,14 +269,14 @@ for ($song = 0, $numdone = 0; $song < @{$dosong{$songbank}}; $song++) {
             my ($octave, $note) = (int($cmd/0xc), $cmd % 0xc);
             my $mnote = 12 * ($octave + 2) + $note + $t[$v] + $transpose;
             push @{$e[$v]}, ['note', $totaltime, $notedur, $channel[$v],
-            	 $mnote, $velocity[$v], $dur[$v]];
+            	 $mnote, $velocity[$v], $dur[$v], $inst[$v]];
             &$hold($v);
             $notedesc = sprintf "Note %-3s (%02X)",
             				 $notes[$note] . ($octave + 2), $mnote;
           } else {
             # percussion note
             push @{$e[$v]}, ['note', $totaltime, $notedur, 9,
-            	 -$patchmap[$cmd-0xd0+0x13], $velocity[$v], $dur[$v]];
+            	 -$patchmap[$cmd-0xd0+0x13], $velocity[$v], $dur[$v], $inst[$v]];
             &$hold($v);
             push @drums, [$v, $e[$v][-1]];
             $notedesc = sprintf "Perc %02X", $cmd;
@@ -297,6 +298,7 @@ for ($song = 0, $numdone = 0; $song < @{$dosong{$songbank}}; $song++) {
 
           if ($cmd == 0xda) {
             # set patch
+            $inst[$v] = $op[0];
             my $inst = $patchmap[$op[0]];
             $t[$v] = $transp[$op[0]];
 	    	push @{$e[$v]}, ['patch_change', $totaltime, $v, $inst];

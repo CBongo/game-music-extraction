@@ -7,7 +7,7 @@ use strict;
 use JSON::PP;
 
 # $e has the events of each voice in the form of MIDI::Score.  Its notes have the
-# full length in ticks, ties included, as an extra last element.
+# full length in ticks, ties included, and the number of the instrument as extra last elements.
 # $loop is [first tick, last tick + 1] of the part that repeats, or undef.
 sub write_score {
   my ($file, $title, $ticks, $cevents, $e, $loop) = @_;
@@ -23,11 +23,12 @@ sub write_score {
     foreach my $event (@{$e->[$v]}) {
       $program = $event->[3] if $event->[0] eq 'patch_change';
       next unless $event->[0] eq 'note';
-      my (undef, $start, $played, $channel, $pitch, $velocity, $full) = @$event;
+      my (undef, $start, $played, $channel, $pitch, $velocity, $full, $instrument) = @$event;
       my $drum = $channel == 9;
       push @notes, {start => $start + 0, played => $played + 0, full => $full + 0,
                     pitch => $pitch + 0, velocity => $velocity + 0,
                     program => $drum ? undef : $program + 0,
+                    instrument => sprintf("%02X", $instrument || 0),
                     levels => [map { $drum ? $velocity + 0 : $velocity * &$level($_) / 127 }
                                $start, $start + ($played > 1 ? $played - 1 : 0)]};
     }

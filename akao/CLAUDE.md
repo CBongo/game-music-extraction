@@ -31,6 +31,7 @@ The extractor is organized into focused modules for maintainability:
 - **akao/ir_events.py** - Intermediate representation event definitions
 - **akao/output_generators.py** - MIDI and text output generators
 - **akao/musicxml_generator.py** - MusicXML scores: quantizing, ties, rests, tuplets, clefs, estimated keys. `write_score()` is also used by `tools/nspc_scores.py` for other SNES games
+- **akao/score_parts.py** - Parts for players: shares the notes of each instrument among as few players as can play them
 - **akao/*.yaml** - Song configuration files (ff2.yaml, ff3.yaml, ff9.yaml, etc.)
 - **akao/label_instruments.py** - Names PSX samples by ear and fills `akao/*_instruments.yaml`; see docs/akao-psx-instruments.md
 - **akao/tests/** - Test scripts for validation; `regression.py` is the main check
@@ -98,6 +99,10 @@ The AKAO extractor uses a two-pass architecture:
 - **Slurs in scores**: `mark_slurs()` follows the driver's slur command (`slurred` on Pass 2 notes). Over 16 beats it writes "legato" instead.
   FF2, FF5 and SoM songs have no slurs. The roll isn't written: it only closes the gaps between notes
 - **Keys in scores**: estimated by `estimate_key()`; `key: "D major"` on a song in the YAML file replaces the estimate
+- **Parts for players** (`--patch-based-tracks`): `arrange_parts()` gives each instrument as many parts as it has notes at the same time.
+  Pianos, organs and harps become one part on two staves; guitar lines are joined if one player can reach them. Transposing instruments are written
+  in their own key. One MusicXML file is both conductor score and parts: MuseScore makes a part per instrument when it opens it (Parts button).
+  GM program 0 means that nobody has named the sample, so those are split by the game's number ("Instrument 0A") and never joined
 - **Repeats in scores**: MusicXML writes intro + one loop with repeat barlines when all voices repeat
   together (`find_repeat()`), otherwise intro + 2 loops. MIDI always has intro + 2 loops
 - **Jumps set by the game** (PSX `FE07`): taken if the song's `game_value` in the YAML file is at least the operand; the default is 0.

@@ -335,7 +335,7 @@ for ($song = 0, $numdone = 0; $song < @dosong; $song++) {
             					+ ($transpose[$v] || 0)
             					+ floor(($rptpitch[$v] || 0) / 16 + 0.5);
             push @{$e[$v]}, ['note', $totaltime, $notedur, $channel[$v],
-            	 $mnote, $velocity[$v], $dur[$v]];
+            	 $mnote, $velocity[$v], $dur[$v], $inst[$v]];
             &$hold($v);
             $notedesc = sprintf "Note %-3s (%02X)",
             				 $notes[$note] . ($octave + 2), $mnote;
@@ -349,7 +349,7 @@ for ($song = 0, $numdone = 0; $song < @dosong; $song++) {
                                &pan_cc($pan[$v])];
             }
             push @{$e[$v]}, ['note', $totaltime, $notedur, 9,
-            	 -$patchmap[$inst[$v]], $velocity[$v], $dur[$v]];
+            	 -$patchmap[$inst[$v]], $velocity[$v], $dur[$v], $inst[$v]];
             &$hold($v);
             push @drums, [$v, $e[$v][-1], $drumtbl[$drum][1]];
             $notedesc = sprintf "Perc %02X", $drum;

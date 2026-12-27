@@ -10,14 +10,15 @@ import sys
 import xml.etree.ElementTree as ET
 from bisect import bisect_right
 from collections import Counter, defaultdict
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from itertools import groupby
 from pathlib import Path
 from statistics import median_low
-from typing import Dict, List, NamedTuple, Optional, Set, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 from format_base import GM_DRUMS, GM_INSTRUMENTS, merge_tempos
-from output_generators import organize_by_patch, time_signatures
+from output_generators import time_signatures
+from score_parts import SHIFT, Mark, Part, ScoreNote, Span, arrange_parts
 
 QUARTER = 96  # MIDI ticks per quarter note; also the MusicXML divisions value
 
@@ -40,8 +41,6 @@ ACCENT = 1.3  # Marks above the usual level under the same dynamic
 SWELL = 1.5  # Marks that a held note must rise or fall to get a hairpin of its own
 ACCENT_RUN = 3  # More accents in a row are a louder passage
 LONG_SLUR = QUARTER * 16  # Longer ones are a setting of the voice rather than a phrase
-
-SHIFT = 8  # Echo voices and some loops run up to this many ticks late
 
 # GM drum note -> (display step, display octave, x notehead)
 DRUM_DISPLAY = {
@@ -70,48 +69,6 @@ class Measure:
         self.group = self.cell
         if self.beat_type >= 8:
             self.group *= 3 if self.beats % 3 == 0 else 2
-
-
-class Span(NamedTuple):
-    """A note as played, unquantized."""
-    start: int
-    end: int
-    pitch: int
-    levels: Tuple[int, int]  # Volume (0-127) at the start and end
-    slurred: bool = False  # Into the next note
-
-
-@dataclass
-class ScoreNote:
-    """A chord (or single note) with quantized absolute times."""
-    start: int
-    end: int
-    pitches: List[int]
-    levels: Tuple[int, int] = (0, 0)
-    slurred: bool = False  # Played legato into the next note
-    staccato: bool = False
-    accent: bool = False
-    slur: str = ''  # 'start' or 'stop' if a written slur begins or ends here
-
-
-class Mark(NamedTuple):
-    """A dynamic, hairpin end or word below the staff. Sorted in the order to write them."""
-    time: int
-    order: int
-    kind: str  # 'stop', 'dynamics', 'crescendo', 'diminuendo' or 'words'
-    text: str = ''
-
-
-@dataclass
-class Part:
-    """One staff of the score."""
-    name: str
-    notes: List[Span]
-    percussion: bool = False
-    program: int = 0  # GM program used most
-    voices: List[List[ScoreNote]] = field(default_factory=list)
-    triplet_cells: Dict[int, int] = field(default_factory=dict)  # Absolute start -> length
-    marks: List[Mark] = field(default_factory=list)
 
 
 def build_measures(signatures: List[Tuple[int, int, int]], end: int) -> List[Measure]:
@@ -640,7 +597,7 @@ class MusicXmlGenerator:
 
         Args:
             format_handler: Format handler instance (for Pass 2 parsing)
-            patch_based_tracks: If True, organize tracks by patch; if False, by voice
+            patch_based_tracks: If True, write parts for the players of each instrument; if False, one per voice
         """
         self.format_handler = format_handler
         self.patch_based_tracks = patch_based_tracks
@@ -699,27 +656,34 @@ class MusicXmlGenerator:
         repeat = find_repeat(parts, measures, intro, loop, voice_loops)
         if repeat:
             measures, tempos = self._apply_repeat(parts, signatures, tempos, *repeat)
-        dropped = sum(quantize(part, measures) for part in parts)
-        parts = [part for part in parts if part.voices]
+        if self.patch_based_tracks:
+            # After the search for the repeat, so that both loops can't be shared out differently
+            parts = arrange_parts(parts, [measure.start for measure in measures])
+        dropped = sum(quantize(staff, measures) for part in parts for staff in part.staves)
+        parts = [part for part in parts if any(staff.voices for staff in part.staves)]
+        staves = [staff for part in parts for staff in part.staves]
         if dropped:
             print(f"WARNING: MusicXML {output_path.stem.split()[0]}: {dropped} notes too short or duplicated, "
                   f"left out of the score", file=sys.stderr)
-        key = parse_key(key_name) if key_name else estimate_key(parts)
-        self.flat_sixth = has_flat_sixth(parts, key or 0)
+        key = parse_key(key_name) if key_name else estimate_key(staves)
+        self.flat_sixth = has_flat_sixth(staves, key or 0)
         repeat_start = next((measure.start for measure in measures if measure.repeat_start), None)
         for part in parts:
-            mark_slurs(part)
-            mark_dynamics(part, forte, repeat_start)
+            whole = replace(part, voices=[voice for staff in part.staves for voice in staff.voices])  # Shares the marks
+            mark_slurs(whole)
+            mark_dynamics(whole, forte, repeat_start)
             part.marks.sort()
 
         root = ET.Element('score-partwise', version='3.1')
         ET.SubElement(ET.SubElement(root, 'work'), 'work-title').text = title
-        self._write_page_layout(root, len(parts))
+        self._write_page_layout(root, len(staves))
         part_list = ET.SubElement(root, 'part-list')
 
         for idx, part in enumerate(parts, 1):
             score_part = ET.SubElement(part_list, 'score-part', id=f"P{idx}")
             ET.SubElement(score_part, 'part-name').text = part.name
+            if part.abbreviation:
+                ET.SubElement(score_part, 'part-abbreviation').text = part.abbreviation
             if part.percussion:
                 drums = sorted({p for voice in part.voices for note in voice for p in note.pitches})
                 for drum in drums:
@@ -790,14 +754,11 @@ class MusicXmlGenerator:
             ET.SubElement(margins, f"{side}-margin").text = f"{12 * 40 / staff_mm:.0f}"
 
     def _make_parts(self, parsed_tracks: List[Dict]) -> List[Part]:
-        """Collect notes into parts: one per voice (or GM program), and one for all drums."""
+        """Collect notes into parts: one per voice, and one for all drums."""
         def spans(events: List[Dict]) -> List[Span]:
-            return [Span(e['time'], e['time'] + e['written_duration'], e['note'], e['levels'], e['slurred'])
+            return [Span(e['time'], e['time'] + e['written_duration'], e['note'], e['levels'], e['slurred'],
+                         track['voice_num'], e['program'], e['instrument'])
                     for e in events]
-
-        if self.patch_based_tracks:
-            return [Part(track['name'], spans(track['events']), track['program'] is None, track['program'] or 0)
-                    for track in organize_by_patch(parsed_tracks)[0]]
 
         parts = []
         drums: Dict[Tuple[int, int], Tuple[int, int]] = {}  # (time, drum) -> levels
@@ -837,8 +798,17 @@ class MusicXmlGenerator:
     def _write_part(self, part_elem: ET.Element, part_id: str, part: Part, measures: List[Measure],
                     key: Optional[int], tempos: List[Tuple[int, int]]):
         """Write all measures of one part."""
-        sign, line, octave_change = choose_clef([p for voice in part.voices for note in voice for p in note.pitches])
-        cursors = [0] * len(part.voices)
+        interval, sharps = part.transposition
+        if key is not None and sharps:
+            key += sharps
+            key -= 12 if key > 7 else 0
+        clefs = [staff.clef or choose_clef([p - interval for voice in staff.voices for note in voice for p in note.pitches])
+                 for staff in part.staves]
+        # MusicXML numbers the voices of all staves together, and MuseScore expects four to a staff
+        first_voices = [1, max(5, len(part.voices) + 1)]
+        voices = [(staff, number, voice) for staff, first in zip(part.staves, first_voices)
+                  for number, voice in enumerate(staff.voices or [[]], first)]
+        cursors = [0] * len(voices)
         song_end = measures[-1].start + measures[-1].length
 
         for number, measure in enumerate(measures, 1):
@@ -855,12 +825,24 @@ class MusicXmlGenerator:
                 ET.SubElement(time_elem, 'beats').text = str(measure.beats)
                 ET.SubElement(time_elem, 'beat-type').text = str(measure.beat_type)
                 if number == 1:
-                    clef = ET.SubElement(attributes, 'clef')
-                    ET.SubElement(clef, 'sign').text = 'percussion' if part.percussion else sign
-                    if not part.percussion:
-                        ET.SubElement(clef, 'line').text = line
-                        if octave_change:
-                            ET.SubElement(clef, 'clef-octave-change').text = str(octave_change)
+                    if part.lower:
+                        ET.SubElement(attributes, 'staves').text = '2'
+                    for staff_number, (sign, line, octave_change) in enumerate(clefs, 1):
+                        clef = ET.SubElement(attributes, 'clef', {'number': str(staff_number)} if part.lower else {})
+                        ET.SubElement(clef, 'sign').text = 'percussion' if part.percussion else sign
+                        if not part.percussion:
+                            ET.SubElement(clef, 'line').text = line
+                            if octave_change:
+                                ET.SubElement(clef, 'clef-octave-change').text = str(octave_change)
+                    if interval:
+                        octaves = int(interval / 12)
+                        transpose = ET.SubElement(attributes, 'transpose')
+                        # Steps of the staff: 2 semitones are a second, 7 a fifth, 9 a sixth
+                        steps = {0: 0, -2: -1, -7: -4, -9: -5}[interval - octaves * 12]
+                        ET.SubElement(transpose, 'diatonic').text = str(steps)
+                        ET.SubElement(transpose, 'chromatic').text = str(interval - octaves * 12)
+                        if octaves:
+                            ET.SubElement(transpose, 'octave-change').text = str(octaves)
 
             stop = measure.start + measure.length
             for time, bpm in tempos:
@@ -875,7 +857,7 @@ class MusicXmlGenerator:
 
             marks = [mark for mark in part.marks if measure.start <= mark.time < stop or mark.time == stop == song_end]
             written = False
-            for voice_idx, voice in enumerate(part.voices):
+            for voice_idx, (staff, voice_number, voice) in enumerate(voices):
                 while cursors[voice_idx] < len(voice) and voice[cursors[voice_idx]].end <= measure.start:
                     cursors[voice_idx] += 1
                 spans: List[Tuple[int, int, Optional[ScoreNote]]] = []
@@ -887,14 +869,14 @@ class MusicXmlGenerator:
                         spans.append((pos, note.start, None))
                     pos = min(note.end, stop)
                     spans.append((max(note.start, measure.start), pos, note))
-                if voice_idx and not spans:
+                if voice_number not in first_voices and not spans:
                     continue
                 if pos < stop:
                     spans.append((pos, stop, None))
                 if written:
                     ET.SubElement(ET.SubElement(elem, 'backup'), 'duration').text = str(measure.length)
-                self._write_voice(elem, part_id, part, measure, spans, str(voice_idx + 1), key or 0,
-                                  [] if written else marks)
+                self._write_voice(elem, part_id, staff, measure, spans, str(voice_number), key or 0,
+                                  [] if written else marks, (2 if staff is part.lower else 1) if part.lower else None)
                 written = True
             if measure.repeat_end:
                 self._write_repeat(elem, 'right', 'light-heavy', 'backward')
@@ -921,7 +903,8 @@ class MusicXmlGenerator:
             ET.SubElement(direction, 'offset').text = str(mark.time - position)
 
     def _write_voice(self, elem: ET.Element, part_id: str, part: Part, measure: Measure,
-                     spans: List[Tuple[int, int, Optional[ScoreNote]]], voice: str, key: int, marks: List[Mark]):
+                     spans: List[Tuple[int, int, Optional[ScoreNote]]], voice: str, key: int, marks: List[Mark],
+                     staff: Optional[int]):
         """Write one voice of one measure, with the marks of the part before the notes they belong to."""
         marks = list(marks)
         if len(spans) == 1 and spans[0][2] is None:
@@ -931,6 +914,8 @@ class MusicXmlGenerator:
             ET.SubElement(note_elem, 'rest', measure='yes')
             ET.SubElement(note_elem, 'duration').text = str(measure.length)
             ET.SubElement(note_elem, 'voice').text = voice
+            if staff:
+                ET.SubElement(note_elem, 'staff').text = str(staff)
             return
 
         # A drum hit is one note, with rests for any time left over
@@ -954,7 +939,7 @@ class MusicXmlGenerator:
                     ET.SubElement(unpitched, 'display-step').text = step
                     ET.SubElement(unpitched, 'display-octave').text = str(octave)
                 else:
-                    step, alter, octave = spell(pitch, key, self.flat_sixth)
+                    step, alter, octave = spell(pitch - part.transposition[0], key, self.flat_sixth)
                     pitch_elem = ET.SubElement(note_elem, 'pitch')
                     ET.SubElement(pitch_elem, 'step').text = step
                     if alter:
@@ -984,6 +969,8 @@ class MusicXmlGenerator:
                     ET.SubElement(modification, 'normal-notes').text = '2'
                 if notehead_x:
                     ET.SubElement(note_elem, 'notehead').text = 'x'
+                if staff:
+                    ET.SubElement(note_elem, 'staff').text = str(staff)
 
                 tuplet = []
                 if triplet is not None and not chord_idx:

@@ -4,6 +4,8 @@
 The Perl extractors write what a MIDI file loses (full note lengths, volume within notes, the loop) to snes/GAME/xml.
 This gives it to the score writer of the AKAO extractor. Metre, key and beat length are in snes/scores.yaml.
 
+With --patch-based-tracks one file is conductor score and parts: MuseScore makes a part per instrument when it opens it.
+
 Usage: python tools/nspc_scores.py GAME [SONG ...] [--patch-based-tracks] [--output FOLDER]
   GAME is a folder in snes/; run its extractor first. SONG is the start of a file name, such as 02 or B00.
   OUTPUT is snes/GAME/xml if not given.
@@ -45,7 +47,8 @@ def read_song(path: Path, ticks: int | None = None) -> tuple[dict, list, int, in
             events.append({"type": "note", "time": (note["start"] + shift) * scale, "duration": min(note["played"], full) * scale,
                            "written_duration": full * scale, "note": note["pitch"], "velocity": note["velocity"],
                            "levels": tuple(round(level) for level in note["levels"]), "slurred": False,
-                           "percussion": note["program"] is None, "program": note["program"]})
+                           "percussion": note["program"] is None, "program": note["program"],
+                           "instrument": note["instrument"]})
         voices.append({"voice_num": voice["voice"], "events": events})
     if voices:
         # The tempo at the start of the loop may differ from that at its end
@@ -85,7 +88,7 @@ def main() -> None:
     settings = yaml.safe_load((REPO / "snes" / "scores.yaml").read_text(encoding="utf-8"))
     parser.add_argument("game", choices=settings)
     parser.add_argument("songs", nargs="*")
-    parser.add_argument("--patch-based-tracks", action="store_true", help="one part per instrument instead of per voice")
+    parser.add_argument("--patch-based-tracks", action="store_true", help="parts for the players of each instrument instead of one per voice")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     game, folder = settings[args.game], REPO / "snes" / args.game

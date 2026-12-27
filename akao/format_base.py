@@ -743,7 +743,7 @@ class Pass2State:
     current_pan: int = 64
     program: int = 0  # GM program last selected
     perc_key: int = 0  # Drum key of the current patch (0 = melodic; SNES)
-    instrument: Tuple[bool, int] = (False, 0)  # PSX: (True if a key split instrument, number)
+    instrument: Tuple[bool, int] = (False, 0)  # The game's number (True if a key split instrument; PSX)
     percussion_mode: bool = False  # PSX drum kit mode: the note number selects a drum
     drums: Optional[List[Tuple[float, int]]] = None  # Expression and pan of each drum, if the kit sets them (FF7)
     transpose_octaves: int = 0  # From the patch map

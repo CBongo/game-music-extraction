@@ -40,7 +40,7 @@ def main():
         print("  source_file             - ISO/ROM file containing the game data")
         print()
         print("Options:")
-        print("  --patch-based-tracks    - Organize MIDI tracks by instrument/patch instead of sequence")
+        print("  --patch-based-tracks    - One MIDI track per instrument and score parts for its players, instead of one per voice")
         print("  --song <id>             - Extract only the specified song ID (decimal or hex with 0x)")
         print()
         print("Examples:")

@@ -1029,6 +1029,7 @@ class SNESUnified(SequenceFormat):
                     'written_duration': midi_dur,  # Full length, for notation
                     'percussion': bool(state.perc_key),
                     'program': event.metadata.get('program', state.program),
+                    'instrument': f"{state.instrument[1]:02X}",
                     'note': midi_note,
                     'velocity': note_velocity,
                     'slurred': state.slur_enabled  # Into the next note
@@ -1101,6 +1102,7 @@ class SNESUnified(SequenceFormat):
                     # Regular instrument
                     state.perc_key = 0
                     state.program = event.gm_patch
+                    state.instrument = (False, event.inst_id or 0)
                     state.transpose_octaves = event.transpose
                     state.midi_events.append({
                         'type': 'program_change',

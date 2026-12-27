@@ -509,6 +509,7 @@ class AKAOBase(SequenceFormat):
                     'written_duration': midi_dur,  # Full length, for notation
                     'percussion': gm_instrument < 0,
                     'program': state.program,
+                    'instrument': f"{'split ' if state.instrument[0] else ''}{state.instrument[1]:02X}",
                     'note': -gm_instrument if gm_instrument < 0 else
                     max(0, min(127, key + 12 * self._octaves_above_key(all_track_data['header'], state, key))),
                     'velocity': 0,  # Set by advance(), with 'levels' at the start and end of the note

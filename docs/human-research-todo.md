@@ -62,6 +62,14 @@ Paths below that are gitignored exist only on the owner's machine.
     you would rather play it *mp*.
   - Slurs: see FF6 "Setzer".
 
+- [ ] **Are the parts per instrument a good start for editing?** (`gme-9rr.32`, asked 2026-12-27; ~15 minutes.) Open the MusicXML files in
+  `akao/xml/review/2026-12-27-parts/` (gitignored) in MuseScore; the Parts button lists a part for each player.
+  - SoM "Tell a Strange Tale": would you play from the Flute 1 and Electric Piano parts?
+  - Piano and guitar notes keep their full length, which can need two or three voices on a staff (Mario World "SMWorld 2", FF6 "Terra"
+    guitars). Would you rather have them cut at the next note, as an arpeggio that rings on (`gme-9rr.34`)?
+  - Some parts have only a few notes, because a third or fourth note sounds just once. Leave them out, or keep them for you to decide?
+  - Trumpets, clarinets, saxes and horns are written in their own key; the Concert Pitch button switches that. Right for you?
+
 - [ ] **Do the scores of the other SNES games look right?** (`gme-9rr`, asked 2026-12-27; ~10 minutes.) Six PDFs are in
   `akao/xml/review/2026-12-27-snes/` (gitignored): F-Zero "Mute City", Mario World "Water" and "SMWorld 2", Lemmings "Lemming1", Gradius III
   "Desert" and "High Speed". The rest are in `snes/*/xml/`.
