@@ -6,7 +6,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from musicxml_generator import build_measures, mark_staccato  # noqa: E402
-from score_parts import SHIFT, Part, ScoreNote, Span, align_strums, arrange_parts, choose_clefs, divide, two_voices  # noqa: E402
+from score_parts import SHIFT, Part, ScoreNote, Span, align_strums, arrange_parts, choose_clefs, divide, drop_echoes, two_voices  # noqa: E402
 
 
 def note(start, end, pitch, voice=0, program=73, unnamed=''):
@@ -78,6 +78,36 @@ class ScorePartsTest(unittest.TestCase):
         self.assertEqual(choose_clefs([low[:12] + high[12:16] + low[16:]], bars, True), [True] * 8)
         self.assertEqual(choose_clefs([low[:12] + high[12:]], bars, True), [True] * 3 + [False] * 5)
         self.assertEqual(choose_clefs([high[12:]], bars, True), [False] * 8)  # Rests at the start have the clef of the first notes
+
+    def echo(self, delay, level, pitches=(60, 64, 67, 72), voice=1):
+        return [Span(t * 24 + delay, t * 24 + delay + 20, pitches[t % len(pitches)] + t // 8, (level, level), voice=voice)
+                for t in range(32)]
+
+    def test_echo_is_left_out(self):
+        tune = self.echo(0, 100, voice=0)
+        rest = drop_echoes(tune + self.echo(16, 80) + self.echo(32, 50, voice=2))
+        self.assertEqual([n._replace(echoed=False) for n in rest], tune)
+        self.assertTrue(all(n.echoed for n in rest))
+
+    def test_only_the_echoing_passage_is_left_out(self):
+        own = [Span(2000 + t * 24, 2020 + t * 24, 50 + t % 5, (80, 80), voice=1) for t in range(20)]
+        self.assertEqual([n for n in drop_echoes(self.echo(0, 100, voice=0) + self.echo(16, 80) + own) if n.voice == 1], own)
+
+    def test_echo_that_begins_with_the_tune(self):
+        tune, late = self.echo(0, 100, voice=0), self.echo(16, 80)
+        late[0] = late[0]._replace(start=0)
+        self.assertEqual(len(drop_echoes(tune + late)), len(tune))
+
+    def test_other_repetitions_are_no_echo(self):
+        tune = self.echo(0, 100, voice=0)
+        for other in (self.echo(48, 100), self.echo(0, 70), self.echo(16, 80, (60, 60, 60, 60))[:8],
+                      self.echo(16, 80)[:9] + [note(t * 24, t * 24 + 20, 40, 1) for t in range(40, 60)]):  # Canon, doubling, one note
+            self.assertEqual(drop_echoes(tune + other), tune + other)
+
+    def test_chord_strummed_again_is_no_echo(self):
+        spans = [Span(t * 96 + late + i * step, t * 96 + 90, 50 + i * 5 + t % 3, (level, level), voice=i + first)
+                 for late, step, level, first in ((0, 4, 100, 0), (36, -4, 80, 3)) for i in range(3) for t in range(12)]
+        self.assertEqual(len(drop_echoes(spans)), len(spans))
 
     def test_strummed_chord_starts_together(self):
         spans = [note(t + 4 * i, t + 4 * i + 48, p, i, 25) for t in range(0, 384, 48) for i, p in enumerate((56, 59, 63))]

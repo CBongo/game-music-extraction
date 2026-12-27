@@ -6,7 +6,7 @@ instrument as many parts as it has notes at the same time, and puts those of a p
 """
 
 from bisect import bisect_left, bisect_right
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
 from heapq import heappop, heappush
 from itertools import groupby, product
@@ -20,6 +20,11 @@ SHIFT = 8  # Echo voices and some loops run up to this many ticks late
 
 TWO_STAVES = {*range(9), *range(16, 21), 46}  # Pianos, harpsichord, clavi, celesta, organs, harp
 GUITARS = range(24, 32)
+LONGEST_ECHO = QUARTER * 2  # Ticks to the repeated note
+ECHO_LEVEL = 0.95  # An echo has at most this part of the level of the voice it repeats
+ECHO_NOTES, ECHO_PITCHES = 16, 3  # Fewest notes in a row, and different pitches among them, to be an echo rather than chance
+WHOLE_ECHO = 8  # Fewest notes if the voice plays nothing else
+NO_ECHO = QUARTER * 16  # Shortest passage to get "no echo"; other voices of the part can play a few notes alone
 STRUM_STEP = 3  # Ticks from string to string; less is inaccurate timing
 STRUM_SIGNS = 4  # More strummed chords in a row are "simile"
 GUITAR_NOTES, GUITAR_SPAN = 6, 28  # Most notes in a chord, and semitones between its lowest and highest
@@ -78,6 +83,7 @@ class Span(NamedTuple):
     program: int = 0  # GM program; 0 if the instrument has no name yet
     unnamed: str = ''  # The game's own number, as text, if it has no name yet
     strum: str = ''  # 'up' or 'down' if it belongs to a chord strummed from the lowest or highest note
+    echoed: bool = False  # By a voice that is left out
 
 
 @dataclass
@@ -94,6 +100,7 @@ class ScoreNote:
     strum: str = ''  # As in Span; signs are written on these
     held: bool = False  # Outlasts other notes on the staff
     ringing: bool = False  # Cut at the next note, but held into it by the game
+    echoed: bool = False  # As in Span
     slur: str = ''  # 'start' or 'stop' if a written slur begins or ends here
 
 
@@ -147,6 +154,7 @@ def arrange_parts(parts: List[Part], bars: List[int]) -> List[Part]:
             instruments[span.program, span.unnamed].append(span)
 
     for (program, unnamed), spans in sorted(instruments.items()):
+        spans = drop_echoes(spans)
         name = f"Instrument {unnamed}" if unnamed else GM_INSTRUMENTS[program]
         ring = '' if unnamed else RING.get(program, '')
         two_staves = program in TWO_STAVES and not unnamed
@@ -175,6 +183,57 @@ def abbreviate(name: str) -> str:
     """Short instrument name for all systems after the first."""
     words = [ABBREVIATIONS.get(word) or (word if len(word) <= 5 else f"{word[:4]}.") for word in name.split()]
     return ABBREVIATIONS.get(name) or ' '.join(words)
+
+
+def drop_echoes(spans: List[Span]) -> List[Span]:
+    """Leave out passages in which a voice repeats a louder one of the same instrument a moment later.
+
+    The games' composers did this to imitate an echo. The notes that remain are marked as echoed.
+    """
+    voices: Dict[int, List[Span]] = defaultdict(list)
+    for span in sorted(spans, key=lambda s: s.start):
+        voices[span.voice].append(span)
+    found = []  # Delay, notes of the source, their echoes
+    for source, echo in product(voices, voices):
+        if source == echo:
+            continue
+        played = {(span.start, span.pitch): span for span in voices[source]}
+        by_pitch: Dict[int, List[int]] = defaultdict(list)
+        for start, pitch in played:
+            by_pitch[pitch].append(start)
+        delays: Counter = Counter()
+        for span in voices[echo]:
+            starts = by_pitch[span.pitch]
+            delays.update(span.start - start for start in
+                          starts[bisect_left(starts, span.start - LONGEST_ECHO):bisect_right(starts, span.start)])
+        if not delays:
+            continue
+        # A pattern that repeats fits several delays. If it fits none best, the voices play together
+        delay = min(d for d, count in delays.items() if count >= 0.9 * max(delays.values()))
+        if delay == 0:
+            continue
+        # A voice may begin together with the source, and fall behind by holding that note longer
+        repeats = [(span.start - delay, span.pitch) in played or (span.start, span.pitch) in played for span in voices[echo]]
+        for idx, span in enumerate(voices[echo][1:-1], 1):
+            if repeats[idx - 1] and repeats[idx + 1] and any(0 < span.start - start <= LONGEST_ECHO for start in by_pitch[span.pitch]):
+                repeats[idx] = True  # A single note with another delay
+        for is_echo, run in groupby(zip(repeats, voices[echo]), lambda item: item[0]):
+            echoes = [span for _, span in run]
+            pairs = [(played[span.start - delay, span.pitch], span) for span in echoes if (span.start - delay, span.pitch) in played]
+            sources = [first for first, _ in pairs]
+            if (is_echo and len(pairs) >= (WHOLE_ECHO if all(repeats) else ECHO_NOTES)
+                    and len({span.pitch for span in sources}) >= ECHO_PITCHES
+                    and median(max(b.levels) / max(1, *a.levels) for a, b in pairs) <= ECHO_LEVEL):
+                found.append((delay, sources, echoes))
+
+    left_out, echoed = set(), set()
+    for delay, sources, echoes in found:
+        # Strings of a chord that is strummed twice have slightly different delays
+        if not any(0 < abs(delay - other_delay) <= SHIFT and echoes[0].start < theirs[-1].start
+                   and theirs[0].start < echoes[-1].start for other_delay, _, theirs in found):
+            left_out.update(echoes)
+            echoed.update(sources)
+    return [span._replace(echoed=span in echoed) for span in spans if span not in left_out]
 
 
 def align_strums(spans: List[Span]) -> List[Span]:
@@ -540,3 +599,14 @@ def mark_ringing(part: Part):
     first = next((a for a, b in zip(times, times[RINGING_NOTES - 1:]) if b - a <= QUARTER * 4), None)
     if first is not None:
         part.marks.append(Mark(first, 3, 'words', part.ring))
+
+
+def mark_echo(part: Part):
+    """Write where echoes that are left out begin and end."""
+    notes = sorted((note for staff in part.staves for voice in staff.voices for note in voice), key=lambda n: n.start)
+    now = False
+    for echoed, run in groupby(notes, lambda note: note.echoed):
+        passage = list(run)
+        if echoed != now and (echoed or passage[-1].end - passage[0].start >= NO_ECHO):
+            part.marks.append(Mark(passage[0].start, 3, 'words', 'with echo' if echoed else 'no echo'))
+            now = echoed

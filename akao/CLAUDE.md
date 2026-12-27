@@ -107,6 +107,8 @@ The AKAO extractor uses a two-pass architecture:
   rhythms in a hand, wide chords, ledger lines, changes). `choose_clefs()` changes a keyboard staff's clef only where that saves enough ledger lines.
   On the staves of these instruments `two_voices()` cuts notes that ring into the next one, and `RING` holds the direction that says so ("con
   pedale", "let ring", "l.v.", "legatissimo"). A note that outlasts later ones, such as a bass below a melody, keeps its length.
+  `drop_echoes()` leaves out passages in which a voice repeats a louder one of the same instrument after a fixed short delay, an imitated echo;
+  `mark_echo()` writes "with echo" on the part that plays the notes, and "no echo" where a longer passage has none. MIDI and per-voice scores keep them.
   A sample without `gm_patch` (SNES) or without an entry (PSX) has no name yet: it plays as piano, and its part is "Instrument 0A", by the game's sample
   number, and never joined. `gm_patch: 0` is a real piano
 - **Repeats in scores**: MusicXML writes intro + one loop with repeat barlines when all voices repeat

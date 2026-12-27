@@ -18,7 +18,7 @@ from typing import Dict, List, Optional, Set, Tuple
 
 from format_base import GM_DRUMS, GM_INSTRUMENTS, merge_tempos
 from output_generators import time_signatures
-from score_parts import QUARTER, SHIFT, Mark, Part, ScoreNote, Span, arrange_parts, choose_clefs, mark_ringing, mark_strums, two_voices
+from score_parts import QUARTER, SHIFT, Mark, Part, ScoreNote, Span, arrange_parts, choose_clefs, mark_echo, mark_ringing, mark_strums, two_voices
 
 # Plain note values in ticks, and the same values inside a 3:2 tuplet
 TYPES = {384: 'whole', 192: 'half', 96: 'quarter', 48: 'eighth', 24: '16th', 12: '32nd', 6: '64th', 3: '128th'}
@@ -248,7 +248,8 @@ def quantize(part: Part, measures: List[Measure]) -> int:
         note = ScoreNote(start, end, sorted({span.pitch for span in spans}),
                          (max(span.levels[0] for span in spans), max(span.levels[1] for span in spans)),
                          any(span.slurred for span in spans), line=line[0] if line else 0,
-                         strum=next((span.strum for span in spans if span.strum), ''))
+                         strum=next((span.strum for span in spans if span.strum), ''),
+                         echoed=any(span.echoed for span in spans))
         dropped += len(spans) - len(note.pitches)
         notes.append(note)
     if part.ring:
@@ -696,6 +697,7 @@ class MusicXmlGenerator:
         for part in parts:
             whole = replace(part, voices=[voice for staff in part.staves for voice in staff.voices])  # Shares the marks
             mark_slurs(whole)
+            mark_echo(whole)
             if part.ring:
                 mark_ringing(part)
                 mark_strums(part)

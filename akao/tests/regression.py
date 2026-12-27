@@ -28,7 +28,7 @@ BASELINE = Path(__file__).with_name('regression_baseline.json')
 # config -> (image path below an image folder, song ids)
 GAMES = {
     'ct': ('snes/ct/chrono.smc', [0x15, 0x2A]),
-    'ff2': ('snes/ff2/ff2.smc', [0x0D]),
+    'ff2': ('snes/ff2/ff2.smc', [0x0D, 0x15]),
     'ff3': ('snes/ff3/f_fan3.fig', [0x06, 0x53]),
     'ff5': ('snes/ff5/ff5e.smc', [0x14, 0x2B]),
     'som': ('snes/som/som1.smc', [0x0D, 0x10]),
@@ -39,7 +39,7 @@ GAMES = {
     'chrono_cross': ('psx/cc/CHRONOCROSS1.BIN', [0x14, 0x18, 0x46]),
     'vs': ('psx/vs/SLUS-01040.BIN', [0x15, 0x1D, 0x2F, 0x59]),
 }
-PLAYERS = {'ct/15', 'ff3/06', 'ff3/53', 'som/0D', 'ff7/08'}  # Also extracted with --patch-based-tracks
+PLAYERS = {'ct/15', 'ff2/15', 'ff3/06', 'ff3/53', 'som/0D', 'ff7/08'}  # Also extracted with --patch-based-tracks
 
 
 def check_score(path: Path) -> dict:
