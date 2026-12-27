@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Compare the songs of a Perl extractor with what the game's own Nintendo sound driver plays
-(gme-cq9.1, gme-cq9.3).
+(gme-cq9.1, .3, .5 and .6).
 
 Plays each song in MAME with the game's upload routine and driver, and matches the driver's notes with the extractor's,
 voice by voice and by address: the listing in txt/ has the address of each note, the file in mid/ its time, length,
 key, volume and pan. Songs that repeat are compared up to where the extractor stops.
 
 Usage: python tools/nspc_driver_check.py GAME ROM EXTRACTED OUTPUT [--songs 1 a ...] [--jobs 6]
-  GAME is fzero or mario (Super Mario World; song 0xb1c is song 1C of bank B). EXTRACTED is the folder with the extractor's mid/ and txt/.
+  GAME is fzero, mario (Super Mario World; song 0xb1c is song 1C of bank B), lem (Lemmings) or gradius3.
+  EXTRACTED is the folder with the extractor's mid/ and txt/.
   OUTPUT gets traces (kept: a rerun only compares again) and results.json.
 """
 import argparse
@@ -44,15 +45,51 @@ GAMES = {
     "fzero": {"uploads": lambda song: [0xF804], "songs": [*range(1, 6), *range(7, 0x12)],
               "request": lambda song: ((song, 0, 0, 0), {}) if song < 8 else ((6, 0, 0, 0), {0xE0B1: song}),
               "note": {"first": 0x0361, "size": 16, "pc": 0x0961, "voice": 0, "pointer": 0x30, "octave": 0, "song": 0}},
-    # The code put at $816A (the unused NMI routine) gives each voice a note number ($02B0-$02BF), as an earlier song does in
-    # the game. With 0, vibrato before the first note slows the driver down: 0 goes negative (0644), and 12CE loops 250 times.
+    # Mario World: the code put at $816A (the unused NMI routine) gives each voice a note number ($02B0-$02BF), as an
+    # earlier song does in the game. With 0, vibrato before the first note slows the driver down: 0 goes negative (0644),
+    # and 12CE loops 250 times.
     # Port 1 = 2: Mario rides Yoshi. Without it, voice 5 of level songs 1-3 and 6 (the bongos) is silent.
     "mario": {"uploads": lambda song: [0x80E8, 0x816A, 0x80FD, {0xA: 0x810E, 0xB: 0x8148, 0xC: 0x8159}[song >> 8]],
               "drums": 0xD0,  # The first drum command
               "songs": [*range(0xA00, 0xA09), *range(0xB00, 0xB1D), *range(0xC08, 0xC0C)],
               "request": lambda song: ((0, 2, (song & 0xFF) + 1, 0), dict(enumerate(OLD_NOTES, 0x16A))),
               "note": {"first": 0x02B1, "size": 16, "pc": 0x05E8, "voice": 0, "pointer": 0x30, "octave": 0, "song": 0}},
+    # Lemmings has routines for all steps: 08:D000 starts the driver, D006 sends a song, D00F plays it
+    "lem": {"songs": [*range(0x1C)],
+            "boot": lambda cart, song: bytes.fromhex(f"c2 30 22 00 d0 08 c2 30 a9 {song:02x} 00 22 06 d0 08 c2 30 22 0f d0 08 80 fe"),
+            "note": {"first": 0x0361, "size": 16, "pc": 0x08FE, "voice": 0, "pointer": 0x30, "octave": 0, "song": 0}},
+    # Gradius III: 00:9944 loads the driver (list of blocks at 01:8921), 9995 the song whose entry is in $1F2C. Then the song
+    # command goes to port 0, once: the driver restarts the song each time it gets one. From 82 on, songs are in the driver
+    "gradius3": {"songs": [*range(0, 0x3A, 2), *range(0x82, 0x87), *range(0xA2, 0xA8)],
+                 "note": {"first": 0x0361, "size": 16, "pc": 0x0663, "voice": 0, "pointer": 0x30, "octave": 0, "song": 0}},
 }
+
+
+def gradius3_boot(cart: bytes, song: int) -> bytes:
+    code = bytes.fromhex("c2 30 9c 16 1f a9 01 00 8d 26 1f a2 21 89 22 44 99 00 c2 30")
+    command = song
+    if song < 0x80:
+        entry = int.from_bytes(cart[0x8937 + 2 * song:][:2], "little")
+        command = cart[entry + 1]
+        code += (bytes.fromhex("9c 16 1f a9 01 00 8d 26 1f a2") + entry.to_bytes(2, "little")
+                 + bytes.fromhex("8e 2c 1f 22 95 99 00 c2 30"))
+    # Wait 0.1 s: the driver clears the ports when it starts
+    return code + bytes.fromhex("e2 30 a2 60 a0 00 88 d0 fd ca d0 f8 a9") + bytes([command]) + bytes.fromhex("8d 40 21 80 fe")
+
+
+def lemmings_samples(cart: bytes, song: int) -> list:
+    """ROM addresses of the samples of a song, which has its own sample directory."""
+    def word(address):
+        return int.from_bytes(cart[(address >> 16) * 0x8000 + (address & 0x7FFF):][:2], "little")
+    pointer, samples = 0x080000 + word(0x080003 + word(0x08D4C7 + 2 * song)), []
+    while word(pointer):
+        samples.append(word(pointer) + (word(pointer + 2) & 0xFF) * 0x10000)
+        pointer += 3
+    return samples
+
+
+GAMES["lem"]["samples"] = lemmings_samples
+GAMES["gradius3"]["boot"] = gradius3_boot
 LISTED = re.compile(r"^\s+([0-9A-F]{4}): ((?:[0-9A-F]{2} )+) *(Note|Perc)")
 
 
@@ -60,11 +97,13 @@ def boot_cart(game: dict, rom: Path, song: int) -> bytes:
     """The game with its reset code replaced: upload everything, then keep asking for the song."""
     payload = rom.read_bytes()
     cart = bytearray(payload[len(payload) % 1024:])
-    ports, changes = game["request"](song)
+    ports, changes = game["request"](song) if "request" in game else ((), {})
     for offset, byte in changes.items():
         cart[offset] = byte
     code = bytes.fromhex("78 18 fb c2 30 a2 ff 06 9a a9 00 00 5b e2 30 4b ab 9c 00 42")
-    for upload in game["uploads"](song):
+    if "boot" in game:
+        code += game["boot"](bytes(cart), song)
+    for upload in game["uploads"](song) if "uploads" in game else ():
         # After each one, wait 0.1 s: the driver must see the ports at 0 before the next request
         code += bytes([0x20]) + upload.to_bytes(2, "little") + bytes.fromhex("e2 30 a2 60 a0 00 88 d0 fd ca d0 f8")
     loop = b"".join(bytes([0xA9, value, 0x8D, 0x40 + port, 0x21]) for port, value in enumerate(ports))
@@ -153,13 +192,14 @@ def check_song(name: str, rom: Path, folder: Path, output: Path, mame: Path, ipl
     memory = bytes(0x200) + trace["memory"]["driver"]
     directory = next(value for _, register, value in reversed(trace["shared"]) if register == 0x5D) * 256
     samples, uses, pitches = {}, Counter(), defaultdict(Counter)
+    addresses = game["samples"](rom.read_bytes(), song) if "samples" in game else None
     for voice, (_, _, note), (_, _, event) in pairs:
         if not event["percussion"]:
             keys[event["note"] - (note["key"] + 128) % 256 + 128] += 1
-        sample = note["srcn"]
+        sample = addresses[note["srcn"]] if addresses else note["srcn"]
         uses[sample, f"drum {event['note']}" if event["percussion"] else f"program {event['program']}"] += 1
         if sample not in samples:
-            entry = directory + 4 * sample
+            entry = directory + 4 * note["srcn"]
             pcm, loop = decode_brr(memory, *(int.from_bytes(memory[entry + i:entry + i + 2], "little") for i in (0, 2)))
             samples[sample] = (array("f", pcm).tobytes(), loop)
         if not event["percussion"] and note["pitch"]:

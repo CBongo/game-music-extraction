@@ -105,8 +105,15 @@ Paths below that are gitignored exist only on the owner's machine.
   - **Short on time?** F-Zero `0A`, `20`, `0E`, `07` and `0D`; Mario World `0D`, `11`, `D0`, `D8` and `D3`.
   - Mario World `D0`-`D8` are drum commands. `D3` and `D4` have a guess from 2001 (high bongo, high wood block); is it right?
 
-- [ ] **Do the new F-Zero and Mario World files sound right?** (`gme-cq9`, asked 2026-12-27; ~5 minutes.) Play a few from `snes/fzero/mid/` and
-  `snes/mario/mid/` (gitignored). They match the game's drivers, but nobody has listened to them. Unnamed samples (previous item) play as piano.
+- [ ] **Do the new F-Zero, Mario World, Lemmings and Gradius III files sound right?** (`gme-cq9`, asked 2026-12-27; ~10 minutes.) Play a few from
+  `mid/` in `snes/fzero`, `snes/mario`, `snes/lem` and `snes/gradius3` (gitignored). They match the game's drivers, but nobody has listened to
+  them. Unnamed samples play as piano. In Lemmings that is every sample, and all drums are snares.
+
+- [ ] **How long is a quarter note in the Gradius III songs?** (`gme-cq9.7`, asked 2026-12-27; ~5 minutes.) You changed `ticks` in `g3mus.pl` from
+  24 to 16 for all songs. It doesn't change the sound, only where beats and barlines fall. Is 16 right for Desert only, or for others too?
+  - Six songs count mostly in 8 and 16 ticks, like Desert: `02`, `08` (Moai), `0C` (Inferno), `12` (Factory), `18` (Boss 3), `24` (King of Kings).
+  - The others count mostly in 6, 12 and 24, which fits 24. `1C` and `22` are mixed.
+  - Suggestion: 16 for those six and 24 for the rest.
 
 ## 2. Things you know and the data doesn't
 
