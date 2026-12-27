@@ -1,0 +1,30 @@
+# Settings for tools/nspc_scores.py, by game folder and song (the start of the file name).
+# forte_level: level written as f, the median over the songs of the loudest voice's usual level
+# ticks: driver ticks per quarter note, if not as in the MIDI file
+# time_signature: 4/4 if not given. The song data has none; these follow from how the rhythm repeats
+# key: such as "D major"; estimated if not given
+fzero:
+  forte_level: 113
+mario:
+  forte_level: 80
+  songs:
+    B02: {time_signature: 3/4}  # Water
+lem:
+  forte_level: 74
+  songs:
+    "14": {time_signature: 3/4}  # Doggie
+gradius3:
+  forte_level: 79
+  ticks: 24
+  songs:
+    # An eighth note is 8 ticks here and a bar 96
+    "02": {ticks: 16, time_signature: 12/8}  # Desert
+    "08": {ticks: 16, time_signature: 12/8}  # The Moai
+    "0C": {ticks: 16, time_signature: 12/8}  # Inferno
+    "12": {ticks: 16, time_signature: 12/8}  # Factory
+    "18": {ticks: 16, time_signature: 12/8}  # Boss 3
+    "24": {ticks: 16, time_signature: 12/8}  # King of Kings
+    "14": {time_signature: 3/4}  # Organic
+    "1E": {time_signature: 3/4}  # Boss 9
+    "20": {time_signature: 3/4}  # Weaponry
+    "28": {time_signature: 3/4}  # Continue

@@ -62,6 +62,14 @@ Paths below that are gitignored exist only on the owner's machine.
     you would rather play it *mp*.
   - Slurs: see FF6 "Setzer".
 
+- [ ] **Do the scores of the other SNES games look right?** (`gme-9rr`, asked 2026-12-27; ~10 minutes.) Six PDFs are in
+  `akao/xml/review/2026-12-27-snes/` (gitignored): F-Zero "Mute City", Mario World "Water" and "SMWorld 2", Lemmings "Lemming1", Gradius III
+  "Desert" and "High Speed". The rest are in `snes/*/xml/`.
+  - Metre is estimated: 4/4 except Mario World "Water" and Lemmings "Doggie" (3/4), and in Gradius III six songs in 12/8 (`02 08 0C 12 18 24`)
+    and four in 3/4 (`14 1E 20 28`). Which are wrong? They are in `snes/scores.yaml`, as are keys if you want to set one.
+  - Mario World "Water", "Title" and "Cave" have an odd bar (11/16, 7/8, 19/16) at the end of the intro, because the intro is that long. Would you write it another way?
+  - Parts are named after the MIDI instruments, so unnamed samples are only "Voice 2". Naming them is the item about the listening pages below.
+
 - [ ] **What instruments are these?** (`gme-9rr.10` P2, asked 2026-12-25; ~5 minutes per page.) Open
   `instruments_ff9.html`, `instruments_ff8.html` and `instruments_chrono_cross.html` in
   `akao/mid/review/` (gitignored). They hold the samples of FF9 "Battle 1", FF8 "Force Your Way" and

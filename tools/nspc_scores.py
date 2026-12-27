@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""Write scores (MusicXML) of the songs from the F-Zero, Mario World, Lemmings and Gradius III extractors (gme-9rr.31).
+
+The Perl extractors write what a MIDI file loses (full note lengths, volume within notes, the loop) to snes/GAME/xml.
+This gives it to the score writer of the AKAO extractor. Metre, key and beat length are in snes/scores.yaml.
+
+Usage: python tools/nspc_scores.py GAME [SONG ...] [--patch-based-tracks] [--output FOLDER]
+  GAME is a folder in snes/; run its extractor first. SONG is the start of a file name, such as 02 or B00.
+  OUTPUT is snes/GAME/xml if not given.
+"""
+import argparse
+import json
+from pathlib import Path
+import sys
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "akao"))
+
+import yaml  # noqa: E402
+from musicxml_generator import QUARTER, SHIFT, MusicXmlGenerator  # noqa: E402
+
+
+def read_song(path: Path, ticks: int | None = None) -> tuple[dict, list, int, int]:
+    """A song as (its data, voices with events in MIDI ticks, intro, loop). The loop is there twice, as in AKAO songs."""
+    song = json.loads(path.read_text(encoding="utf-8"))
+    ticks = ticks or song["ticks"]
+    scale = QUARTER // ticks
+    end = max((n["start"] + n["full"] for v in song["voices"] for n in v["notes"]), default=0)
+    start, stop = song["loop"] or (end, end)
+    tempos = [(time, bpm * song["ticks"] / ticks) for time, bpm in song["tempos"] if time < stop or not song["loop"]]
+
+    def twice(items: list, time) -> list:
+        """(item, ticks to move it by), with the loop a second time."""
+        return [(i, 0) for i in items if time(i) < stop] + [(i, stop - start) for i in items if start <= time(i) < stop]
+
+    voices = []
+    for voice in song["voices"]:
+        # Notes that are never heard are left out; they still end the one before
+        notes, events = voice["notes"], []
+        following = {id(a): b["start"] for a, b in zip(notes, notes[1:])}
+        for note, shift in twice(notes, lambda n: n["start"]):
+            if max(note["levels"]) < 1:
+                continue
+            full = min(note["full"], following.get(id(note), stop) - note["start"], stop - note["start"])
+            events.append({"type": "note", "time": (note["start"] + shift) * scale, "duration": min(note["played"], full) * scale,
+                           "written_duration": full * scale, "note": note["pitch"], "velocity": note["velocity"],
+                           "levels": tuple(round(level) for level in note["levels"]), "slurred": False,
+                           "percussion": note["program"] is None, "program": note["program"]})
+        voices.append({"voice_num": voice["voice"], "events": events})
+    if voices:
+        # The tempo at the start of the loop may differ from that at its end
+        opening = [(start, bpm) for time, bpm in tempos if time <= start][-1:]
+        again = opening + [t for t in tempos if t[0] > start] if song["loop"] else []
+        voices[0]["events"] += [{"type": "tempo", "time": (time + shift) * scale, "tempo": bpm}
+                                for part, shift in ((tempos, 0), (again, stop - start)) for time, bpm in part]
+    return song, voices, start * scale, (stop - start) * scale
+
+
+def align(voices: list, intro: int, beats: int, beat_type: int) -> tuple[int, list]:
+    """Make the loop start on a barline when the intro isn't a whole number of bars.
+
+    The odd bar comes first (as a pickup) or last, whichever puts more notes of the intro on a beat.
+
+    Returns:
+        New intro time, time signatures
+    """
+    metre, bar = (beats, beat_type), QUARTER * 4 * beats // beat_type
+    late = intro % bar
+    shift = -late if late <= SHIFT else bar - late
+    events = [event for voice in voices for event in voice["events"]]
+    if late > SHIFT:
+        starts = [e["time"] for e in events if e["type"] == "note" and e["time"] < intro]
+        length = late if late * 2 >= bar or late == intro else late + bar  # a very short bar joins the one before
+        unit = next((u for u in (4, 8, 16, 32) if length % (QUARTER * 4 // u) == 0), None)
+        if unit and sum(t % QUARTER == 0 for t in starts) > sum((t + shift) % QUARTER == 0 for t in starts):
+            odd = (intro - length, length * unit // (QUARTER * 4), unit)
+            return intro, [(0, *metre)] * (odd[0] > 0) + [odd, (intro, *metre)]
+    for event in events:
+        event["time"] = max(0, event["time"] + shift)
+    return intro + shift, [(0, *metre)]
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    settings = yaml.safe_load((REPO / "snes" / "scores.yaml").read_text(encoding="utf-8"))
+    parser.add_argument("game", choices=settings)
+    parser.add_argument("songs", nargs="*")
+    parser.add_argument("--patch-based-tracks", action="store_true", help="one part per instrument instead of per voice")
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args()
+    game, folder = settings[args.game], REPO / "snes" / args.game
+    output = args.output or folder / "xml"
+    output.mkdir(parents=True, exist_ok=True)
+    generator, count = MusicXmlGenerator(None, args.patch_based_tracks), 0
+    for path in sorted((folder / "xml").glob("*.json")):
+        name = path.stem.split(" - ")[0]
+        if args.songs and name not in args.songs:
+            continue
+        options = game.get("songs", {}).get(name, {})
+        song, voices, intro, loop = read_song(path, options.get("ticks", game.get("ticks")))
+        beats, beat_type = map(int, options.get("time_signature", "4/4").split("/"))
+        signatures = [(0, beats, beat_type)]
+        if loop:
+            intro, signatures = align(voices, intro, beats, beat_type)
+            if len(signatures) > 1 or intro % (QUARTER * 4 * beats // beat_type):
+                print(f"{path.stem}: bars {signatures}")
+        loops = [(intro, loop) for v in voices if any(e["type"] == "note" for e in v["events"])] if loop else []
+        generator.write_score(song["title"], voices, signatures, intro, loop, loops, options.get("key"),
+                              game["forte_level"], output / f"{path.stem}.musicxml")
+        count += 1
+    print(f"{count} scores in {output}")
+
+
+if __name__ == "__main__":
+    main()

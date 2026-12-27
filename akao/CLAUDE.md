@@ -30,7 +30,7 @@ The extractor is organized into focused modules for maintainability:
 - **akao/format_psx.py** - PSX format handlers: AKAONewStyle for FF8/9, Chrono Cross and Vagrant Story, AKAOFF7 for FF7 (both extend AKAOBase)
 - **akao/ir_events.py** - Intermediate representation event definitions
 - **akao/output_generators.py** - MIDI and text output generators
-- **akao/musicxml_generator.py** - MusicXML scores: quantizing, ties, rests, tuplets, clefs, estimated keys
+- **akao/musicxml_generator.py** - MusicXML scores: quantizing, ties, rests, tuplets, clefs, estimated keys. `write_score()` is also used by `tools/nspc_scores.py` for other SNES games
 - **akao/*.yaml** - Song configuration files (ff2.yaml, ff3.yaml, ff9.yaml, etc.)
 - **akao/label_instruments.py** - Names PSX samples by ear and fills `akao/*_instruments.yaml`; see docs/akao-psx-instruments.md
 - **akao/tests/** - Test scripts for validation; `regression.py` is the main check

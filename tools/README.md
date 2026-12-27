@@ -18,6 +18,7 @@ root. Paths come from arguments; the usage is at the top of each file.
 | Do the extracted FF6 songs match what the game's own driver plays (notes, times, octaves)? | `ff6_driver_check.py` |
 | The same for CT, FF2, FF5, SD3 and SoM songs (notes, times, lengths)? | `snes_driver_check.py` |
 | The same for F-Zero, Mario World, Lemmings and Gradius III (Nintendo's driver, Perl extractors), with pan, loudness and octaves? | `nspc_driver_check.py` |
+| Scores (MusicXML) of the F-Zero, Mario World, Lemmings and Gradius III songs? Settings in `snes/scores.yaml` | `nspc_scores.py` |
 | Do volume and pan of the SNES songs match the driver's? | `snes_level_check.py` |
 | Do the operand counts in a PSX config match the game? | `akao_opcode_lengths.py` |
 | Which songs are on an FF7 disc, and in which files? | `ff7_find_songs.py` |

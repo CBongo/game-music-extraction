@@ -3,6 +3,9 @@
 # cab - 19 August, 2001
 
 use MIDI;
+use FindBin;
+use lib "$FindBin::Bin/..";
+use NspcScore;
 
 # Checked against the game's own driver with tools/nspc_driver_check.py
 
@@ -102,6 +105,7 @@ for ($song = 0, $numdone = 0; $song < @{$dosong{$songbank}}; $song++) {
   printf OUT "Song start: %04x\n", $songbase;
 
   my (@vtbls, @vused);
+  my (%vtblat, @loop);  # index of the pattern at an address; patterns that repeat
   my $msptr = $songbase;
   my $rptcount = 0;
   for (;;) {
@@ -113,6 +117,7 @@ for ($song = 0, $numdone = 0; $song < @{$dosong{$songbank}}; $song++) {
         # repeat; 0xff is forever
         my $vtblarg = &$readsong("v", $msptr, 2);
         printf OUT "VTBL loop arg: %04x\n", $vtblarg;
+        @loop = ($vtblat{$vtblarg}, scalar @vtbls) if $vtbladdr == 0xff && !@loop;
         $msptr += 2;
       } else {
         # done.
@@ -120,6 +125,7 @@ for ($song = 0, $numdone = 0; $song < @{$dosong{$songbank}}; $song++) {
       }
     } else {
       my @vtbl     = &$readsong("v8", $vtbladdr, 16);
+      $vtblat{$msptr - 2} = @vtbls;
       push @vtbls, [@vtbl];
       printf OUT "VTBL: %04x\n", $vtbladdr;
       for (my $i = 0; $i < 8; $i++) {
@@ -193,8 +199,11 @@ for ($song = 0, $numdone = 0; $song < @{$dosong{$songbank}}; $song++) {
                    }
                  };
 
+  my @vtbltime;  # when each pattern starts
+
   VTBL:
   for ($vtblnum = 0; $vtblnum < @vtbls; $vtblnum++) {
+    $vtbltime[$vtblnum] = $totaltime;
     my @vtbl = @{$vtbls[$vtblnum]};
     my @p = @vtbl;
     my @nexttime = (1) x 8;
@@ -249,6 +258,7 @@ for ($song = 0, $numdone = 0; $song < @{$dosong{$songbank}}; $song++) {
           if ($cmd == 0xc6) {
           	# tie
             $notedesc = "Tie";
+            $held[$v][0][6] += $dur[$v] if $held[$v];
           } elsif ($cmd >= 0xc7 && $cmd < 0xd0) {
           	# rest
           	$notedesc = "Rest";
@@ -258,14 +268,14 @@ for ($song = 0, $numdone = 0; $song < @{$dosong{$songbank}}; $song++) {
             my ($octave, $note) = (int($cmd/0xc), $cmd % 0xc);
             my $mnote = 12 * ($octave + 2) + $note + $t[$v] + $transpose;
             push @{$e[$v]}, ['note', $totaltime, $notedur, $channel[$v],
-            	 $mnote, $velocity[$v]];
+            	 $mnote, $velocity[$v], $dur[$v]];
             &$hold($v);
             $notedesc = sprintf "Note %-3s (%02X)",
             				 $notes[$note] . ($octave + 2), $mnote;
           } else {
             # percussion note
             push @{$e[$v]}, ['note', $totaltime, $notedur, 9,
-            	 -$patchmap[$cmd-0xd0+0x13], $velocity[$v]];
+            	 -$patchmap[$cmd-0xd0+0x13], $velocity[$v], $dur[$v]];
             &$hold($v);
             push @drums, [$v, $e[$v][-1]];
             $notedesc = sprintf "Perc %02X", $cmd;
@@ -415,6 +425,10 @@ for ($song = 0, $numdone = 0; $song < @{$dosong{$songbank}}; $song++) {
   #$opus->dump({dump_tracks => 1});
   $opus->write_to_file(sprintf "mid/%s%02X - %s.mid",
   						 $songbank, $song, $songtitles{$songbank}[$song]);
+  $vtbltime[@vtbls] = $totaltime;
+  NspcScore::write_score(sprintf("%s%02X - %s", $songbank, $song, $songtitles{$songbank}[$song]),
+                         $songtitles{$songbank}[$song], 48, $cevents, \@e,
+                         @loop ? [map { $vtbltime[$_] } @loop] : undef);
 } # foreach song
 } # foreach bank
 

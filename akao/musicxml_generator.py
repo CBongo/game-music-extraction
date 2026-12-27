@@ -666,36 +666,53 @@ class MusicXmlGenerator:
 
         merge_tempos([track['events'] for track in parsed_tracks], self.format_handler.default_tempo)
 
-        parts = self._make_parts(parsed_tracks)
-        all_events = [e for t in parsed_tracks for e in t['events']]
-        end = max((note[1] for part in parts for note in part.notes), default=0)
-        signatures = time_signatures(song, parsed_tracks)
-        tempos = self._tempo_marks([(e['time'], e['tempo']) for e in all_events if e['type'] == 'tempo'])
-        measures = build_measures(signatures, end)
-
         # Native ticks to MIDI ticks
         voice_loops = [(info['intro_time'] * 2, info['loop_time'] * 2)
                        for track in parsed_tracks if any(e['type'] == 'note' for e in track['events'])
                        for info in [loop_analysis['tracks'][track['voice_num']]['loop_info']]
                        if info['loop_time']]
-        repeat = find_repeat(parts, measures, intro * 2, loop * 2, voice_loops)
+        title = song.title if getattr(song, 'title', None) else f"AKAO_{song.id:02X}"
+        self.write_score(title, parsed_tracks, time_signatures(song, parsed_tracks), intro * 2, loop * 2, voice_loops,
+                         song.key, self.format_handler.config.get('forte_level', 100), output_path)
+
+    def write_score(self, title: str, parsed_tracks: List[Dict], signatures: List[Tuple[int, int, int]],
+                    intro: int, loop: int, voice_loops: List[Tuple[int, int]], key_name: Optional[str],
+                    forte: float, output_path: Path):
+        """Write a score from the events of all voices, in MIDI ticks.
+
+        Args:
+            title: Title of the song
+            parsed_tracks: Voices with 'voice_num' and Pass 2 'events' (notes and tempos) for the intro and two loops
+            signatures: (time, beats, beat type) of the time signatures; 4/4 if empty
+            intro, loop: Intro and loop time of the longest voice
+            voice_loops: The same for every looping voice that has notes
+            key_name: Such as "D major", or None to estimate it
+            forte: Level written as f
+            output_path: Path to write MusicXML file
+        """
+        parts = self._make_parts(parsed_tracks)
+        all_events = [e for t in parsed_tracks for e in t['events']]
+        end = max((note[1] for part in parts for note in part.notes), default=0)
+        tempos = self._tempo_marks([(e['time'], e['tempo']) for e in all_events if e['type'] == 'tempo'])
+        measures = build_measures(signatures, end)
+
+        repeat = find_repeat(parts, measures, intro, loop, voice_loops)
         if repeat:
             measures, tempos = self._apply_repeat(parts, signatures, tempos, *repeat)
         dropped = sum(quantize(part, measures) for part in parts)
         parts = [part for part in parts if part.voices]
         if dropped:
-            print(f"WARNING: MusicXML {song.id:02X}: {dropped} notes too short or duplicated, "
+            print(f"WARNING: MusicXML {output_path.stem.split()[0]}: {dropped} notes too short or duplicated, "
                   f"left out of the score", file=sys.stderr)
-        key = parse_key(song.key) if song.key else estimate_key(parts)
+        key = parse_key(key_name) if key_name else estimate_key(parts)
         self.flat_sixth = has_flat_sixth(parts, key or 0)
         repeat_start = next((measure.start for measure in measures if measure.repeat_start), None)
         for part in parts:
             mark_slurs(part)
-            mark_dynamics(part, self.format_handler.config.get('forte_level', 100), repeat_start)
+            mark_dynamics(part, forte, repeat_start)
             part.marks.sort()
 
         root = ET.Element('score-partwise', version='3.1')
-        title = song.title if getattr(song, 'title', None) else f"AKAO_{song.id:02X}"
         ET.SubElement(ET.SubElement(root, 'work'), 'work-title').text = title
         self._write_page_layout(root, len(parts))
         part_list = ET.SubElement(root, 'part-list')

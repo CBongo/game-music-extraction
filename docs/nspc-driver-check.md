@@ -4,6 +4,11 @@
 starts with the output of the Perl extractor, by voice and by address in the song data. It is the counterpart of
 [snes-driver-check.md](snes-driver-check.md), which covers Square's games.
 
+The extractors also write `xml/*.json` next to the MIDI files, with what MIDI loses: full note lengths, volume within notes, and which
+patterns repeat. `python tools/nspc_scores.py fzero` (or `mario`, `lem`, `gradius3`) turns these into scores with the score writer of the
+AKAO extractor. The song data has no time signatures; those in `snes/scores.yaml` were estimated from how the rhythm repeats.
+An intro that isn't a whole number of bars gets its odd bar first or last, whichever puts more notes on a beat.
+
 ## F-Zero (`snes/fzero/fzmus.pl`)
 
 Measured 2026-12-26 (`gme-cq9.1`), 16 songs. `00` stops the music, and `06` plays the song of the current track, whose number is at `$07FE`.
