@@ -157,6 +157,7 @@ Machine-specific values go in the environment. Claude Code reads them from `env`
 | `GME_OPENMPT123` | openmpt123 executable |
 | `GME_MAME`, `GME_MAME_ROMS` | MAME executable, its ROM folder |
 | `GME_SNES9X` | Snes9x executable, the source of the SPC700 boot ROM |
+| `GHIDRA_INSTALL_DIR` | Ghidra folder, for `tools/ghidra_ask.py` |
 | `GME_CGSC` | Compute's Gazette Sidplayer Collection |
 
 Only `regression.py` reads its variable itself. The others are for commands and examples in the docs.
