@@ -28,23 +28,20 @@ Paths below that are gitignored exist only on the owner's machine.
 
 ## 1. Listen and look
 
-- [ ] **Do these nine MIDI files sound right?** (`gme-9rr`, asked 2026-12-25; ~20 minutes.) They are in
-  `akao/mid/review/` (gitignored). Nothing here has been checked by ear.
-  1. `0C Little Sweet Cafe` (SD3): do the voices stay in step through both loops? They used to drift apart.
-  2. `53 ...` (FF6 "Ending 1"): most of the song used to be missing. Is the order of sections right?
-  3. `0E 110 Force Your Way` (FF8), `07 118 Battle 1` (FF9), `49 303 Fates - Gods of Destiny`
-     (Chrono Cross): do you hear a sensible drum kit? FF8 and FF9 drum keys look like General MIDI;
-     Chrono Cross often doesn't, so expect odd drums there and say how bad it is.
-  4. Those three use more than 15 voices, split over two MIDI ports. Does your player or notation
+- [ ] **Do these MIDI files sound right?** (`gme-9rr`, asked 2026-12-25; ~10 minutes.) They are in `akao/mid/review/` (gitignored).
+  "Little Sweet Cafe", FF6 "Ending 1", FF8 "Force Your Way" and FF9 "Battle 1" were fine (2026-12-27).
+  1. `49 303 Fates - Gods of Destiny - new drums` (Chrono Cross, `gme-9rr.45`): are the bass drum and the tom fills right now? The four
+     hand drums (key 60, 62, 63, 64) are written as bongo and congas, by pitch: right, or are they toms too?
+  2. That song, "Force Your Way" and "Battle 1" use more than 15 voices, split over two MIDI ports. Does your player or notation
      program keep the ports apart? If it ignores them, voices 16 and up share channels with 1-15.
-  5. `2A Kaeru's Theme`, `2C Bike Chase`, `0C Courage and Pride` (Chrono Trigger) and `0C Oracle`
+  3. `2A Kaeru's Theme`, `2C Bike Chase`, `0C Courage and Pride` (Chrono Trigger) and `0C Oracle`
      (Secret of Mana): are they in the same key as in the game? The driver's transpose command used to
      be ignored. In `0C Oracle` only some passages of two voices moved, so listen for clashes.
   - PSX melodic voices play as piano until someone names their instruments (next item).
-  - `akao/mid/review/own-instruments/` has WAV files of the three songs in number 3, and of FF9 "Ruins of
+  - `akao/mid/review/own-instruments/` has WAV files of the three songs in number 2, and of FF9 "Ruins of
     Madain Sari", with the game's own samples (made with vgmtrans and FluidSynth, 90 seconds each). Do they sound like
     the game?
-  - On number 4: FluidSynth is one player that ignores the ports.
+  - On number 2: FluidSynth is one player that ignores the ports.
 
 - [ ] **Do the scores read better now?** (`gme-9rr`, asked 2026-12-26; ~10 minutes.) Seven PDFs are in
   `akao/xml/review/2026-12-26/` (gitignored), made after your first review.

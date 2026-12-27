@@ -33,6 +33,9 @@ the notes. Names therefore come from listening, with `akao/label_instruments.py`
 instruments play as piano, and unnamed drums keep the game's own key. FF8 and FF9 drum keys mostly follow
 General MIDI; Chrono Cross's often don't.
 
+The drums of Chrono Cross "Fates - Gods of Destiny" were named from their pitch, length and pattern after a listener heard wrong ones (`gme-9rr.45`):
+two layers of a 50 Hz bass drum that always play together, two 75 Hz toms trading fills, and hand drums from 240 to 850 Hz.
+
 Tried on 2026-12-25 and rejected, because wrong names are worse than none:
 
 | Method | Test | Result |

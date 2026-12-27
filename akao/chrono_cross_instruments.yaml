@@ -1,3 +1,6 @@
 # General MIDI instruments for Chrono Cross: sample set -> sample -> GM program (0-127),
-# or a negative GM drum key. Named by ear; write this file with label_instruments.py.
-{}
+# or a negative GM drum key. Named by ear, or for the clearest drums by pitch and length; write this file with label_instruments.py.
+0x51: {0x2A: -43, 0x2B: -41, 0x2C: -36}
+0x53: {0x3A: -42}
+0x55: {0x43: -43, 0x44: -36}
+0x57: {0x3C: -41, 0x3D: -43, 0x3E: -42, 0x3F: -46, 0x40: -36, 0x41: -36, 0x43: -63, 0x44: -62, 0x45: -60, 0x46: -64}
