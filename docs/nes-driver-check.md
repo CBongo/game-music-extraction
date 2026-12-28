@@ -6,6 +6,7 @@ pitch from the sound chip's registers, and compares that with the extractor's MI
     python tools/nes_driver_check.py mm2 nes/megaman2/megaman2b.nsf nes/megaman2/mid
     python tools/nes_driver_check.py mm1 nes/megaman/megaman.nes nes/megaman/mid
     python tools/nes_driver_check.py bionic nes/bionic/bionic.nes nes/bionic/mid
+    python tools/nes_driver_check.py smb nes/smb/smb.nes nes/smb/mid
 
 Another game needs an entry in `GAMES`: the addresses where its driver starts a note and a rest, and for a .nes file the bank and entries of the
 sound code. An NSF must take the game's own song numbers
@@ -57,3 +58,17 @@ are present, with the right start and length. Of the old output, 6511 of 8211 no
 - **Vibrato:** 4 notes of "Area 5,6,10" measure a semitone low, as in Mega Man.
 - **Drums:** no triangle drums. Most songs have one noise, in the rhythm of a marching snare drum. In the mixed songs, period 3 is hi-hat, 5 is snare and the
   others, mostly in falling fills, are toms. In "Area 5,6,10" a steady noise with accents is written as closed and open hi-hat, which is a guess.
+
+## Super Mario Bros. (`gme-cq9.13`, 2026-12-28)
+
+The driver has no entry to start a song: the game sets a bit of `$FC` (events, songs `00` to `07`) or `$FB` (levels, `08` to `0F`), and the driver runs at `F2D0`.
+`nes/smb/smbdis.txt` has the owner's comments on it. The old files matched in 2246 of 2279 notes; now all 2273 notes of 14 songs match (each is played once through).
+
+- **"Hurry Up" (fixed):** the game adds 8 to the song's offset into the table of note lengths. The script set it to 8.
+- **Last notes (fixed):** square 2 ends the song for all voices. In `02` and "Castle", square 1 held its last note longer.
+- **Quarter notes (fixed):** in the first three length tables, entry 4 is a whole note, not a quarter. "Water World" is a waltz.
+- **Song titles:** `08` can't be played, because the game takes the chain from `10` on for the level theme. `0C` is the cloud bonus stage, `0D` the pipe intro, `0E` the
+  star, with the same data as `0C`. `07` and `0F` are silence.
+- **Text listings (fixed):** all lengths were from the first table.
+- **`binmode` (fixed):** without it, Perl on Windows changes the bytes `0D 0A` in the game file, and the script never ended.
+- **Not in the MIDI files:** the squares fade by a table, and a triangle note shorter than 18 frames sounds for about 8 at most in the level and event songs.

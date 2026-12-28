@@ -28,6 +28,11 @@ Paths below that are gitignored exist only on the owner's machine.
 
 ## 1. Listen and look
 
+- [ ] **Super Mario Bros.: are the quarter notes the right length?** (`gme-cq9.13`, asked 2026-12-28; ~5 minutes.) The sound is checked; this is
+  only about how it is written. The files are in `nes/smb/mid/` (gitignored). "Water World" is now a 3/4 waltz at 225 bpm.
+  - `0b-Castle` is at 180 with 16th notes, `0e-Star` at 150 with 8ths, `03-Castle Complete` at 225 with 8ths, `10-Main Theme` at 200 with 8ths
+    (unchanged). Say which should be half or twice as fast on paper.
+
 - [ ] **Do the Bionic Commando files sound right?** (`gme-cq9.12`, asked 2026-12-28; ~5 minutes.) They are in `nes/bionic/mid/` (gitignored).
   Notes and timing are checked; the drum sounds are my reading. Only say if something is plainly wrong.
   - `03-Area 1,3,4,7`: one noise all through, written as a marching snare drum. `0f-Credits`: hi-hat, snare and falling tom fills.

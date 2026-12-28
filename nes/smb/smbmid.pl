@@ -8,12 +8,14 @@ use MIDI;
 
 $fname = "smb.nes";
 
-@songtitles = ('Die', 'Game Over', 'End', 'Level Complete', 'Game Over',
-	       'Next Level Complete', 'Hurry Up', '',
-	       'Main Theme A', 'Water World', 'Underground', 'Castle',
-	       'Star', 'Main Theme');
+# 07 and 0f are silence.  The game can't play 08: it starts the main theme, 10, which is a chain of parts up to 30
+@songtitles = ('Die', 'Game Over', 'End', 'Castle Complete', 'Game Over',
+	       'Level Complete', 'Hurry Up', '',
+	       '', 'Water World', 'Underground', 'Castle',
+	       'Cloud Bonus', 'Pipe Intro', 'Star', '', 'Main Theme');
 
 open NES, "< $fname" or die "couldn't open $fname: $!\n";
+binmode NES;
 
 read NES, $buf, 0x10;  # read iNES header
 ($format, $PRGsize, $CHRsize, $flags1, $flags2, $flags3)
@@ -71,13 +73,15 @@ my @tracknames = ('Square 2', 'Square 1', 'Triangle', 'Noise');
 SONG:
 for ($cursong = 0; $cursong < @songoffs; $cursong++) {
   print STDERR "\n" if $cursong % 0x10 == 0x0 && $cursong > 0;
+  next if $cursong < 0x10 && $songtitles[$cursong] eq '';
   printf STDERR "%02x ", $cursong;
   #next if $done{$songoffs[$cursong]};
   #$done{$songoffs[$cursong]} = 1;
   
-  my ($duroffs, $songaddr, $trioffs, $sq1offs, $noiseoffs, $hasnoise)
+  my ($songaddr, $trioffs, $sq1offs, $noiseoffs, $hasnoise);
+  ($duroffs, $songaddr, $trioffs, $sq1offs, $noiseoffs, $hasnoise)  # do_voice_txt needs $duroffs too
     = @{$songhdr{$songoffs[$cursong]}};
-  $duroffs = 8 if $cursong == 6;  # code overrides this one
+  $duroffs += 8 if $cursong == 6;  # code adds $07c4
   
   my ($sq1addr, $sq2addr, $triaddr, $noiseaddr)
     = ($sq1offs ? $songaddr+$sq1offs : 0, $songaddr,
@@ -92,14 +96,19 @@ for ($cursong = 0; $cursong < @songoffs; $cursong++) {
   close OUT;
 
   if ($cursong < 0x11) {  
-    $opus = new MIDI::Opus ({'format' => 1, 'ticks' => $durtbl[$duroffs + 4]});
+    # The first three duration tables have 16th, 8th, quarter, half and whole notes; the others have the quarter
+    # in the middle.  Twice that where it would be faster than 225 bpm
+    my $quarter = $durtbl[$duroffs + ($duroffs < 0x18 ? 2 : 4)];
+    $quarter *= 2 if $quarter < 16;
+    $opus = new MIDI::Opus ({'format' => 1, 'ticks' => $quarter});
     $ctrack = new MIDI::Track;
     push @{$opus->tracks_r}, $ctrack;
     $cevents = [];
     # tempo is usec per quarter note; we defined qtr to be N ticks,
     # with tick = 1/60 sec, so tempo is 1M/60 * N
     push @{$cevents}, ['set_tempo', 0,
-    	 int(1_000_000 * $durtbl[$duroffs + 4] / 60)];
+    	 int(1_000_000 * $quarter / 60)];
+    push @{$cevents}, ['time_signature', 0, 3, 2, 24, 8] if $cursong == 9;  # a waltz
     # shorthand array to access track events
     @e = ();
   }
@@ -195,6 +204,12 @@ NOTE: {
   } # for totaltime
 
   if ($cursong == 0x30 || $cursong < 0x10) {
+    # square 2 ends the song for all voices
+    my $endtime = $totaltime - 1;
+    for (grep {@$_ && $_->[0] eq 'note'} map {@{$_ || []}} @e) {
+      $_->[2] = $endtime - $_->[1] if $_->[1] + $_->[2] > $endtime;
+    }
+
     $ctrack->events_r(MIDI::Score::score_r_to_events_r($cevents));
     for ($v = 0; $v < 4; $v++) {
       push @{$opus->tracks_r},
@@ -203,7 +218,7 @@ NOTE: {
     }
     #$opus->dump({dump_tracks => 1});
     $opus->write_to_file(sprintf "mid/%02x-%s.mid",
-  				   $cursong, $songtitles[$cursong]);
+  				   $cursong == 0x30 ? (0x10, $songtitles[0x10]) : ($cursong, $songtitles[$cursong]));
   }
 }
 print STDERR "\n";

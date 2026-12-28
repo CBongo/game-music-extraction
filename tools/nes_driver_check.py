@@ -8,7 +8,7 @@ or rest; volume, slides and
 the choice of drums aren't compared.
 
 Usage: python tools/nes_driver_check.py GAME FILE MIDI_FOLDER [--songs 0 a ...] [--jobs 8] [--show 5]
-  GAME is mm1 (Mega Man, .nes), mm2 (Mega Man 2, NSF) or bionic (Bionic Commando, .nes). The NSF must take the game's own song numbers. MIDI_FOLDER holds the extractor's mid files.
+  GAME is mm1 (Mega Man, .nes), mm2 (Mega Man 2, NSF), bionic (Bionic Commando, .nes) or smb (Super Mario Bros., .nes). The NSF must take the game's own song numbers. MIDI_FOLDER holds the extractor's mid files.
 """
 import argparse
 from collections import Counter, defaultdict
@@ -27,6 +27,7 @@ FRAME = 1 / 60
 VOICES = ("Square 1", "Square 2", "Triangle", "Noise")
 TOM_SLIDE = 14  # Triangle notes whose period grows this much per frame are drums, on a track "Toms"
 
+# start: function(cpu, song) for a driver without an entry to start a song.
 # notes: address of the driver -> function(cpu) giving (voice, address of the note in the song, whether it is a note and no
 # rest, how much the note's period changes per frame).
 # bank, init, update: for a .nes file, the 16 KB bank with the sound code, seen at $8000, and the two entries.
@@ -41,10 +42,25 @@ def capcom(note: int, rest: int, ram: int = 0xE0) -> dict:
             rest: lambda c: (4 - c.ram[count], (c.word(c.word(data)) - 1) & 0xFFFF, False, 0)}
 
 
+def mario(voice: int, position: int, sounds) -> object:
+    """A hook for Super Mario Bros., where A holds the note, $F5 points to the song, and position is the place of the voice in it."""
+    return lambda c: (voice, c.word(0xF5) + c.ram[position] - 1 & 0xFFFF, sounds(c.a), 0)
+
+
+def mario_start(cpu, song: int) -> None:
+    """Songs 0 to 7 are the bits of $FC (events), 8 to F those of $FB (levels). The level theme, bit 0 of $FB, is a chain from song 10 on."""
+    cpu.ram[0x770] = 1  # sound on
+    cpu.ram[0xFC if song < 8 else 0xFB] = 1 if song == 0x10 else 1 << (song & 7)
+
+
 GAMES = {
     "mm1": {"notes": capcom(0x9789, 0x9923), "bank": 4, "init": 0x9003, "update": 0x9000},
     "mm2": {"notes": capcom(0x877D, 0x8917)},
     "bionic": {"notes": capcom(0x877D, 0x8917, 0x00), "bank": 12, "init": 0x8003, "update": 0x8000},
+    "smb": {"notes": {0xF78A: mario(1, 0xF7, lambda a: a != 4), 0xF7E9: mario(0, 0xF8, lambda a: a != 4),
+                      0xF83E: mario(2, 0xF9, lambda a: a != 4), 0xF893: mario(3, 0x7B0, lambda a: a == 0x20 or bool(a & 0x10)),
+                      0xF86A: lambda c: None if c.a else (2, c.word(0xF5) + c.ram[0xF9] - 1, False, 0)},
+            "bank": 0, "start": mario_start, "update": 0xF2D0},
 }
 
 MODES = {"imm": 1, "zp": 1, "zpx": 1, "zpy": 1, "izx": 1, "izy": 1, "abs": 2, "abx": 2, "aby": 2, "ind": 2, "rel": 1, "imp": 0, "acc": 0}
@@ -139,7 +155,9 @@ class Cpu:
             if pc == STOP:
                 return
             if pc in hooks:
-                self.log.append(hooks[pc](self))
+                event = hooks[pc](self)
+                if event:
+                    self.log.append(event)
             code = ram[pc]
             if code not in OPCODES:
                 raise ValueError(f"opcode {code:02X} at {pc:04X} is not supported")
@@ -231,7 +249,7 @@ def play(game: str, path: Path, song: int, frames: int) -> list[list[tuple]]:
     data, info = path.read_bytes(), GAMES[game]
     cpu = Cpu(info["notes"])
     if data[:4] == b"NES\x1a" and "bank" in info:
-        init, update = info["init"], info["update"]
+        init, update = info.get("init"), info["update"]
         for address, bank in ((0x8000, info["bank"]), (0xC000, data[4] - 1)):
             cpu.ram[address:address + 0x4000] = data[16 + bank * 0x4000:16 + (bank + 1) * 0x4000]
     elif data[:5] == b"NESM\x1a" and not any(data[0x70:0x78]):
@@ -239,7 +257,10 @@ def play(game: str, path: Path, song: int, frames: int) -> list[list[tuple]]:
         cpu.ram[load:load + len(data) - 0x80] = data[0x80:]
     else:
         raise ValueError(f"{path} is not the kind of file that {game} needs, or it is an NSF with bank switching")
-    cpu.call(init, song)
+    if "start" in info:
+        info["start"](cpu, song)
+    else:
+        cpu.call(init, song)
     voices = [[] for _ in VOICES]
     for frame in range(frames):
         cpu.log = []
