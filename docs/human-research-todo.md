@@ -37,7 +37,7 @@ Paths below that are gitignored exist only on the owner's machine.
   - Many are synthesizer sounds without a real counterpart: pick what you would give a player, or say so in the comment.
 
 - [ ] **Do the Gradius III arcade files sound right?** (`gme-cq9.15`, asked 2026-12-28; ~5 minutes.) They are in `arcade/gradius3/mid/` (gitignored). Notes,
-  lengths, tempo and levels match the game's driver; the drums are my reading of each sound's pitch and spectrum. About half of the notes have an instrument, mostly taken
+  lengths, tempo and levels match the game's driver; the drums are my reading of each sound's pitch and spectrum. About 60% of the notes have an instrument, mostly taken
   from the SNES version; the others play as piano.
   - Only say if something is plainly wrong. Good ones for the drums: `80`, `8E` (other kit) and `92`, `93` (synthesized drums).
   - Least sure: a long noise written as a hand clap, often in `8D`, `8E` and `94`.
@@ -148,17 +148,15 @@ Paths below that are gitignored exist only on the owner's machine.
   - **Short on time?** F-Zero `0A`, `20`, `0E`, `07` and `0D`; Mario World `0D`, `11`, `D0`, `D8` and `D3`.
   - Mario World `D0`-`D8` are drum commands. `D3` and `D4` have a guess from 2001 (high bongo, high wood block); is it right?
 
-- [ ] **What instruments are the Lemmings and Gradius III samples?** (`gme-cq9.8`, asked 2026-12-27; ~20 minutes for Lemmings, ~6 for Gradius III.)
-  Open `instruments_lem.html` (42 samples, 15 of them only drums) and `instruments_gradius3.html` (9) in `akao/mid/review/` (gitignored). They
-  work like the pages above; tell an agent where `lem_labels.json` and `gradius3_labels.json` are.
-  - **Short on time?** Lemmings `E8000`, `CF4D0`, `DA17A`, `CC738`, `C92FC`, `EFCC4` and `FC5A8` (two thirds of all notes); Gradius III `0E` and `0C` first: they also settle
-    six and two instruments of the arcade version (`gme-cq9.18`); then `12`.
-  - Lemmings `FC7DC`: does it sound as low as the range on the page, or an octave lower? Put it in the comment.
-  - Gradius III `04` (choir now): the same pitch as the notes on the page, or an octave lower?
+- [ ] **What instruments are the Lemmings samples?** (`gme-cq9.8`, asked 2026-12-27; ~20 minutes.) Open `instruments_lem.html` (42 samples, 15 of them
+  only drums) in `akao/mid/review/` (gitignored). It works like the pages above; tell an agent where `lem_labels.json` is.
+  - **Short on time?** `E8000`, `CF4D0`, `DA17A`, `CC738`, `C92FC`, `EFCC4` and `FC5A8` (two thirds of all notes).
+  - `FC7DC`: does it sound as low as the range on the page, or an octave lower? Put it in the comment.
 
 - [ ] **Do the new F-Zero, Mario World, Lemmings and Gradius III files sound right?** (`gme-cq9`, asked 2026-12-27; ~10 minutes.) Play a few from
   `mid/` in `snes/fzero`, `snes/mario`, `snes/lem` and `snes/gradius3` (gitignored). They match the game's drivers, but nobody has listened to
   them. Unnamed samples play as piano. In Lemmings that is every sample, and all drums are snares.
+  - Gradius III has your instruments of 2026-12-28. Is the choir (`04`, for example in `0E - (6)Garden`) an octave too high?
 
 - [ ] **How long is a quarter note in the Gradius III songs?** (`gme-cq9.7`, asked 2026-12-27; ~5 minutes.) You changed `ticks` in `g3mus.pl` from
   24 to 16 for all songs. It doesn't change the sound, only where beats and barlines fall. Is 16 right for Desert only, or for others too?
@@ -253,6 +251,7 @@ Tell an agent when that happens, or when a maintainer comments.
 
 | question | answer | bead |
 |---|---|---|
+| What instruments are the unnamed SNES Gradius III samples? | 2026-12-28: `03` synth brass, `07` an electric piano with filtering, `0C` viola (its start is more like a percussive synth), `0E` synth bass, `10` harmonica, `11` a pad (could be a square lead, but it is arpeggiated in the background), `12` clavinet ("buzzy synth"), `04` stays a choir. `06` has no answer; only 81 notes use it. | `gme-cq9.8` |
 | Which PlayStation songs come next for naming instruments? | 2026-12-27: the ones that cover the widest range of unknown instruments. `tools/psx_instrument_page.py --next` chooses them. | `gme-9rr.10` |
 | Are Chrono Trigger samples `14` and `37` a piano and an electric piano? | 2026-12-27: yes. `14` has the resonance of low grand piano notes, though its higher notes come closer to a plucked electric bass. `37` works better as an electric piano than as a guitar. | `gme-0r4.12` |
 | Which kit is right in Chrono Cross "Fates - Gods of Destiny"? | 2026-12-27: both sound fine, and the details can't be told apart by ear in the full mix. The approved kit stays. | `gme-9rr.10` |

@@ -85,8 +85,9 @@ $songcount = 35;
     );
 # General MIDI programs of the SNES samples, from snes/gradius3/g3mus.pl.  those
 # not here have no name yet
-%snes_gm = (0x00 => 38, 0x01 => 56, 0x02 => 7, 0x04 => 52, 0x05 => 55, 0x08 => 68,
-            0x09 => 33, 0x0b => 80, 0x0f => 62, 0x13 => 50);
+%snes_gm = (0x00 => 38, 0x01 => 56, 0x02 => 7, 0x03 => 62, 0x04 => 52, 0x05 => 55,
+            0x07 => 4, 0x08 => 68, 0x09 => 33, 0x0b => 80, 0x0c => 41, 0x0e => 39,
+            0x0f => 62, 0x10 => 22, 0x11 => 90, 0x12 => 7, 0x13 => 50);
 
 # patches that sound an octave below their notes: measured, and the port agrees
 %patchkeys = map {$_ => -12} (0x11, 0x1c, 0x65, 0x69, 0x6b);
