@@ -31,7 +31,8 @@ Paths below that are gitignored exist only on the owner's machine.
 - [ ] **Do the drums of these Chrono Cross songs sound right?** (`gme-9rr.46`, asked 2026-12-27; ~5 minutes.) Four MIDI files are in
   `akao/mid/review/2026-12-27-cc-drums/` (gitignored): "Time's Grasslands - Home World", "Gale", "Predicament" and "Zelbess". Bass drums, toms,
   closed hi-hats and shakers are named by measurement now, in 27 songs. The snares, cymbals and hand drums are not, so they can still be wrong.
-  - The shakers are the least certain, and they are most of the notes. Are they shakers in the game, or hi-hats? They play as maracas.
+  - The shakers are the least certain, and they are most of the notes. They play as maracas. Only say if something is plainly wrong; no need to
+    pick out single drums.
 
 - [ ] **Do the dynamics and slurs help?** (`gme-9rr`, asked 2026-12-26; ~10 minutes.) Six PDFs are in `akao/xml/review/2026-12-26-dynamics/`
   (gitignored). Dynamics, hairpins and accents come from the volume in the song data, slurs from the driver's legato command.
@@ -75,14 +76,8 @@ Paths below that are gitignored exist only on the owner's machine.
   - Mario World "Water", "Title" and "Cave" have an odd bar (11/16, 7/8, 19/16) at the end of the intro, because the intro is that long. Would you write it another way?
   - Parts are named after the MIDI instruments, and unnamed samples by number, such as "Instrument 0D" (the PDFs still say only "Voice 2"). Naming them is the item about the listening pages below.
 
-- [ ] **Which kit is right in "Fates - Gods of Destiny"?** (`gme-9rr.10`, asked 2026-12-27; ~3 minutes.) On the page you named four drums differently
-  from the version whose tom fills you called "definitely good". Both are in `akao/mid/review/2026-12-27-named/` (gitignored): "kit as approved" has two
-  bass drums and two low toms, "kit from the page" has a low-mid tom, a high bongo and two timbales. The samples are very low (27, 51 and
-  75 Hz), so small speakers may play only their click. The extractor has the approved kit for now.
-
-- [ ] **Do these three songs sound right with their named instruments?** (`gme-9rr.10`, asked 2026-12-27; ~10 minutes.) FF8 "Force Your Way", FF9 "Battle 1" and
-  "Fates" are in the same folder. The basses of "Battle 1" and "Fates" are two octaves lower than before. In "Fates", the instrument you called a low-mid tom
-  plays a tune, so it is General MIDI's Melodic Tom.
+- [ ] **Do these two songs sound right with their named instruments?** (`gme-9rr.10`, asked 2026-12-27; ~10 minutes.) FF8 "Force Your Way" and FF9 "Battle 1"
+  are in `akao/mid/review/2026-12-27-named/` (gitignored). The bass of "Battle 1" is two octaves lower than before.
 
 - [ ] **Which PlayStation songs do you want to play next?** (`gme-9rr.10` P2, asked 2026-12-25.) Name some, and an agent makes pages like the last three for them.
   - **Why it matters:** the games don't name their samples, and automatic guessing was wrong most of the time
@@ -217,6 +212,7 @@ Tell an agent when that happens, or when a maintainer comments.
 
 | question | answer | bead |
 |---|---|---|
+| Which kit is right in Chrono Cross "Fates - Gods of Destiny"? | 2026-12-27: both sound fine, and the details can't be told apart by ear in the full mix. The approved kit stays. | `gme-9rr.10` |
 | Which candidates in the eight-case listening batch are acceptable? | 2026-12-27: all 24 judged. The ranker's first choice was acceptable in 6 of 8 cases. Results in `docs/instrument-reviewed-calibration.md`. | `gme-0r4.7.1.2` |
 | What instruments are the unnamed Chrono Trigger samples? Is `13` a piano? | 2026-12-27: `13` is a piano. `28` bells, `30` a laughing voice, `36` side stick, `39` flowing water, `3B` a clock's tick (wood block), `3C` and `3D` cuica, `31` a short guiro. `29` and `2E` are sound effects and stay without a name. Where the sheet had a close name already (`11`, `22`, `23`, `33`, `35`), it was kept. | `gme-0r4.12` |
 | What instruments are the samples of FF9 "Battle 1", FF8 "Force Your Way" and Chrono Cross "Fates"? | 2026-12-27: named on the three pages and applied. The strings of FF8 are used in 42 songs. | `gme-9rr.10` |
