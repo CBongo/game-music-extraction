@@ -7,7 +7,9 @@
 $fn = shift or die "usage: $0 <filename>\n";
 
 open IN, "< $fn" or die "open $fn failed: $!\n";
+binmode IN;
 open OUT, "> $fn.dec" or die "open $fn.dec failed: $!\n";
+binmode OUT;
 
 if (read(IN, $buf, 4) < 4) { 
   die "init read failed: $!\n";

@@ -7,6 +7,7 @@ closedir D;
 
 foreach $song (@d) {
   open S, "< $song" or warn;
+  binmode S;
   seek S, 0x130, 0;
   read S, $buf, 0x12;
   close S;

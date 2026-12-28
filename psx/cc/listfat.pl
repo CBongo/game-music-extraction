@@ -32,6 +32,7 @@
 $fn = shift or die "usage: $0 <filename>\n";
 
 open IN, "< $fn" or die "open failed: $!\n";
+binmode IN;
 
 read IN, $buf, 4;  # prime the pump
 until (eof IN) {

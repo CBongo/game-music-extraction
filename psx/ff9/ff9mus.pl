@@ -68,6 +68,7 @@ foreach $fname (sort @fnames) {
   $mname =~ s/psf/mid/g;
 
   open IN, "< $fname" or warn, next;
+  binmode IN;
   if ($textmode) {
     open OUT, "> $oname" or warn, next;
   }

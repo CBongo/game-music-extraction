@@ -1,6 +1,7 @@
 #!/usr/bin/perl
 
 open IN, "< rdsloader.prg" or die;
+binmode IN;
 read IN, $buf, 2;  # skip start addr
 read IN, $buf, 0x1c00;
 close IN;

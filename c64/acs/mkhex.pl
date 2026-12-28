@@ -2,6 +2,7 @@
 
 $fname = shift;
 open IN, "< $fname" or die;
+binmode IN;
 
 read IN, $buf, 0x2000;
 close IN;

@@ -13,10 +13,12 @@ my ($filename, $start, $size) = @ARGV;
 die "usage: $0 <filename> <startsector> <size>\n" unless $filename && defined $start && $size;
 
 open IN, "< $filename" or die "open $filename failed: $!\n";
+binmode IN;
 seek IN, hex($start) * $sector_size, SEEK_SET or die "seek failed: $!\n";
 
 ($fn, $dirs, $ext) = fileparse($filename, qr/\.[^.]*/);
 open OUT, "> $dirs$fn-$start$ext" or die "open output failed: $!\n";
+binmode OUT;
 
 $size = hex($size);
 

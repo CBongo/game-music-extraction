@@ -7,6 +7,7 @@ $sector_size = 2352;
 $fn = shift or die "usage: $0 <filename>\n";
 
 open IN, "< $fn" or die "open failed: $!\n";
+binmode IN;
 
 while (<>) {
 	my ($s, $id, $len) = map {hex} /^(\S+) AKAO id +(\S+)  len +(\S+)/;

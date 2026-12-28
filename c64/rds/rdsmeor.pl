@@ -3,11 +3,13 @@
 @magic = (0x9e, 0x92);
 
 open IN, "< mainmenu.prg" or die;
+binmode IN;
 read IN, $buf, 2;  # skip start addr
 read IN, $buf, 0x2000;
 close IN;
 
 open OUT, " > mainmenu_decrypted.prg" or warn;
+binmode OUT;
 print OUT pack("v", 0x6100);   # start addr
 
 # decrypt 6200-7c80 -> 6100

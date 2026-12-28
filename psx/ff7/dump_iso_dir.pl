@@ -10,6 +10,7 @@ my ($filename, $start, $dsize) = @ARGV;
 die "usage: $0 <filename> <dirsector> [dsize]\n" unless $filename && defined $start;
 
 open IN, "< $filename" or die "open $filename failed: $!\n";
+binmode IN;
 seek IN, hex($start) * $sector_size + 24, SEEK_SET or die "seek failed: $!\n";
 
 #$nr = read IN, $buf, $sector_size;

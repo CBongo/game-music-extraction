@@ -16,6 +16,7 @@ $sec_size = 0x800;  # size of one sector
 $indent = "";
 			
 open IN, "< FF9.IMG" or die "open failed: $!\n";
+binmode IN;
 read IN, $buf, 4*4;
 ($sig, $dircount) = unpack "a4x4V", $buf;
 #print "sig=$sig dircount=$dircount\n";
@@ -91,6 +92,7 @@ sub write_file {
 	my $buf;
 	
 	open OUT, sprintf("> ff9img_%02x_%04x.bin", $d, $f) or die "open output failed: $!\n";
+	binmode OUT;
 	seek IN, $start, SEEK_SET;
 	while ($len > 0) {
 		my $curlen = ($len > 1048576) ? 1048576 : $len;

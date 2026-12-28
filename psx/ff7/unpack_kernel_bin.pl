@@ -36,6 +36,7 @@ my (@sections) = (
 
 my $fn = shift;
 open IN, "< $fn" or die "open $fn failed: $!";
+binmode IN;
 foreach $s (@sections) {
   my $n = read IN, $buf, 6;
   warn "short read $n, expected 6\n" unless $n == 6;

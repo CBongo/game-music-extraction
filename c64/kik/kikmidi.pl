@@ -9,6 +9,7 @@ use MIDI;
 
 # menu music
 open IN, "< kik1_1ad0.bin" or die;
+binmode IN;
 read IN, $buf, 0x190 * 3;  # 400 bytes/voice
 close IN;
 
@@ -16,6 +17,7 @@ close IN;
 
 # game music
 open IN, "< kik1_4600.bin" or die;
+binmode IN;
 read IN, $buf, 0xc0;  # 192 bytes, just 1 voice
 close IN;
 

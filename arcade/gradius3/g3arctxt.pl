@@ -82,6 +82,7 @@ if (@ARGV) {
 }  
 
 open ROM, "< rom/945_r05.d9" or die;
+binmode ROM;
 read ROM, $buf, 0x10000;  # slurp in the whole 64k
 close ROM;
 

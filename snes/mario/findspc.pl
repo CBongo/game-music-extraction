@@ -1,6 +1,7 @@
 #!/usr/bin/perl
 
 open IN, "< mario.smc" or die;
+binmode IN;
 seek IN, 0x070000 + 0x200, 0;
 while(! eof IN){
 	my $start = &o2s(tell IN);

@@ -5,6 +5,7 @@
 # updated 2012-10-06 for racing destruction set
 
 open D64, "< ../d64/racdesa.d64" or die;
+binmode D64;
 
 read D64, $buf, 683 * 0x100;
 close D64;
@@ -25,6 +26,7 @@ do {
 } until $x28 == 0 || $x2c == 0x8c00;
 
 open OUT, "> rdsloader.prg" or die;
+binmode OUT;
 print OUT pack "v", 0x7000;  # start address
 print OUT $out;
 close OUT;

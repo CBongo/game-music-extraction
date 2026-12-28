@@ -3,6 +3,7 @@
 @notenames = qw(C C# D D# E F F# G G# A A# B);
 
 open IN, "< kik1_1f80.bin" or die;
+binmode IN;
 read IN, $buf, 0x80;
 close IN;
 

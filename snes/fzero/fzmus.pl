@@ -50,6 +50,7 @@ if (@ARGV) {
 }  
 
 open ROM, "< fzero.smc" or die;
+binmode ROM;
 
 # spc data start addr
 $spcdata = &readrom(0x018000);

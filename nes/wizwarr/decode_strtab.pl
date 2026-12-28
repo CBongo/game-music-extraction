@@ -2,6 +2,7 @@
 
 # exported from bank 2 $d0f1
 open IN, "< wwstringtabs.bin" or die;
+binmode IN;
 
 read IN, $buf, 85;
 @len = unpack "C*", $buf;

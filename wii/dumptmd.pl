@@ -33,6 +33,7 @@ $filename = shift
 
 open IN, "< $filename"
   or die "failed to open $filename: $!\n";
+binmode IN;
 
 read IN, $buf, 4;
 ($sigtype) = unpack "N", $buf;

@@ -19,6 +19,7 @@ $fname = "megaman2.nsf";
 		'Wily Victory', 'Powerup');
 
 open NSF, "< $fname" or die "couldn't open $fname: $!\n";
+binmode NSF;
 
 read NSF, $buf, 0x80;
 ($format, $version, $totsongs, $startsong, $loadaddr, $initaddr, $playaddr,

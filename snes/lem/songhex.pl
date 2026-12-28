@@ -1,6 +1,7 @@
 #!/usr/bin/perl
 
 open ROM, "< lemmings.smc" or die;
+binmode ROM;
 open OUT, "> lemmus.hex" or die;
 
 seek ROM, &s2o(0x08d4c7), 0;

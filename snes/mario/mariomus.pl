@@ -64,6 +64,7 @@ if (@ARGV) {
 }  
 
 open ROM, "< mario.smc" or die;
+binmode ROM;
 
 # spc data start addr
 $spcdata = &readrom(0x0e8000);

@@ -7,6 +7,7 @@ use Data::Dumper;
 
 open ROM, "< chrono.smc"
   or die "open failed: $!\n";
+binmode ROM;
 
 $base = s2o('C7/0000');
 $spcbase = $base + 0x24c3 + 2 - 0x200;

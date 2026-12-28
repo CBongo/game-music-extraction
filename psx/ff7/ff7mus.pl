@@ -229,6 +229,7 @@ foreach $fname (sort @fnames) {
   printf STDERR "%s\n", $textmode ? $oname : $mname;
 
   open IN, "< $fname" or warn, next;
+  binmode IN;
   if ($textmode) {
     open OUT, "> $oname" or warn, next;
   }

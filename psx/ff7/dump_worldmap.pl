@@ -6,6 +6,7 @@ use Fcntl qw(SEEK_SET);
 
 my $fn = shift;
 open IN, "< $fn" or die "open $fn failed: $!\n";
+binmode IN;
 read IN, $buf, 4;
 my ($sCount) = unpack "V", $buf;
 read IN, $buf, 4 * $sCount;

@@ -9,6 +9,7 @@ $fname = shift;
 $fl = lc substr basename($fname), 0, 1;
 
 open IN, "< $fname" or die;
+binmode IN;
 
 read IN, $buf, 0x10000;
 close IN;

@@ -29,6 +29,7 @@ if (@ARGV) {
 }
 
 open M, "< $infilename" or die;
+binmode M;
 read M, $buf, 0x10000;
 close M;
 

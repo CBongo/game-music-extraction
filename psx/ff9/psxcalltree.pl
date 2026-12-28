@@ -7,6 +7,7 @@ $fname = shift;
 $cliaddr = hex(shift);
 
 open IN, "< $fname" or die;
+binmode IN;
 read IN, $buf, 0x800;  # read entire header; we only use a bit
 
 die "Not a PSX EXE\n"

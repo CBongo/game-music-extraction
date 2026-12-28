@@ -8,6 +8,7 @@ $filename = shift
 
 open IN, "< $filename"
   or die "failed to open $filename: $!\n";
+binmode IN;
 
 @text_offsets = &read_array(7);
 @data_offsets = &read_array(11);

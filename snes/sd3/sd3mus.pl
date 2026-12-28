@@ -7,6 +7,7 @@ use Data::Dumper;
 
 open ROM, "< seiken3e.smc"
   or die "open failed: $!\n";
+binmode ROM;
 
 $base = s2o('C5/0000');
 $spcbase = $base + 0x8bd + 2 - 0x200;

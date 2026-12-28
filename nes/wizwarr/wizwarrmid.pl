@@ -13,6 +13,7 @@ $fname = "wizwarr.nes";
 @notenametbl = qw( A A# B C C# D D# E F F# G G# );
 
 open NES, "< $fname" or die "couldn't open $fname: $!\n";
+binmode NES;
 
 read NES, $buf, 0x10;  # read iNES header
 ($format, $PRGsize, $CHRsize, $flags1, $flags2, $flags3)

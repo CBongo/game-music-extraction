@@ -10,6 +10,7 @@ my $endaddr = hex($ARGV[1]);
 
 open PRG, "< ACS1/EA2.PRG"
   or die;
+binmode PRG;
 read PRG, $buf, 0x10002; 
 close PRG;
 

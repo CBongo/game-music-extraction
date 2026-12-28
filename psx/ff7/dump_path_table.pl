@@ -3,6 +3,7 @@
 $f = shift or die "usage: $0 <filename>\n";
 
 open IN, "< $f" or die "open failed: $!\n";
+binmode IN;
 while (!eof IN) {
   $nr = read IN, $buf, 8;
   #print "Got $nr bytes\n";

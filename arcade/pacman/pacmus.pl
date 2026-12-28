@@ -10,6 +10,7 @@ use Data::Dumper;
 # 6J ROM = 0x3000-0x3FFF
 open ROM, "< pacman.6j"
   or die "open failed: $!\n";
+binmode ROM;
 
 # slurp in the whole 4K. heck, this script is probably longer.
 read ROM, $rom, 4096;

@@ -7,6 +7,7 @@ use Data::Dumper;
 
 open ROM, "< som1.smc"
   or die "open failed: $!\n";
+binmode ROM;
 
 $base = s2o('C3/0000');
 $spcbase = $base + 0x748 + 2 - 0x200;

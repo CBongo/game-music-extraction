@@ -8,6 +8,7 @@
 # chris bongaarts 1 apr 2001
 
 open ROM, "< seiken3e.smc" or die;
+binmode ROM;
 
 seek ROM, 0xf515 + 0x200, 0;
 read ROM, $buf, 0xf59b-0xf515;

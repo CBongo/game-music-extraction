@@ -12,6 +12,7 @@ use Data::Dumper;
 
 open ROM, "< ff2.smc"
   or die "open failed: $!\n";
+binmode ROM;
 
 $base = s2o('04/C000');
 

@@ -21,6 +21,7 @@ while (<TXT>) {
 #exit;
 
 open IN, "< rdsloader-90.prg" or die;
+binmode IN;
 
 read IN, $buf, 2;   # load address
 read IN, $buf, 0x800;  # slurp in data

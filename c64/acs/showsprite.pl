@@ -5,6 +5,7 @@
 $fname = shift;
 
 open IN, "< $fname" or die;
+binmode IN;
 
 read IN, $buf, 0x10000;
 close IN;

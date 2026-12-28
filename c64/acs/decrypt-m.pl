@@ -4,6 +4,7 @@
 # decrypt ACS music module "M"
 
 open M, "< ACS1/M.PRG" or die;
+binmode M;
 read M, $buf, 0x10000;
 close M;
 
@@ -20,6 +21,7 @@ for ($p = 0x8009; $p < 0x8dbb; $p += 2) {
 }
 
 open OUT, "> m-dec.bin" or die;
+binmode OUT;
 print OUT pack "v", $loadaddr;
 print OUT $code;
 close OUT;

@@ -6,6 +6,7 @@ use Compress::Zlib;
 $fn = shift or die "usage: $0 <filename>\n";
 
 open IN, "< $fn" or die "open failed: $!\n";
+binmode IN;
 read IN, $buf, 16;
 ($sig, $version, $rsize, $psize, $crc)
   = unpack "A3CV3", $buf;

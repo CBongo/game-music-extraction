@@ -4,6 +4,7 @@
 # chris bongaarts  25 Mar 2001
 
 open ROM, "< som1.smc" or die;
+binmode ROM;
 
 seek ROM, &s2o(0x077c00), 0;
 read ROM, $buf, 4;
@@ -36,6 +37,7 @@ while ($dest < $end) {
 }
 
 open OUT, "> sominflate.bin" or die;
+binmode OUT;
 print OUT $out;
 close OUT;
 

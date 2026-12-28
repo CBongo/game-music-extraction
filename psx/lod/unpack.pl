@@ -12,6 +12,7 @@
 #  (contains decode source code from Gage article)
 
 open IN, "< SCUS_944.91" or die "Couldn't open input file: $!";
+binmode IN;
 read IN, $buf, 0x800;  # read PSX header; we only use a bit
 
 $magic = unpack "A16", $buf;
@@ -33,6 +34,7 @@ read IN, $text, $tlen;
 close IN;  # slurped in whole file
 
 open OUT, "> lodunpacked.exe" or die "Couldn't open output file: $!";
+binmode OUT;
 
 # copy new exe header and pad to 2k
 print OUT substr($text, 0, 0x100), "\0" x 0x700; 

@@ -4,6 +4,7 @@
 die "usage: $0 <filename>\n" unless defined($f = shift);
 
 open IN, "< $f" or die "open failed: $!\n";
+binmode IN;
 
 read IN, $buf, 2;
 $startaddr = unpack "v", $buf;

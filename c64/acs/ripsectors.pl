@@ -4,6 +4,7 @@
 # cab 2002-04-28
 
 open D64, "< ACS1/ACS1.D64" or die;
+binmode D64;
 
 read D64, $buf, 683 * 0x100;
 close D64;
@@ -23,6 +24,7 @@ do {
 } until $x28 == 0 || $x2c == 0x2600;
 
 open OUT, "> acsloader.bin" or die;
+binmode OUT;
 print OUT pack "v", 0x0800;  # start address
 print OUT $out;
 close OUT;

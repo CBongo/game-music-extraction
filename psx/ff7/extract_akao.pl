@@ -4,6 +4,7 @@ use Fcntl qw(SEEK_SET);
 
 my $fn = shift;
 open IN, "< $fn" or die "open $fn failed: $!\n";
+binmode IN;
 if ($fn =~ /TXZ/) {
   # world map file
   read IN, $buf, 4;
@@ -57,6 +58,7 @@ for ($i=0; $i < @extraOffsets; $i++) {
   $nr = read IN, $buf, $alen;
   printf "(got %x of %x)\n", $nr, $alen;
   open OUT, "> akao/$outfn" or warn "open failed: $!\n";
+  binmode OUT;
   print OUT $buf;
   close OUT;
 }
