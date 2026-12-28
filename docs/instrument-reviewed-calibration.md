@@ -8,11 +8,10 @@ acceptable, not that the source is globally out of domain. An unreviewed candida
 is unknown, never an implicit negative.
 
 The current native corpus is being prepared with development sources from FF4,
-FF6, and FF8 and separate FF5 held-out voices. Genuine human candidate judgments
-are still pending. A report with `status: awaiting_reviews` and `thresholds: null`
+FF6, and FF8 and separate FF5 held-out voices. The owner judged all of it on
+2026-12-27; see [the results](#december-27-results). A report with `status: awaiting_reviews` and `thresholds: null`
 is an audit of readiness, not a fitted operating point. Existing default thresholds
-remain unchanged. Task .7.1 remains incomplete until real listening judgments and
-fit/evaluation results exist. Artifact paths, live counts, and verification results
+remain unchanged. Artifact paths, live counts, and verification results
 belong in the session's final validation record.
 
 ## Freeze and audition
@@ -174,5 +173,25 @@ and 71 live artifacts and temporary revealed controls, including source sample
 spans, exact native pitch bindings, frozen ranks, package inventories, level
 matching without clipping, and exclusion of revealed controls from calibration.
 The audit is `benchmarks/instruments/native-review-validation-v1.json`.
-Genuine judgments and fitted/held-out evaluation remain the unfinished work in
-`.7.1.2`; the preparation checkpoint is `.7.1.1`.
+The preparation checkpoint is `.7.1.1`; the judgments and the fit are `.7.1.2`.
+
+## December 27 results
+
+The owner judged all 24 candidates blind, without revealing the evidence. All eight cases were eligible.
+
+| | Development | Held out (FF5) |
+|---|---|---|
+| Cases | 6 | 2 |
+| First choice acceptable | 4 | 2 |
+| Accepted by the fitted thresholds | 2 | 1 |
+| Of those, acceptable | 2 | 1 |
+
+The fit chose distance 0.1 and margin 0. The ranker's defaults (0.35 and 0.04) are unchanged and abstain on all eight cases,
+because the largest margin is 0.019.
+
+- **Too few cases for new defaults.** Eight cases, and one or two accepted per group, can't support an accuracy figure.
+- **Distance separates these cases, margin doesn't.** The two unacceptable first choices have the largest distances (0.138 and 0.149);
+  the acceptable ones reach 0.126. The grid has no step between 0.1 and 0.15. A finer grid must be tested on new cases, not on these.
+- **The ranker can't use a margin of 0.** It requires at least 0.001 (`gme-0r4.7.1.3`).
+- **Acceptable doesn't mean the same instrument.** Each case is one note, middle C. French horns were acceptable for the FF6 oboe,
+  and an electric piano for the FF4 bass, whose two bass candidates were not. Don't use these labels to name instruments.

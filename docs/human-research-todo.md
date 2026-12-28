@@ -99,12 +99,6 @@ Paths below that are gitignored exist only on the owner's machine.
   - FF6 organ `25`: "Dancing Mad 1" (song `3B`). FF6 distortion guitar `1E`.
   - FF2 church organ `05`, SoM distortion guitar `14`, CT church organ `16`, FF5 `08` and `1D` (not named).
 
-- [ ] **Judge the eight-case instrument listening batch** (`gme-0r4.7.1.2` P2, asked 2026-11-01). Open
-  `instrument-renders/reviewed-native-20261101/listening-batch-final/index.html` (gitignored), mark each
-  candidate acceptable or not, save `candidate-reviews.json`, and tell an agent where it is.
-  - **Why it matters:** without real judgments the instrument ranker has no accuracy figure and its
-    thresholds can't be set. Agents must not make these labels up.
-
 - [ ] **Compare FF6 Prelude instruments with General MIDI** (`gme-0r4.9.2`, asked 2026-12-25; ~10 minutes.) In
   `instrument-renders/ff3-prelude-native-20261225/` (gitignored), open `review/package/index.html` in the folders `harp`,
   `flute`, `strings` and `choir`. Each has 10 seconds of one instrument, played by the game's own driver, and two General
@@ -223,6 +217,7 @@ Tell an agent when that happens, or when a maintainer comments.
 
 | question | answer | bead |
 |---|---|---|
+| Which candidates in the eight-case listening batch are acceptable? | 2026-12-27: all 24 judged. The ranker's first choice was acceptable in 6 of 8 cases. Results in `docs/instrument-reviewed-calibration.md`. | `gme-0r4.7.1.2` |
 | What instruments are the unnamed Chrono Trigger samples? Is `13` a piano? | 2026-12-27: `13` is a piano. `28` bells, `30` a laughing voice, `36` side stick, `39` flowing water, `3B` a clock's tick (wood block), `3C` and `3D` cuica, `31` a short guiro. `29` and `2E` are sound effects and stay without a name. Where the sheet had a close name already (`11`, `22`, `23`, `33`, `35`), it was kept. | `gme-0r4.12` |
 | What instruments are the samples of FF9 "Battle 1", FF8 "Force Your Way" and Chrono Cross "Fates"? | 2026-12-27: named on the three pages and applied. The strings of FF8 are used in 42 songs. | `gme-9rr.10` |
 | Do big PlayStation songs play right in Sonar now that voices share channels? | 2026-12-27: yes. "Fates", "Force Your Way" and "Battle 1" sound "pretty solid", with nothing too weird. | `gme-9rr.47` |
