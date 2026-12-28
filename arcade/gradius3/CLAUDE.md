@@ -71,6 +71,10 @@ length, pitch and level (2026-12-28). With `GME_G3_DATA` the driver plays any da
 
 The game plays 0.2 to 4% slower than the MIDI files, because the driver misses timer ticks when it is busy.
 
+`GME_G3_VOICES` mutes the other voices in a recording. `tools/gradius3_instrument_page.py` uses that for a page to name the instruments by ear, and
+measures each patch's octave: 29 of the 101 patches in use have a component an octave below the written pitch, 1 sounds an octave above, 5 have no clear pitch. Desert (`81`) is the owner's preferred song
+for testing scores.
+
 ### [g3arctxt.pl](g3arctxt.pl) — Text disassembler
 Same structure as `g3arcmus.pl` but writes human-readable disassembly to `txt/`. Uses a linearizing strategy for control flow (pushes branch targets onto a `@todo` stack) rather than actually simulating loops, to enumerate all code paths without infinite loops.
 

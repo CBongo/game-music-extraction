@@ -28,6 +28,13 @@ Paths below that are gitignored exist only on the owner's machine.
 
 ## 1. Listen and look
 
+- [ ] **What instruments are these Gradius III arcade sounds?** (`gme-cq9.17`, asked 2026-12-28; ~20 minutes, and any part helps.) Open
+  `akao/mid/review/instruments_gradius3arc.html` (gitignored): 37 sounds from Desert (`81`, first on the page), Cosmo Plant (`8B`) and A Long Time Ago
+  (`8F`). It works like the Chrono Trigger page. Press Save and tell an agent where `gradius3arc_labels.json` is.
+  - **Short on time?** `1D`, `1C` and `25`: with the bass that is named already, they play a third of all synthesizer notes. Then the rest of Desert.
+  - "Held note" is one we made the driver play, for patches with only short notes in the song.
+  - Many are synthesizer sounds without a real counterpart: pick what you would give a player, or say so in the comment.
+
 - [ ] **Do the Gradius III arcade files sound right?** (`gme-cq9.15`, asked 2026-12-28; ~5 minutes.) They are in `arcade/gradius3/mid/` (gitignored). Notes,
   lengths, tempo and levels match the game's driver; the drums are my reading of each sound's pitch and spectrum. Voices still play as piano, except a bass.
   - Only say if something is plainly wrong. Good ones for the drums: `80`, `8E` (other kit) and `92`, `93` (synthesized drums).

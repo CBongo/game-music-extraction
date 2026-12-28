@@ -12,6 +12,7 @@ root. Paths come from arguments; the usage is at the top of each file.
 | What does this driver routine do, or where does this opcode's handler start (PSX)? | `psx_dis.py` |
 | Which driver commands touch this field, or what does this routine look like as C (PSX, SPC; needs Ghidra)? | `ghidra_ask.py` |
 | What do the unnamed samples of an SNES game (also F-Zero, Mario World, Lemmings and Gradius III) sound like (a page for naming them)? | `snes_instrument_page.py` |
+| What do the unnamed FM patches and samples of Gradius III (arcade) sound like (a page for naming them), and in which octave? | `gradius3_instrument_page.py` |
 | What does a PSX song sound like with the game's own samples (MIDI, SF2, WAV)? | `akao_soundfonts.py` |
 | Which PSX samples sound an octave (or more) from the written note? | `akao_octaves.py` |
 | The same for the instruments of the SNES games? | `snes_octaves.py` |

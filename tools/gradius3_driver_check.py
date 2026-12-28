@@ -30,24 +30,26 @@ NEAR = 3  # Updates. A MIDI tick is up to 4
 UPDATE = 24_606_720 / 24 / 256 / 1e6  # Seconds between two, as in g3arcmus.pl
 STEPS = 0x1D1F  # Table of the PCM chip's address steps, one per semitone
 LEFT_OUT = {*range(0x19, 0x20), *range(0x28, 0x2D)}, {0x3D, 0x3E}  # Kit << 4 | sound: silent FM ones, PCM speech
+RATE = 32000  # Of recordings
 BEAT = 150  # Updates, a little more than a quarter note
 SAMPLE_KEYS = {0x07FDA: -37, 0x23C0F: -37}  # Sample -> MIDI key of the table's first step, as in g3arcmus.pl. -25 for the others
 
 
-def play(mame: Path, roms: Path, songs: list[tuple[int, float]], log: Path) -> None:
-    """Log the notes of the songs, given as (command, seconds)."""
+def play(mame: Path, roms: Path, songs: list[tuple[int, float]], log: Path, sound: Path | None = None, **settings: str) -> None:
+    """Log the notes of the songs, given as (command, seconds), and record the sound if asked. The settings are more variables for the script."""
     with tempfile.TemporaryDirectory() as folder:
-        environment = {**os.environ, "GME_G3_SONGS": " ".join(f"{song:02x}:{seconds:.1f}" for song, seconds in songs), "GME_G3_LOG": str(log)}
+        environment = {**os.environ, "GME_G3_SONGS": " ".join(f"{song:02x}:{seconds:.1f}" for song, seconds in songs), "GME_G3_LOG": str(log), **settings}
         result = subprocess.run([str(mame.resolve()), "gradius3", "-noreadconfig", "-rompath", str(roms.resolve()), "-homepath", folder,
                                  "-cfg_directory", folder, "-nvram_directory", folder, "-autoboot_script", str(SCRIPT), "-autoboot_delay", "0",
-                                 "-video", "none", "-sound", "none", "-nothrottle", "-skip_gameinfo"],
+                                 "-video", "none", "-sound", "none", "-nothrottle", "-skip_gameinfo",
+                                 *(["-samplerate", str(RATE), "-wavwrite", str(sound)] if sound else [])],
                                 cwd=folder, env=environment, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=600)
     if result.returncode or not log.exists():
         raise RuntimeError(f"MAME failed: {result.stdout[-500:]}{result.stderr[-500:]}")
 
 
 def read_log(path: Path) -> dict[int, dict[int, list]]:
-    """Song -> voice -> its events (time, kind, position, a, b, c)."""
+    """Song -> voice -> its events (time, kind, position, a, b, c, clock)."""
     songs = {}
     for line in path.read_text().splitlines():
         time, *rest = line.split()
@@ -98,7 +100,7 @@ def driver_notes(voice: int, events: list, end: float, steps: list[int]) -> list
         else:
             others.append(event)
     events = others
-    for number, (time, kind, position, a, _, c) in enumerate(events):
+    for number, (time, kind, position, a, _, c, _) in enumerate(events):
         if kind not in ("note", "drum") or time - first > end - 2 or kind == "drum" and a in LEFT_OUT[voice > 7]:
             continue
         stop = events[number + 1][0] - first if number + 1 < len(events) else None

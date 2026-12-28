@@ -1,11 +1,14 @@
 -- g3_notelog.lua
 -- Plays songs with the game's own sound driver and logs the notes that it starts (gme-cq9.15).
--- tools/gradius3_driver_check.py runs it. Settings come from the environment:
+-- tools/gradius3_driver_check.py and tools/gradius3_instrument_page.py run it. Settings come from the environment:
 --   GME_G3_SONGS  "80:60 81:45.5": song command and seconds to play it
 --   GME_G3_LOG    file for the log
 --   GME_G3_DATA   optional, "0:e140e000... 8:...": the driver plays this data, in hexadecimal, as the voices of each song, to hear
 --                 one patch or drum alone. The other voices are silent. Record it with MAME's -wavwrite.
--- The log has a line "song 80" and lines "time kind voice position a b c", with times in updates of the driver.
+--   GME_G3_VOICES optional, "058": the voices to hear in a recording. The others are muted at the sound chips, so that the driver plays
+--                 as always. PCM voices are 8 and 9.
+-- The log has a line "song 80" and lines "time kind voice position a b c clock", with times in updates of the driver. The clock is in
+-- milliseconds since the machine started, which is also the start of a recording.
 -- It updates its voices about every 4 ms, a little less often when it is busy. The kinds:
 --   note   an FM or PCM note:  a = note number << 6 plus fine tuning (FM), or address step (PCM),  b = length in ticks,  c = patch (FM) or the
 --          start of the sample in the PCM ROMs
@@ -41,8 +44,8 @@ local function log(kind, a, b, c)
     if voice >= VSTATE_COUNT then return end  -- sound effects
     if kind == "off" and released[voice] then return end
     if kind ~= "level" then released[voice] = kind == "off" end
-    out:write(string.format("%d %s %d %04x %d %d %d\n", updates, kind, voice,
-        ram16(5) - 1 & 0xFFFF, a, b, c))
+    out:write(string.format("%d %s %d %04x %d %d %d %d\n", updates, kind, voice,
+        ram16(5) - 1 & 0xFFFF, a, b, c, math.floor(manager.machine.time:as_double() * 1000)))
 end
 
 -- Address in the driver -> what to log when the CPU gets there
@@ -92,11 +95,30 @@ local function replace_songs()
     end
 end
 
+local function mute_voices()
+    local voices, register = os.getenv("GME_G3_VOICES"), 0
+    if not voices then return end
+    local function heard(voice) return voices:find(tostring(voice), 1, true) end
+    taps[#taps + 1] = audio_mem:install_write_tap(YM_ADDR_PORT, YM_DATA_PORT, "g3_mute_fm", function(offset, data)
+        if offset == YM_ADDR_PORT then
+            register = data
+        elseif register == 8 and not heard(data & 7) then
+            return data & 7  -- key on: without operators, it is a key off
+        end
+        return data
+    end)
+    local volume = K7232_BASE + K7232_VOL_REG
+    taps[#taps + 1] = audio_mem:install_write_tap(volume, volume, "g3_mute_pcm", function(offset, data)
+        return data & ((heard(8) and 0xF0 or 0) | (heard(9) and 0x0F or 0))
+    end)
+end
+
 local function init()
     main_mem = manager.machine.devices[":maincpu"].spaces["program"]
     cpu = manager.machine.devices[":audiocpu"]
     audio_mem = cpu.spaces["program"]
     halt_main_cpu(main_mem)
+    mute_voices()
     for address, hook in pairs(hooks) do
         taps[#taps + 1] = audio_mem:install_read_tap(address, address, "g3_note" .. address, function(offset, data)
             if cpu.state["PC"].value - address & 0xFFFF <= 1 then hook() end
