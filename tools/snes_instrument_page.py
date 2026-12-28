@@ -133,7 +133,7 @@ def clip(rate: int, sound: array, start: float, seconds: float) -> str:
     return f'<audio controls preload="none" src="data:audio/wav;base64,{base64.b64encode(file.getvalue()).decode()}"></audio>'
 
 
-def row(sample: int, passage: tuple, songs: Counter, keys: Counter, titles: dict, options: str, octave: int, make) -> str:
+def row(sample: int, passage: tuple, songs: Counter, keys: Counter, titles: dict, octave: int, make) -> str:
     song, voice, start, mine = passage
     clips = []
     for voices in {voice}, set(range(8)):
@@ -153,8 +153,14 @@ def row(sample: int, passage: tuple, songs: Counter, keys: Counter, titles: dict
     return (f'<section data-sample="{sample:02X}"><h2>Sample {sample:02X}</h2><p>{keys.total()} notes, {span}. '
             f'In {html.escape(used)}</p><p><b>One note</b> {clips[0]}</p>'
             f'<p><b>Alone</b> {clips[1]}</p><p><b>With the band</b> {clips[2]} '
-            f'{html.escape(song["title"])}</p><p><select>{options}</select> <input placeholder="Comment, if any"></p></section>')
+            f'{html.escape(song["title"])}</p><p><select>{OPTIONS}</select> <input placeholder="Comment, if any"></p></section>')
 
+
+OPTIONS = '<option value="">?</option><option value="none">No instrument</option><optgroup label="Drums">' + "".join(
+    f'<option value="{-key}">{key} {name}</option>' for key, name in GM_DRUMS.items()) + "</optgroup>" + "".join(
+    f'<optgroup label="{first + 1}-{first + 8}">' + "".join(
+        f'<option value="{p}">{p + 1} {GM_INSTRUMENTS[p]}</option>' for p in range(first, first + 8)) + "</optgroup>"
+    for first in range(0, 128, 8))
 
 PAGE = '''<!DOCTYPE html><meta charset="utf-8"><title>Name the instruments: {game}</title>
 <style>body{{font:16px system-ui;margin:2em auto;max-width:44em;padding:0 1em}}section{{border-top:1px solid #999;padding:.5em 0}}
@@ -216,15 +222,10 @@ def main() -> None:
             handler = SequenceExtractor(str(config), str(rom)).format_handler
         tables, written = [handler._read_song_instrument_table(s["id"]) for s in recorded], [None] * len(recorded)
     best, songs, keys = find_passages(recorded, tables, written, args.traces, game, wanted, args.jobs)
-    options = '<option value="">?</option><option value="none">No instrument</option><optgroup label="Drums">' + "".join(
-        f'<option value="{-key}">{key} {name}</option>' for key, name in GM_DRUMS.items()) + "</optgroup>" + "".join(
-        f'<optgroup label="{first + 1}-{first + 8}">' + "".join(
-            f'<option value="{p}">{p + 1} {GM_INSTRUMENTS[p]}</option>' for p in range(first, first + 8)) + "</optgroup>"
-        for first in range(0, 128, 8))
 
     def work(sample):
         try:
-            return row(sample, best[sample], songs[sample], keys[sample], titles, options, octave,
+            return row(sample, best[sample], songs[sample], keys[sample], titles, octave,
                        lambda song, voices, end: record(rom, game, boot, song, voices, end, args.mame, ipl))
         except RuntimeError as error:
             print(f"{sample:02X} FAILED {str(error)[-200:]}")

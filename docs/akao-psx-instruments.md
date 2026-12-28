@@ -29,17 +29,18 @@ Applies to Final Fantasy VIII, Final Fantasy IX and Chrono Cross (CC).
 
 The games don't say what the samples are, and nearly every song has its own set: the three games play 2,894
 melodic samples, which form 1,079 instruments (counting key splits as one). 100 instruments cover 55% of
-the notes. Names therefore come from listening, with `akao/label_instruments.py`, and are kept in
-`akao/*_instruments.yaml`. One answer applies wherever the same sample data occurs. Unnamed melodic
+the notes. Names therefore come from listening. `tools/psx_instrument_page.py` makes
+a page that plays each instrument three ways with the game's own samples: one note, its voice alone, and the passage with the band. A listener found that
+more useful than a single note. `akao/label_instruments.py` writes the names chosen there to `akao/*_instruments.yaml`. One answer applies wherever the same sample data occurs. Unnamed melodic
 instruments play as piano, and unnamed drums keep the game's own key. FF8 and FF9 drum keys mostly follow
 General MIDI; Chrono Cross's often don't.
 
 The first three songs were named on 2026-12-27: FF8 "Force Your Way", FF9 "Battle 1" and Chrono Cross "Fates - Gods of Destiny". The strings of
 "Force Your Way" are in FF8's common set, and 42 songs use them. Songs refer to common samples by number, and in FF9 a song's own set can replace
-them, so `--apply` writes such names under the set of each song. It also names the rest of a key split instrument. If one drum sample plays
+them, so `label_instruments.py` writes such names under the set of each song. It also names the rest of a key split instrument. If one drum sample plays
 several of the game's keys (closed and open hi-hat, or several toms), leave it out of the labels: the keys say more.
 
-Which songs to name next: `label_instruments.py --next 4` picks the song whose unnamed instruments play the most notes in the whole game, takes them as
+Which songs to name next: `psx_instrument_page.py --next 4` picks the song whose unnamed instruments play the most notes in the whole game, takes them as
 named, and picks again. That beats the largest number of unknown instruments, because many are used in one song only. Share of the melodic
 notes with a name, for about as many clips (2026-12-27):
 

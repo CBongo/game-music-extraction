@@ -5,7 +5,7 @@
 CONFIG is akao/ff8.yaml, ff9.yaml or chrono_cross.yaml. Prints the drum samples that pass a rule and aren't named yet, with
 the songs, game keys and notes. Four kinds are clear enough (see kind_of()): bass drums, toms, closed hi-hats and shakers.
 Snares, cymbals, open hi-hats and hand drums are left to a listener (akao/label_instruments.py).
---output saves the names for `python akao/label_instruments.py CONFIG IMAGE --apply labels.json`.
+--output saves the names for `python akao/label_instruments.py CONFIG IMAGE labels.json`.
 --check compares all samples that pass with the keys the game gives them. FF8 and FF9 mostly use General MIDI drum keys, so
 that shows how far to trust the rules. Do not apply the names there: a key that disagrees is only sometimes wrong.
 """
@@ -179,7 +179,7 @@ def main():
             print(f"  {hits[sample]:5} notes, {-labels[sample]} {GM_DRUMS[-labels[sample]]}, was {keys}; songs {songs}; "
                   f"{m['pitch']:.0f} Hz, decay {m['decay'] * 1000:.0f} ms, rise {m['rise'] * 1000:.0f} ms")
     if args.output:
-        args.output.write_text(json.dumps(labels, indent=1), encoding='utf-8')
+        args.output.write_text(json.dumps({sample: {'gm': gm} for sample, gm in labels.items()}, indent=1), encoding='utf-8')
         print(f"{len(labels)} names in {args.output}")
 
 

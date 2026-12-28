@@ -24,7 +24,7 @@ import wave
 from array import array
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'akao'))
 from extractor import SequenceExtractor
@@ -51,30 +51,33 @@ def main() -> None:
         songs = [song for song in songs if not args.song or song.id in args.song]
         sequences = {song.id: extractor.extract_sequence_data(song) for song in songs}
     blocks = read_sample_blocks(args.image)
-    common = [number for number in sorted(blocks) if number < COMMON_SETS]
 
     def export(song: SongMetadata) -> str:
-        sequence = sequences[song.id]
-        sample_set, = struct.unpack_from('<H', sequence, 0x14)
         name = re.sub(r'[<>:"/\\|?*]', '_', f'{song.id:02X} {song.title}')
         folder = args.out / name
-        folder.mkdir(parents=True, exist_ok=True)
-        source = folder / f'{song.id:02X}.akao'
-        numbers = [n for n in common if n != sample_set] + [sample_set] * (sample_set in blocks)
-        source.write_bytes(b''.join(blocks[n][2] for n in numbers) + sequence + PADDING)
-        # The shell splits commands at spaces, so run it in the folder. It needs LF line ends
-        subprocess.run([args.shell, source.name], cwd=folder, input=b'collection export 0 .\nexit\n',
-                       capture_output=True, timeout=120)
-        midi, sf2 = (next(folder.glob(pattern), None) for pattern in ('*.mid', '*.sf2'))
-        if not midi or not sf2:
+        files = export_song(sequences[song.id], blocks, args.shell, folder)
+        if not files:
             return f'FAILED  {name}'
         if args.render:
-            render(fluidsynth, midi, sf2, folder / f'{name}.wav', args.render)
+            render(fluidsynth, *files, folder / f'{name}.wav', args.render)
         return f'ok      {name}'
 
     with ThreadPoolExecutor(6) as pool:
         for line in pool.map(export, songs):
             print(line)
+
+
+def export_song(sequence: bytes, blocks: Dict[int, Tuple[int, int, bytes]], shell: str, folder: Path) -> Optional[Tuple[Path, Path]]:
+    """Write a song's MIDI and SF2 files. Returns their paths, or None if vgmtrans fails."""
+    folder.mkdir(parents=True, exist_ok=True)
+    sample_set, = struct.unpack_from('<H', sequence, 0x14)
+    source = folder / 'song.akao'
+    numbers = [n for n in sorted(blocks) if n < COMMON_SETS and n != sample_set] + [sample_set] * (sample_set in blocks)
+    source.write_bytes(b''.join(blocks[n][2] for n in numbers) + sequence + PADDING)
+    # The shell splits commands at spaces, so run it in the folder. It needs LF line ends
+    subprocess.run([shell, source.name], cwd=folder, input=b'collection export 0 .\nexit\n', capture_output=True, timeout=120)
+    midi, sf2 = (next(folder.glob(pattern), None) for pattern in ('*.mid', '*.sf2'))
+    return (midi, sf2) if midi and sf2 else None
 
 
 def split_ports(midi: bytes) -> List[bytes]:

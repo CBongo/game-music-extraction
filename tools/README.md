@@ -31,5 +31,5 @@ Useful scripts that live elsewhere:
 | Question | Tool |
 |---|---|
 | Did an extractor change alter any sample song, or break a score? | `akao/tests/regression.py` |
-| Which General MIDI instrument is this PSX sample? | `akao/label_instruments.py` |
+| What do the unnamed instruments of a PSX song sound like, and which songs teach the most (a page for naming them)? | `psx_instrument_page.py`, then `akao/label_instruments.py` |
 | Merge interleaved arcade ROM pairs | `arcade/gradius3/zippermerge.py` |
