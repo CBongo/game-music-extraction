@@ -79,7 +79,11 @@ Paths below that are gitignored exist only on the owner's machine.
 - [ ] **Do these two songs sound right with their named instruments?** (`gme-9rr.10`, asked 2026-12-27; ~10 minutes.) FF8 "Force Your Way" and FF9 "Battle 1"
   are in `akao/mid/review/2026-12-27-named/` (gitignored). The bass of "Battle 1" is two octaves lower than before.
 
-- [ ] **Which PlayStation songs do you want to play next?** (`gme-9rr.10` P2, asked 2026-12-25.) Name some, and an agent makes pages like the last three for them.
+- [ ] **Name the instruments on three more PlayStation pages** (`gme-9rr.10` P2, asked 2026-12-27; any part of a page helps.) In `akao/mid/review/` (gitignored):
+  - `instruments_ff8_2.html`: 50 clips from "Celebration Jig", "Fithos Lusec Wecos Vinosec", "The Extreme" and "Never Look Back"
+  - `instruments_ff9_2.html`: 31 clips from "Vamo' Alla Flamenco", "Eiko's Theme", "Freya's Theme" and "Assault of the White Dragons"
+  - `instruments_chrono_cross_2.html`: 68 clips from "The Brink of Death", "Home Termina", "Time of the Dreamwatch" and "Shadow Forest"; 27 are drums, which can wait
+  - Each page starts with the song that teaches the most, and leaves out what you have named already. Save with the button at the top, in the same folder.
   - **Why it matters:** the games don't name their samples, and automatic guessing was wrong most of the time
     (`docs/akao-psx-instruments.md`). Named voices get the right sound and a name in the score.
 
@@ -207,6 +211,7 @@ Tell an agent when that happens, or when a maintainer comments.
 
 | question | answer | bead |
 |---|---|---|
+| Which PlayStation songs come next for naming instruments? | 2026-12-27: the ones that cover the widest range of unknown instruments. `label_instruments.py --next` chooses them. | `gme-9rr.10` |
 | Are Chrono Trigger samples `14` and `37` a piano and an electric piano? | 2026-12-27: yes. `14` has the resonance of low grand piano notes, though its higher notes come closer to a plucked electric bass. `37` works better as an electric piano than as a guitar. | `gme-0r4.12` |
 | Which kit is right in Chrono Cross "Fates - Gods of Destiny"? | 2026-12-27: both sound fine, and the details can't be told apart by ear in the full mix. The approved kit stays. | `gme-9rr.10` |
 | Which candidates in the eight-case listening batch are acceptable? | 2026-12-27: all 24 judged. The ranker's first choice was acceptable in 6 of 8 cases. Results in `docs/instrument-reviewed-calibration.md`. | `gme-0r4.7.1.2` |

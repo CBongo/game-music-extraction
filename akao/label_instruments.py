@@ -8,6 +8,11 @@ instrument in some songs, and pick a name for each in a browser:
 
     python label_instruments.py ff9.yaml ff9_disc1.bin --song 0x07 --song 0x10
 
+Or let it choose the songs that teach the most: those whose unnamed instruments play the most notes in the whole
+game, counting the instruments of the songs before as named. The page then leaves out what already has a name:
+
+    python label_instruments.py ff8.yaml ff8_disc1.bin --next 4 --no-drums
+
 Then save the names. They apply to every song that uses the same samples:
 
     python label_instruments.py ff9.yaml ff9_disc1.bin --apply labels.json --more-discs ff9_disc2.bin ff9_disc3.bin ff9_disc4.bin
@@ -25,7 +30,7 @@ import wave
 from array import array
 from collections import Counter, defaultdict
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import AbstractSet, Dict, List, Tuple
 
 import yaml
 
@@ -181,9 +186,63 @@ def used_samples(extractor: SequenceExtractor, song: SongMetadata) -> Tuple[Dict
     return track_data['header'], used
 
 
-def write_page(extractor: SequenceExtractor, sets: Dict[int, Dict[int, Dict]], songs: List[SongMetadata],
-               path: Path) -> int:
-    """Write the page for picking names. Returns the number of clips."""
+def play_songs(extractors: List[SequenceExtractor]) -> List[Tuple[SongMetadata, Dict, Dict[Tuple, Counter]]]:
+    """Run used_samples() on all songs of the discs. Returns a list of (song, header, used samples)."""
+    songs = []
+    for extractor in extractors:
+        for config in extractor.config['songs']:
+            song = SongMetadata(**config)
+            if extractor.disc in (None, song.disc):
+                songs.append((song, *used_samples(extractor, song)))
+    return songs
+
+
+def choose_songs(played: List[Tuple], sets: Dict[int, Dict[int, Dict]], known: Dict[int, Dict[int, int]],
+                 count: int) -> Tuple[List[Tuple], set]:
+    """Choose the songs to name next, one by one: the one whose unnamed melodic samples play the most notes in all songs.
+
+    Returns:
+        Tuple of (entries of `played`, hashes of the samples that have names now)
+    """
+    notes: Counter = Counter()
+    named = set()
+    unnamed = []
+    for _, header, used in played:
+        number = header['sample_set']
+        hashes = set()
+        for (drum, _), counts in used.items():
+            for (sample, _), n in counts.items():
+                info = find_sample(sets, number, sample)
+                if info and sample in known.get(number, {}):
+                    named.add(info['hash'])
+                elif info and not drum:
+                    notes[info['hash']] += n
+                    hashes.add(info['hash'])
+        unnamed.append(hashes)
+    chosen: List[Tuple] = []
+    covered = set(named)
+    for _ in range(count):
+        gains = [sum(notes[sample] for sample in hashes - covered) for hashes in unnamed]
+        best = gains.index(max(gains))
+        if not gains[best]:
+            break
+        chosen.append(played[best])
+        covered |= unnamed[best]
+    return chosen, named
+
+
+def write_page(extractor: SequenceExtractor, sets: Dict[int, Dict[int, Dict]], played: List[Tuple], path: Path,
+               named: AbstractSet[str] = frozenset(), drums: bool = True) -> int:
+    """Write the page for picking names.
+
+    Args:
+        played: Songs from play_songs()
+        named: Hashes of samples to leave out
+        drums: Include the drum kits
+
+    Returns:
+        The number of clips
+    """
     options = '<option value="">?</option><optgroup label="Drums">' + ''.join(
         f'<option value="{-key}">{key} {name}</option>' for key, name in GM_DRUMS.items()) + '</optgroup>' + ''.join(
         f'<optgroup label="{first + 1}-{first + 8}">' + ''.join(
@@ -192,8 +251,7 @@ def write_page(extractor: SequenceExtractor, sets: Dict[int, Dict[int, Dict]], s
     known = extractor.format_handler.gm_instruments  # type: ignore[attr-defined]
     rows = []
     seen = set()
-    for song in songs:
-        header, used = used_samples(extractor, song)
+    for song, header, used in played:
         sample_set = header['sample_set']
         rows.append(f'<h2>{song.id:02X} {html.escape(song.title or "")}</h2>')
         for (drum, number), counts in sorted(used.items(), key=lambda item: (item[0][0], -item[1].total())):
@@ -201,7 +259,7 @@ def write_page(extractor: SequenceExtractor, sets: Dict[int, Dict[int, Dict]], s
             found = [(n, key, sample, find_sample(sets, sample_set, sample)) for (sample, key), n in counts.most_common()]
             found = [entry for entry in found if entry[3]]
             hashes = sorted({entry[3]['hash'] for entry in found})
-            if not hashes or tuple(hashes) in seen:
+            if not hashes or tuple(hashes) in seen or named.issuperset(hashes) or drum and not drums:
                 continue
             seen.add(tuple(hashes))
             _, key, sample, info = found[0]
@@ -218,7 +276,7 @@ def write_page(extractor: SequenceExtractor, sets: Dict[int, Dict[int, Dict]], s
 button{{position:sticky;top:1em;font-size:1em;padding:.5em 1em}}</style>
 <h1>Name the instruments</h1>
 <p>Pick the closest General MIDI instrument for each clip. Leave "?" if you are not sure.</p>
-<button id="save">Save labels.json</button>
+<button id="save">Save {path.stem}.json</button>
 {chr(10).join(rows)}
 <script>
 const rows = [...document.querySelectorAll('p[data-samples]')];
@@ -231,7 +289,7 @@ document.getElementById('save').onclick = () => {{
   }}
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([JSON.stringify(labels, null, 1)], {{type: 'application/json'}}));
-  link.download = 'labels.json';
+  link.download = '{path.stem}.json';
   link.click();
 }};
 </script>
@@ -249,20 +307,15 @@ def complete_labels(labels: Dict[str, int], sets: Dict[int, Dict[int, Dict]], ex
     Returns:
         Sample set of a song -> sample -> GM program or negative GM drum key
     """
-    songs = []
-    for extractor in extractors:
-        for config in extractor.config['songs']:
-            song = SongMetadata(**config)
-            if extractor.disc in (None, song.disc):
-                songs.append(used_samples(extractor, song))
-    for header, _ in songs:
+    songs = play_songs(extractors)
+    for _, header, _ in songs:
         for regions in header['split_instruments'].values():
             parts = {info['hash'] for sample, _, _ in regions if (info := find_sample(sets, header['sample_set'], sample))}
             names = {labels[part] for part in parts if part in labels}
             if len(names) == 1 and min(names) >= 0:
                 labels.update(dict.fromkeys(parts, names.pop()))
     found: Dict[int, Dict[int, int]] = defaultdict(dict)
-    for header, used in songs:
+    for _, header, used in songs:
         number = header['sample_set']
         samples = {sample for regions in header['split_instruments'].values() for sample, _, _ in regions}
         for sample in {*samples, *(sample for notes in used.values() for sample, _ in notes)} - sets.get(number, {}).keys():
@@ -302,25 +355,34 @@ def main():
     parser.add_argument('config', type=Path)
     parser.add_argument('image', type=Path)
     parser.add_argument('--song', action='append', type=lambda s: int(s, 0), default=[], help='song ID; repeatable')
+    parser.add_argument('--next', type=int, default=0, metavar='N', help='choose the N songs that teach the most')
+    parser.add_argument('--no-drums', action='store_true', help='leave out drum kits, if the game keys fit General MIDI (FF8, FF9)')
     parser.add_argument('--output', type=Path, default=Path('instruments.html'))
     parser.add_argument('--apply', type=Path, metavar='LABELS', help='labels.json saved from the page')
     parser.add_argument('--more-discs', type=Path, nargs='*', default=[], metavar='IMAGE',
-                        help="the other discs of FF9, for --apply; the samples are all on the first")
+                        help="the other discs of FF9, for --apply and --next; the samples are all on the first")
     args = parser.parse_args()
-    if not args.apply and not args.song:
-        parser.error('give --song or --apply')
+    if not (args.apply or args.song or args.next):
+        parser.error('give --song, --next or --apply')
 
     sets = read_sample_sets(args.image)
     extractor = SequenceExtractor(str(args.config), str(args.image))
+    others = [SequenceExtractor(str(args.config), str(image)) for image in args.more_discs]
     if args.apply:
         config = yaml.safe_load(args.config.read_text(encoding='utf-8'))
         path = args.config.with_name(config['instrument_file'])
-        others = [SequenceExtractor(str(args.config), str(image)) for image in args.more_discs]
         count = apply_labels(json.loads(args.apply.read_text()), sets, [extractor, *others], path)
         print(f"{count} samples named in {path}")
         return
-    songs = [SongMetadata(**s) for s in extractor.config['songs'] if s['id'] in args.song]
-    print(f"{write_page(extractor, sets, songs, args.output)} clips in {args.output}")
+    named: AbstractSet[str] = frozenset()
+    if args.next:
+        known = extractor.format_handler.gm_instruments  # type: ignore[attr-defined]
+        played, named = choose_songs(play_songs([extractor, *others]), sets, known, args.next)
+    else:
+        songs = [SongMetadata(**s) for s in extractor.config['songs'] if s['id'] in args.song]
+        played = [(song, *used_samples(extractor, song)) for song in songs]
+    clips = write_page(extractor, sets, played, args.output, named, not args.no_drums)
+    print(f"{clips} clips in {args.output}: {', '.join(f'{song.id:02X} {song.title}' for song, _, _ in played)}")
 
 
 if __name__ == '__main__':

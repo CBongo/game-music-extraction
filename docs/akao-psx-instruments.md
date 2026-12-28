@@ -39,6 +39,16 @@ The first three songs were named on 2026-12-27: FF8 "Force Your Way", FF9 "Battl
 them, so `--apply` writes such names under the set of each song. It also names the rest of a key split instrument. If one drum sample plays
 several of the game's keys (closed and open hi-hat, or several toms), leave it out of the labels: the keys say more.
 
+Which songs to name next: `label_instruments.py --next 4` picks the song whose unnamed instruments play the most notes in the whole game, takes them as
+named, and picks again. That beats the largest number of unknown instruments, because many are used in one song only. Share of the melodic
+notes with a name, for about as many clips (2026-12-27):
+
+| Game | Before | Most unknown instruments | Most notes of unknown instruments |
+|---|---|---|---|
+| FF8 | 30% | 36% (36 clips) | 48% (32 clips) |
+| FF9, four discs | 1% | 7% (36 clips) | 16% (31 clips) |
+| CC | 2% | 15% (45 clips) | 23% (41 clips) |
+
 The drums of Chrono Cross "Fates - Gods of Destiny" were named from their pitch, length and pattern after a listener heard wrong ones (`gme-9rr.45`):
 two layers of a 50 Hz bass drum that always play together, two 75 Hz toms trading fills, and hand drums from 240 to 850 Hz.
 
