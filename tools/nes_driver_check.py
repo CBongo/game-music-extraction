@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Compare the songs of a NES extractor with what the game's own sound driver plays (gme-cq9.9).
 
-An NSF file holds the game's sound code with one entry to start a song and one to call per frame. This runs that code in
+A game's sound code has one entry to start a song and one to call per frame. This runs that code, from an NSF or .nes file, in
 a small 6502 emulator, notes when the driver starts a note, and takes its pitch from the sound chip's registers.
 Then it matches the notes of each voice with the MIDI file, in order. Length means the time until the driver's next note
 or rest; volume, slides and
 the choice of drums aren't compared.
 
-Usage: python tools/nes_driver_check.py GAME NSF MIDI_FOLDER [--songs 0 a ...] [--jobs 8] [--show 5]
-  GAME is mm2 (Mega Man 2). The NSF must take the game's own song numbers. MIDI_FOLDER holds the extractor's mid files.
+Usage: python tools/nes_driver_check.py GAME FILE MIDI_FOLDER [--songs 0 a ...] [--jobs 8] [--show 5]
+  GAME is mm1 (Mega Man, .nes) or mm2 (Mega Man 2, NSF). The NSF must take the game's own song numbers. MIDI_FOLDER holds the extractor's mid files.
 """
 import argparse
 from collections import Counter, defaultdict
@@ -25,14 +25,23 @@ from vgmtrans_compare import midi_events  # noqa: E402
 CPU_CLOCK = 1789773
 FRAME = 1 / 60
 VOICES = ("Square 1", "Square 2", "Triangle", "Noise")
-TOM_SLIDE = 15  # Triangle notes whose period grows this much per frame are drums, on a track "Toms"
+TOM_SLIDE = 14  # Triangle notes whose period grows this much per frame are drums, on a track "Toms"
 
 # notes: address of the driver -> function(cpu) giving (voice, address of the note in the song, whether it is a note and no
 # rest, how much the note's period changes per frame).
+# bank, init, update: for a .nes file, the 16 KB bank with the sound code, seen at $8000, and the two entries.
+
+
+def capcom(note: int, rest: int) -> dict:
+    """The hooks for Capcom's driver: $EE counts the voices down, $EC points to the voice's data, which starts with its position."""
+    return {note: lambda c: (4 - c.ram[0xEE], (c.word(c.word(0xEC)) - 1) & 0xFFFF, bool(c.a | c.x),
+                             (c.ram[c.word(0xEC) + 9] ^ 0x80) - 0x80),
+            rest: lambda c: (4 - c.ram[0xEE], (c.word(c.word(0xEC)) - 1) & 0xFFFF, False, 0)}
+
+
 GAMES = {
-    "mm2": {"notes": {0x877D: lambda c: (4 - c.ram[0xEE], (c.word(c.word(0xEC)) - 1) & 0xFFFF, bool(c.a | c.x),
-                                         (c.ram[c.word(0xEC) + 9] ^ 0x80) - 0x80),
-                      0x8917: lambda c: (4 - c.ram[0xEE], (c.word(c.word(0xEC)) - 1) & 0xFFFF, False, 0)}},
+    "mm1": {"notes": capcom(0x9789, 0x9923), "bank": 4, "init": 0x9003, "update": 0x9000},
+    "mm2": {"notes": capcom(0x877D, 0x8917)},
 }
 
 MODES = {"imm": 1, "zp": 1, "zpx": 1, "zpy": 1, "izx": 1, "izy": 1, "abs": 2, "abx": 2, "aby": 2, "ind": 2, "rel": 1, "imp": 0, "acc": 0}
@@ -214,14 +223,19 @@ class Cpu:
         raise ValueError("the call doesn't return")
 
 
-def play(game: str, nsf: Path, song: int, frames: int) -> list[list[tuple]]:
+def play(game: str, path: Path, song: int, frames: int) -> list[list[tuple]]:
     """For each voice, the driver's (frame, address, MIDI key or noise period or None for a rest, slide)."""
-    data = nsf.read_bytes()
-    if data[:5] != b"NESM\x1a" or any(data[0x70:0x78]):
-        raise ValueError(f"{nsf} is not an NSF file, or it uses bank switching, which is not supported")
-    load, init, update = struct.unpack_from("<3H", data, 8)
-    cpu = Cpu(GAMES[game]["notes"])
-    cpu.ram[load:load + len(data) - 0x80] = data[0x80:]
+    data, info = path.read_bytes(), GAMES[game]
+    cpu = Cpu(info["notes"])
+    if data[:4] == b"NES\x1a" and "bank" in info:
+        init, update = info["init"], info["update"]
+        for address, bank in ((0x8000, info["bank"]), (0xC000, data[4] - 1)):
+            cpu.ram[address:address + 0x4000] = data[16 + bank * 0x4000:16 + (bank + 1) * 0x4000]
+    elif data[:5] == b"NESM\x1a" and not any(data[0x70:0x78]):
+        load, init, update = struct.unpack_from("<3H", data, 8)
+        cpu.ram[load:load + len(data) - 0x80] = data[0x80:]
+    else:
+        raise ValueError(f"{path} is not the kind of file that {game} needs, or it is an NSF with bank switching")
     cpu.call(init, song)
     voices = [[] for _ in VOICES]
     for frame in range(frames):
@@ -281,11 +295,11 @@ def compare(theirs: list, ours: list, noise: bool) -> dict:
             "key": [(a, b) for a, b in pairs if a[2] != b[2] and not noise]}
 
 
-def check(game: str, nsf: Path, item: tuple[int, Path]) -> tuple[str, dict]:
+def check(game: str, rom: Path, item: tuple[int, Path]) -> tuple[str, dict]:
     song, path = item
     voices = midi_notes(path)
     end = max((end for notes in voices.values() for _, end, _ in notes), default=0)
-    played = play(game, nsf, song, math.ceil(end) + 2)
+    played = play(game, rom, song, math.ceil(end) + 2)
     snares = [start for start, _, key in voices.get("Noise", []) if key == 38]
     report = {}
     for voice, name in enumerate(VOICES):
@@ -304,7 +318,7 @@ def check(game: str, nsf: Path, item: tuple[int, Path]) -> tuple[str, dict]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("game", choices=GAMES)
-    parser.add_argument("nsf", type=Path)
+    parser.add_argument("rom", type=Path, metavar="FILE", help="NSF or .nes")
     parser.add_argument("midi", type=Path)
     parser.add_argument("--songs", nargs="*", type=lambda s: int(s, 16), help="hexadecimal")
     parser.add_argument("--jobs", type=int, default=8)
@@ -314,7 +328,7 @@ def main() -> None:
     files = [item for item in files if not args.songs or item[0] in args.songs]
     totals = Counter()
     with ProcessPoolExecutor(args.jobs) as pool:
-        for title, report in pool.map(partial(check, args.game, args.nsf), files):
+        for title, report in pool.map(partial(check, args.game, args.rom), files):
             print(title)
             for name, result in report.items():
                 counts = {k: len(v) if isinstance(v, list) else v for k, v in result.items()}

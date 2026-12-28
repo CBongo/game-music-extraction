@@ -28,6 +28,10 @@ Paths below that are gitignored exist only on the owner's machine.
 
 ## 1. Listen and look
 
+- [ ] **Do the Mega Man 1 files sound right, and what are these songs?** (`gme-cq9.11`, asked 2026-12-27; ~10 minutes.) The new files are in
+  `nes/megaman/mid/` (gitignored), with names like `05-Cutman.mid`. Try "Cutman", "Fireman" and "Gutsman"; only say if something is plainly wrong.
+  - Songs `00`, `03`, `04`, `0b` and `0d` have no title. What are they? `0e` is named "Credits", but an older file called it "dr wily final boss bgm".
+
 - [ ] **Do the new Mega Man 2 drums sound right?** (`gme-cq9.10`, asked 2026-12-27; ~5 minutes.) The MIDI files are in `nes/megaman2/mid/`
   (gitignored). Try `04-Airman`, `17-Powerup` (new bass drum) and `00-Flashman`. Only say if something is plainly wrong.
   - "Flashman" is the one I am unsure of: in one section, a noise plays on all four beats. It is written as snare, but may be meant as a bass drum.
