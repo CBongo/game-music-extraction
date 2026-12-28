@@ -5,7 +5,7 @@ An NSF file holds the game's sound code with one entry to start a song and one t
 a small 6502 emulator, notes when the driver starts a note, and takes its pitch from the sound chip's registers.
 Then it matches the notes of each voice with the MIDI file, in order. Length means the time until the driver's next note
 or rest; volume, slides and
-the sound of the noise voice aren't compared.
+the choice of drums aren't compared.
 
 Usage: python tools/nes_driver_check.py GAME NSF MIDI_FOLDER [--songs 0 a ...] [--jobs 8] [--show 5]
   GAME is mm2 (Mega Man 2). The NSF must take the game's own song numbers. MIDI_FOLDER holds the extractor's mid files.
@@ -25,6 +25,7 @@ from vgmtrans_compare import midi_events  # noqa: E402
 CPU_CLOCK = 1789773
 FRAME = 1 / 60
 VOICES = ("Square 1", "Square 2", "Triangle", "Noise")
+TOM_SLIDE = 15  # Triangle notes whose period grows this much per frame are drums, on a track "Toms"
 
 # notes: address of the driver -> function(cpu) giving (voice, address of the note in the song, whether it is a note and no
 # rest, how much the note's period changes per frame).
@@ -214,7 +215,7 @@ class Cpu:
 
 
 def play(game: str, nsf: Path, song: int, frames: int) -> list[list[tuple]]:
-    """For each voice, the driver's (frame, address, MIDI key or noise period, or None for a rest)."""
+    """For each voice, the driver's (frame, address, MIDI key or noise period or None for a rest, slide)."""
     data = nsf.read_bytes()
     if data[:5] != b"NESM\x1a" or any(data[0x70:0x78]):
         raise ValueError(f"{nsf} is not an NSF file, or it uses bank switching, which is not supported")
@@ -232,11 +233,11 @@ def play(game: str, nsf: Path, song: int, frames: int) -> list[list[tuple]]:
             if voice in started:
                 notes.append((frame, *started[voice]))
             # The driver silences the voice on the frame of a new note, and writes the pitch on the next one
-            elif notes and notes[-1][0] == frame - 1 and notes[-1][2]:
+            elif notes and notes[-1][0] == frame - 1 and notes[-1][2] is True:
                 period = cpu.word(0x4002 + voice * 4) & (0x0F if voice == 3 else 0x7FF)
                 hertz = CPU_CLOCK / (32 if voice == 2 else 16) / max(1, period - notes[-1][3] + 1)
                 notes[-1] = (*notes[-1][:2], period if voice == 3 else round(69 + 12 * math.log2(hertz / 440)), notes[-1][3])
-    return [[(frame, at, None if key is False else key) for frame, at, key, _ in notes] for notes in voices]
+    return [[(frame, at, None if key is False else key, slide) for frame, at, key, slide in notes] for notes in voices]
 
 
 def midi_notes(path: Path) -> dict[str, list]:
@@ -280,17 +281,23 @@ def compare(theirs: list, ours: list, noise: bool) -> dict:
             "key": [(a, b) for a, b in pairs if a[2] != b[2] and not noise]}
 
 
-def check(game: str, nsf: Path, item: tuple[int, Path]) -> tuple[str, list]:
+def check(game: str, nsf: Path, item: tuple[int, Path]) -> tuple[str, dict]:
     song, path = item
     voices = midi_notes(path)
-    ends = {name: max(end for _, end, _ in notes) for name, notes in voices.items()}
-    played = play(game, nsf, song, math.ceil(max(ends.values(), default=0)) + 2)
-    report = []
+    end = max((end for notes in voices.values() for _, end, _ in notes), default=0)
+    played = play(game, nsf, song, math.ceil(end) + 2)
+    snares = [start for start, _, key in voices.get("Noise", []) if key == 38]
+    report = {}
     for voice, name in enumerate(VOICES):
-        theirs = [(frame, following[0] if following else None, key, address)
-                  for (frame, address, key), following in zip(played[voice], [*played[voice][1:], None])
-                  if key is not None and frame < ends.get(name, math.inf) - 1]
-        report.append(compare(theirs, voices.get(name, []), voice == 3))
+        theirs = defaultdict(list)
+        for (frame, address, key, slide), following in zip(played[voice], [*played[voice][1:], None]):
+            if key is not None and frame < end - 1:
+                drum = voice == 2 and slide >= TOM_SLIDE
+                # With a snare drum it is part of that sound, and left out
+                if not drum or all(abs(frame - start) > 1.01 for start in snares):
+                    theirs["Toms" if drum else name].append((frame, min(following[0], end) if following else None, key, address))
+        for track in (name, "Toms") if voice == 2 else (name,):
+            report[track] = compare(theirs[track], voices.get(track, []), track in ("Noise", "Toms"))
     return path.stem, report
 
 
@@ -309,7 +316,7 @@ def main() -> None:
     with ProcessPoolExecutor(args.jobs) as pool:
         for title, report in pool.map(partial(check, args.game, args.nsf), files):
             print(title)
-            for name, result in zip(VOICES, report):
+            for name, result in report.items():
                 counts = {k: len(v) if isinstance(v, list) else v for k, v in result.items()}
                 totals.update(counts)
                 if not counts["driver"] and not counts["ours"]:

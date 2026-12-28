@@ -28,6 +28,10 @@ Paths below that are gitignored exist only on the owner's machine.
 
 ## 1. Listen and look
 
+- [ ] **Do the new Mega Man 2 drums sound right?** (`gme-cq9.10`, asked 2026-12-27; ~5 minutes.) The MIDI files are in `nes/megaman2/mid/`
+  (gitignored). Try `04-Airman`, `17-Powerup` (new bass drum) and `00-Flashman`. Only say if something is plainly wrong.
+  - "Flashman" is the one I am unsure of: in one section, a noise plays on all four beats. It is written as snare, but may be meant as a bass drum.
+
 - [ ] **Do the drums of these Chrono Cross songs sound right?** (`gme-9rr.46`, asked 2026-12-27; ~5 minutes.) Four MIDI files are in
   `akao/mid/review/2026-12-27-cc-drums/` (gitignored): "Time's Grasslands - Home World", "Gale", "Predicament" and "Zelbess". Bass drums, toms,
   closed hi-hats and shakers are named by measurement now, in 27 songs. The snares, cymbals and hand drums are not, so they can still be wrong.

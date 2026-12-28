@@ -16,6 +16,10 @@ $fname = "megaman2.nsf";
 		'Alert', 'Epilogue', 'Credits', 'Boss Victory',
 		'Wily Victory', 'Powerup');
 
+# Triangle notes whose period grows by 15 or more per frame are drums: toms, but bass drum if they start at
+# middle C in these songs, going by their rhythm (docs/nes-driver-check.md)
+%kicksongs = map {$_ => 1} (0x0d, 0x14, 0x17);
+
 open NSF, "< $fname" or die "couldn't open $fname: $!\n";
 
 read NSF, $buf, 0x80;
@@ -86,7 +90,7 @@ for ($cursong = 0; $cursong < @songptrs; $cursong++) {
   # shorthand array to access track events
   my @e;
   my @vaddr = ($sq1addr, $sq2addr, $triaddr, $noiseaddr);
-  my @tracknames = ('Square 1', 'Square 2', 'Triangle', 'Noise');
+  my @tracknames = ('Square 1', 'Square 2', 'Triangle', 'Noise', 'Toms');
   
   for ($v = 0; $v < 4; $v++) {
     @{$e[$v]} = [];
@@ -104,13 +108,18 @@ for ($cursong = 0; $cursong < @songptrs; $cursong++) {
   my @tiecount = (0) x 4;
   my @tieflag = (0) x 4;
   my @tripflag = (0) x 4;
-  my @masterrpt = (1) x 4;
+  my @passes = (0) x 4;     # times a voice has reached its endless repeat
   my @p = @vaddr;
+  my @slide = (0) x 4;      # period change per frame
+  my @volume = (0x1f) x 4;  # as in the low bits of register 0
+  my @fade = ([0, 0]) x 4;  # operands of command 07
+  my @last;                 # last note event of each voice
   my @nexttime = (1) x 4;
   #$opus->dump({dump_tracks => 1});
   
   for (;; $totaltime++) {
-     last unless grep { $_ > 0 } @p;  # quit when all voices halted
+     # Quit when every voice has halted or played its loop twice.  Short loops, mostly drums, go on until then
+     last unless grep { $p[$_] && $passes[$_] < 2 } 0..3;
      $oddframe = !$oddframe;	# toggle oddframe flag
 VOICE:
      for (my $v = 0; $v < 4; $v++) {
@@ -127,11 +136,11 @@ NOTE: {
       	 push @{$cevents},
       	       ['set_tempo', $totaltime, int(400_000 * $tempo / 6 + 0.5)];
        } elsif ($cmd == 1) {	# VS+9, 1
-	 my $op1 = &$readsong("C", $p[$v]++, 1);
+	 $slide[$v] = &$readsong("c", $p[$v]++, 1);
        } elsif ($cmd == 2) {	# VS+C:6-7, 1
 	 my $op1 = &$readsong("C", $p[$v]++, 1);
        } elsif ($cmd == 3) {	# VS+C:0-5, 1
-	 my $op1 = &$readsong("C", $p[$v]++, 1);
+	 $volume[$v] = &$readsong("C", $p[$v]++, 1) & 0x1f;
        } elsif ($cmd == 4) {	# repeat
          my ($rptcount, $rptaddr) = &$readsong("Cv", $p[$v], 3);
 #printf STDERR "rpt  in: v$v opct %02x curct %02x p[v] %04x\n", $rptcount, $currpt[$v], $p[$v];
@@ -147,11 +156,8 @@ NOTE: {
            }
 	 } else {
 	   #repeat forever
-	   if ($masterrpt[$v]-- > 0) {
-	     $p[$v] = $rptaddr;
-	   } else {
-	     $p[$v] = 0;
-	   }
+	   $passes[$v]++;
+	   $p[$v] = $rptaddr;
 	 }
 #printf STDERR "rpt out: v$v opct %02x curct %02x p[v] %04x\n", $rptcount, $currpt[$v], $p[$v];
        } elsif ($cmd == 5) {	#octave/transpose, 1
@@ -159,7 +165,7 @@ NOTE: {
        } elsif ($cmd == 6) {	#dotted note
          $dotting = 1;
        } elsif ($cmd == 7) {	# VS+D/E/F, 2
-         my ($op1, $op2) = &$readsong("C2", $p[$v], 2);
+         $fade[$v] = [&$readsong("C2", $p[$v], 2)];
          $p[$v] += 2;
        } elsif ($cmd == 8) {	# VS+6:0-5,VS+14-17, 1
          my ($op1) = &$readsong("C", $p[$v]++, 1);
@@ -183,19 +189,25 @@ NOTE: {
          
          if ($tiecount[$v] > 0 && $tieflag[$v] == 0) {
            $tiecount[$v]--;
-           my ($last_ev) = grep {$_->[0] eq 'note'} reverse @{$e[$v]};
-  	   $last_ev->[2] += $len;
+           $last[$v][2] += $len;
          } else {
            $tieflag[$v] = 0;
            my $notenum = $cmd & 0x1f;
            if ($notenum > 0) {
       	     $notenum += $notebase[$v] + 24;
 	     $notenum -= 12 if $v == 2;  # triangle sounds an 8va lower
+      	     # Without bit 4 the sound chip fades the note itself, from full volume.  The triangle has no volume.
+      	     my $level = $v == 2 ? 9 : $volume[$v] & 0x10 ? $volume[$v] & 0xf : 15;
+      	     my $velocity = int(127 * sqrt($level / 15) + 0.5) || 1;
+      	     my ($track, $channel) = ($v, $v);
       	     if ($v == 3) {  # noise channel
-      	       push @{$e[$v]}, ['note', $totaltime, $len, 9, 42, 100];
-      	     } else {
-      	       push @{$e[$v]}, ['note', $totaltime, $len, $v, $notenum, 100];
+      	       ($channel, $notenum) = (9, &noise_drum($cmd & 0xf, $volume[$v], @{$fade[$v]}));
+      	     } elsif ($v == 2 && $slide[$v] >= 15) {
+      	       ($track, $channel) = (4, 9);
+      	       $notenum = $kicksongs{$cursong} && $notenum == 60 ? 36 : &tom($notenum);
       	     }
+      	     $last[$v] = ['note', $totaltime, $len, $channel, $notenum, $velocity];
+      	     push @{$e[$track]}, $last[$v];
            }
          }
          $nexttime[$v] = $dur;
@@ -205,9 +217,25 @@ NOTE: {
      }  # note bareblock
      }  # for v
   } # for totaltime
+  # The loop ends a tick after the last voice has started over
+  my $endtime = (grep { $_ } @p) ? $totaltime - 1 : $totaltime;
+
+  # Voices have read past the end of the last loop
+  for my $events (@e) {
+    @$events = grep {$_->[0] ne 'note' || $_->[1] < $endtime} grep {@$_} @{$events || []};
+    for (grep {$_->[0] eq 'note'} @$events) {
+      $_->[2] = $endtime - $_->[1] if $_->[1] + $_->[2] > $endtime;
+    }
+  }
+
+  # A falling triangle note together with a snare drum is part of its sound
+  my %snare = map {$_->[1] => 1} grep {$_->[0] eq 'note' && $_->[4] == 38} @{$e[3]};
+  my @toms = grep {!$snare{$_->[1]}} @{$e[4] || []};
+  $e[4] = @toms ? [['track_name', 0, $tracknames[4]], @toms] : undef;
 
   $ctrack->events_r(MIDI::Score::score_r_to_events_r($cevents));
-  for ($v = 0; $v < 4; $v++) {
+  for ($v = 0; $v < 5; $v++) {
+    next if $v == 4 && !$e[$v];
     push @{$opus->tracks_r},
     	new MIDI::Track ({'events_r' 
     			   => MIDI::Score::score_r_to_events_r($e[$v])});
@@ -219,6 +247,24 @@ NOTE: {
 print STDERR "\n";
 
 #the end
+
+# GM drum for a noise note.  Each song has a high noise that fades at once and a lower one on beats 2 and 4
+sub noise_drum {
+  my ($period, $volume, $rate, $step) = @_;
+  my $fade = 4;  # frames until a third of the volume is left; the sound chip's own fade takes about 4
+  if ($volume & 0x10) {
+    my $steps = ($step >> 4) ? ($volume & 0xf) * 2 / 3 / ($step >> 4) : 99;
+    $fade = (int($steps) + ($steps > int($steps))) * ($rate & 0x7f);
+  }
+  return 38 if $period > 5 || $period == 5 && $fade > 4;
+  return $fade > 8 ? 46 : 42;
+}
+
+# GM tom for the key at which a falling triangle note starts
+sub tom {
+  my ($key) = @_;
+  return $key >= 75 ? 50 : $key >= 72 ? 48 : $key >= 69 ? 47 : $key >= 66 ? 45 : $key >= 62 ? 43 : 41;
+}
 
 sub do_voice_txt {
   my ($vlabel, $vstart, $vnext) = @_;
