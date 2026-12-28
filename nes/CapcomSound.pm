@@ -1,6 +1,6 @@
 package CapcomSound;
 #
-# Reads songs of the sound driver in Capcom's NES games (Mega Man, Mega Man 2) and writes txt/ and mid/ files.
+# Reads songs of the sound driver in Capcom's NES games (Mega Man, Mega Man 2, Bionic Commando) and writes txt/ and mid/ files.
 # Started as mm2mid.pl by chris bongaarts, 1 April 2002.  Checked against the driver: docs/nes-driver-check.md
 #
 
@@ -11,7 +11,7 @@ our @EXPORT = ('extract');
 our ($buf, @songptrs, @durtbl, @dotdurtbl, $cursong, $v, $opcount);
 
 # extract(data => 16 KB at $8000, songs => address of the song table, durations => address of the table of note lengths,
-#         titles => [title of each song], kicks => {song number => 1}, noise => \&function)
+#         titles => [title of each song, undef to skip it], kicks => {song number => 1}, noise => \&function)
 # noise gives the GM drum for the period, volume (low 5 bits of the register) and two fade operands of a noise note.
 # Triangle notes whose period grows by 14 or more per frame are drums: toms, but bass drum if they start at
 # middle C in the songs in kicks, going by their rhythm.
@@ -29,6 +29,7 @@ sub extract {
                      };
 
   for ($cursong = 0; $cursong < @songptrs; $cursong++) {
+    next unless defined $game{titles}[$cursong];
     print STDERR "\n" if $cursong % 0x10 == 0x0 && $cursong > 0;
     printf STDERR "%02x ", $cursong;
     my $songaddr = $songptrs[$cursong];

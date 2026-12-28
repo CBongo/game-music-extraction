@@ -28,6 +28,11 @@ Paths below that are gitignored exist only on the owner's machine.
 
 ## 1. Listen and look
 
+- [ ] **Do the Bionic Commando files sound right?** (`gme-cq9.12`, asked 2026-12-28; ~5 minutes.) They are in `nes/bionic/mid/` (gitignored).
+  Notes and timing are checked; the drum sounds are my reading. Only say if something is plainly wrong.
+  - `03-Area 1,3,4,7`: one noise all through, written as a marching snare drum. `0f-Credits`: hi-hat, snare and falling tom fills.
+  - `02-Area 5,6,10`: a steady noise with accents, written as closed and open hi-hat. This is the one I am least sure of.
+
 - [ ] **Do the Mega Man 1 files sound right, and what are these songs?** (`gme-cq9.11`, asked 2026-12-27; ~10 minutes.) The new files are in
   `nes/megaman/mid/` (gitignored), with names like `05-Cutman.mid`. Try "Cutman", "Fireman" and "Gutsman"; only say if something is plainly wrong.
   - Songs `00`, `03`, `04`, `0b` and `0d` have no title. What are they? `0e` is named "Credits", but an older file called it "dr wily final boss bgm".

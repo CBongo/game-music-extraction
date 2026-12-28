@@ -8,7 +8,7 @@ or rest; volume, slides and
 the choice of drums aren't compared.
 
 Usage: python tools/nes_driver_check.py GAME FILE MIDI_FOLDER [--songs 0 a ...] [--jobs 8] [--show 5]
-  GAME is mm1 (Mega Man, .nes) or mm2 (Mega Man 2, NSF). The NSF must take the game's own song numbers. MIDI_FOLDER holds the extractor's mid files.
+  GAME is mm1 (Mega Man, .nes), mm2 (Mega Man 2, NSF) or bionic (Bionic Commando, .nes). The NSF must take the game's own song numbers. MIDI_FOLDER holds the extractor's mid files.
 """
 import argparse
 from collections import Counter, defaultdict
@@ -32,16 +32,19 @@ TOM_SLIDE = 14  # Triangle notes whose period grows this much per frame are drum
 # bank, init, update: for a .nes file, the 16 KB bank with the sound code, seen at $8000, and the two entries.
 
 
-def capcom(note: int, rest: int) -> dict:
-    """The hooks for Capcom's driver: $EE counts the voices down, $EC points to the voice's data, which starts with its position."""
-    return {note: lambda c: (4 - c.ram[0xEE], (c.word(c.word(0xEC)) - 1) & 0xFFFF, bool(c.a | c.x),
-                             (c.ram[c.word(0xEC) + 9] ^ 0x80) - 0x80),
-            rest: lambda c: (4 - c.ram[0xEE], (c.word(c.word(0xEC)) - 1) & 0xFFFF, False, 0)}
+def capcom(note: int, rest: int, ram: int = 0xE0) -> dict:
+    """The hooks for Capcom's driver, with its variables from ram on: 0E counts the voices down, 0C points to the voice's data,
+    which starts with its position."""
+    count, data = ram + 0xE, ram + 0xC
+    return {note: lambda c: (4 - c.ram[count], (c.word(c.word(data)) - 1) & 0xFFFF, bool(c.a | c.x),
+                             (c.ram[c.word(data) + 9] ^ 0x80) - 0x80),
+            rest: lambda c: (4 - c.ram[count], (c.word(c.word(data)) - 1) & 0xFFFF, False, 0)}
 
 
 GAMES = {
     "mm1": {"notes": capcom(0x9789, 0x9923), "bank": 4, "init": 0x9003, "update": 0x9000},
     "mm2": {"notes": capcom(0x877D, 0x8917)},
+    "bionic": {"notes": capcom(0x877D, 0x8917, 0x00), "bank": 12, "init": 0x8003, "update": 0x8000},
 }
 
 MODES = {"imm": 1, "zp": 1, "zpx": 1, "zpy": 1, "izx": 1, "izy": 1, "abs": 2, "abx": 2, "aby": 2, "ind": 2, "rel": 1, "imp": 0, "acc": 0}

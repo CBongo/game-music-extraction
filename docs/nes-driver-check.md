@@ -5,6 +5,7 @@ pitch from the sound chip's registers, and compares that with the extractor's MI
 
     python tools/nes_driver_check.py mm2 nes/megaman2/megaman2b.nsf nes/megaman2/mid
     python tools/nes_driver_check.py mm1 nes/megaman/megaman.nes nes/megaman/mid
+    python tools/nes_driver_check.py bionic nes/bionic/bionic.nes nes/bionic/mid
 
 Another game needs an entry in `GAMES`: the addresses where its driver starts a note and a rest, and for a .nes file the bank and entries of the
 sound code. An NSF must take the game's own song numbers
@@ -43,3 +44,16 @@ ignored tempo, ties and triplets: 3646 of the 6243 notes up to its own end match
 - **Drums:** volume and fade don't tell the noises apart, so `megaman_mid.pl` has a rule. Periods 3 and 6 are hi-hat and 9 is snare. Period 5 is the snare on
   beats 2 and 4 in most songs, and hi-hat in `03`, "Cutman", `0D` and "Dr. Wily 2", where it is the steady beat. In `00` and `04`, short pieces with one
   noise all through, snare is a guess.
+
+## Bionic Commando (`gme-cq9.12`, 2026-12-28)
+
+The driver is that of Mega Man 2 at the same addresses (bank 12, `8000` per frame, `8003` starts a song, song table `8A50`). Only its variables are
+elsewhere (from `00` instead of `E0`), and one value of the pitch table differs. `bionic_mid.pl` now uses `nes/CapcomSound.pm`. All 15562 notes of 21 songs
+are present, with the right start and length. Of the old output, 6511 of 8211 notes matched.
+
+- **Songs `40` to `44` (fixed):** the boss dialogue, the three intro parts and the ending were empty files, because the old script read only 64 entries of the song table.
+- **An odd pitch in the game:** the table has `36F` for the low B flat, where both Mega Man games have `3BF`. The game plays it about half a semitone above B. One note
+  of "Area 12" uses it (square 2, `9475`). The MIDI file has the B flat, as the song data says.
+- **Vibrato:** 4 notes of "Area 5,6,10" measure a semitone low, as in Mega Man.
+- **Drums:** no triangle drums. Most songs have one noise, in the rhythm of a marching snare drum. In the mixed songs, period 3 is hi-hat, 5 is snare and the
+  others, mostly in falling fills, are toms. In "Area 5,6,10" a steady noise with accents is written as closed and open hi-hat, which is a guess.
