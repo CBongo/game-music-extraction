@@ -65,7 +65,7 @@ Paths below that are gitignored exist only on the owner's machine.
   which sample it is. Listen in the game; a real piano gets a part on two staves, and the right sound in our MIDI files.
   - Secret of Mana `10`: "Color of the Summer Sky", "Where the Wind Ends", "Give Love its Rightful Time" (used in over 18 songs).
   - Seiken Densetsu 3 `2C`: "Legend", "Return to Forever"; `14`: "Electric Talk", "Hope Isolation Pray".
-  - Named from the sheet by an agent, tell us if one sounds wrong: Chrono Trigger `13` ("Memories of Green") and `14` ("Kingdom Trial"), SD3 `2D` ("Fable") and `15` ("Rolling Cradle").
+  - Named from the sheet by an agent, tell us if one sounds wrong: SD3 `2D` ("Fable") and `15` ("Rolling Cradle").
 
 - [ ] **Do the scores of the other SNES games look right?** (`gme-9rr`, asked 2026-12-27; ~10 minutes.) Six PDFs are in
   `akao/xml/review/2026-12-27-snes/` (gitignored): F-Zero "Mute City", Mario World "Water" and "SMWorld 2", Lemmings "Lemming1", Gradius III
@@ -88,14 +88,10 @@ Paths below that are gitignored exist only on the owner's machine.
   - **Why it matters:** the games don't name their samples, and automatic guessing was wrong most of the time
     (`docs/akao-psx-instruments.md`). Named voices get the right sound and a name in the score.
 
-- [ ] **What instruments are these Chrono Trigger samples?** (`gme-0r4.12` P3, asked 2026-12-26; ~10 minutes.) Most are named now, from the
-  community sheet (`gme-9rr.39`). On the page, label only `36` ("Rhythm of Wind, Sky, and Earth"; conga loop or rim?), `3B` ("Presentiment"; ticking clock?),
-  `30` ("Confusing Melody"; laughing baby?), `29` ("Ruined World"), `28` (bell?) and the sounds with low numbers. Skip the others. Open
-  `akao/mid/review/instruments_ct.html` (gitignored). For each of 20 samples it plays one note, the voice alone, and the same six
-  seconds with the band, all recorded from the game. Pick the closest General MIDI instrument or drum, "No instrument" for a sound
-  effect, or leave "?". Press Save, and tell an agent where `ct_labels.json` is.
-  - **Short on time?** `36` (264 notes) and `3B` matter most; the others are mostly sound effects.
-  - **Why it matters:** nobody has named these samples, so they play as piano and the scores call them piano.
+- [ ] **Which is right for two Chrono Trigger samples?** (`gme-0r4.12` P3, asked 2026-12-27; ~3 minutes.) Your labels and the community sheet disagree. Both
+  versions are in `akao/mid/review/2026-12-27-ct/` (gitignored); compare them with the game. The extractor has the sheet's for now.
+  - `14` in "Kingdom Trial": a low piano (sheet) or a synth bass (you)? It only plays notes from E flat 1 to D2, also in "Undersea Palace" and "Zeal Palace".
+  - `37` in "Robo's Theme": an electric piano (sheet) or a nylon guitar (you)? Also in "Tyran Castle" and "At the Bottom of Night".
 
 - [ ] **Do these organs and guitars sound an octave too high in our files?** (`gme-0r4.9.3`, asked 2026-12-25; ~5 minutes for the first.)
   Compare the song in the game with its extracted MIDI. These samples measure an octave below the note we write (FF6 `1E`: two), but
@@ -227,6 +223,7 @@ Tell an agent when that happens, or when a maintainer comments.
 
 | question | answer | bead |
 |---|---|---|
+| What instruments are the unnamed Chrono Trigger samples? Is `13` a piano? | 2026-12-27: `13` is a piano. `28` bells, `30` a laughing voice, `36` side stick, `39` flowing water, `3B` a clock's tick (wood block), `3C` and `3D` cuica, `31` a short guiro. `29` and `2E` are sound effects and stay without a name. Where the sheet had a close name already (`11`, `22`, `23`, `33`, `35`), it was kept. | `gme-0r4.12` |
 | What instruments are the samples of FF9 "Battle 1", FF8 "Force Your Way" and Chrono Cross "Fates"? | 2026-12-27: named on the three pages and applied. The strings of FF8 are used in 42 songs. | `gme-9rr.10` |
 | Do big PlayStation songs play right in Sonar now that voices share channels? | 2026-12-27: yes. "Fates", "Force Your Way" and "Battle 1" sound "pretty solid", with nothing too weird. | `gme-9rr.47` |
 | Are the octaves right in FF7 "Fighting" and Chrono Cross "Home Village Arni"? | 2026-12-27: "Arni" sounds good. "Fighting" is at least mostly good; the original is too busy to be sure of every voice. | `gme-9rr` |

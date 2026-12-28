@@ -222,28 +222,28 @@ patch_map:
   0x25: {gm_patch: -38, transpose: 0, name: "Acoustic Snare"}
   0x26: {gm_patch: 60, transpose: 0, name: "French Horn"}
   0x27: {gm_patch: -49, transpose: 0, name: "Crash Cymbal 1"}
-  0x28: {transpose: 0}
-  0x29: {transpose: 0}
+  0x28: {gm_patch: 14, transpose: 0, name: "Tubular Bells"}  # Leene's Bell
+  0x29: {transpose: 0}  # Sound effect
   0x2A: {transpose: 0}
   0x2B: {gm_patch: 12, transpose: 1, name: "Marimba"}
   0x2C: {gm_patch: 48, transpose: 1, name: "String Ensemble 1"}
   0x2D: {gm_patch: 11, transpose: 1, name: "Vibraphone"}
-  0x2E: {transpose: 0}
+  0x2E: {transpose: 0}  # Sound effect: water drips
   0x2F: {gm_patch: 104, transpose: -1, name: "Sitar"}
-  0x30: {transpose: 0}
-  0x31: {gm_patch: -74, transpose: 0, name: "Long Guiro"}
+  0x30: {gm_patch: 54, transpose: 0, name: "Synth Voice"}  # Someone laughing, with echo
+  0x31: {gm_patch: -73, transpose: 0, name: "Short Guiro"}
   0x32: {gm_patch: 75, transpose: 1, name: "Pan Flute"}
   0x33: {gm_patch: 35, transpose: -3, name: "Fretless Bass"}
   0x34: {gm_patch: 17, transpose: 0, name: "Percussive Organ"}
   0x35: {gm_patch: 88, transpose: 2, name: "Pad 1 (new age)"}  # Fanta Bell
-  0x36: {transpose: 0}
+  0x36: {gm_patch: -37, transpose: 0, name: "Side Stick"}
   0x37: {gm_patch: 4, transpose: 0, name: "Electric Piano 1"}  # Rhodes
   0x38: {gm_patch: 71, transpose: 0, name: "Clarinet"}
-  0x39: {transpose: 0}
+  0x39: {gm_patch: 96, transpose: 0, name: "FX 1 (rain)"}  # Flowing water
   0x3A: {gm_patch: 52, transpose: 0, name: "Choir Aahs"}
-  0x3B: {transpose: 0}
-  0x3C: {transpose: 0}
-  0x3D: {transpose: 0}
+  0x3B: {gm_patch: -76, transpose: 0, name: "High Wood Block"}  # A clock: one tick or tock
+  0x3C: {gm_patch: -79, transpose: 0, name: "Open Cuica"}
+  0x3D: {gm_patch: -78, transpose: 0, name: "Mute Cuica"}
   0x3E: {transpose: 0}
   0x3F: {transpose: 0}
 
