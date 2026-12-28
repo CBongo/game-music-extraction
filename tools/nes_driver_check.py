@@ -1,0 +1,326 @@
+#!/usr/bin/env python3
+"""Compare the songs of a NES extractor with what the game's own sound driver plays (gme-cq9.9).
+
+An NSF file holds the game's sound code with one entry to start a song and one to call per frame. This runs that code in
+a small 6502 emulator, notes when the driver starts a note, and takes its pitch from the sound chip's registers.
+Then it matches the notes of each voice with the MIDI file, in order. Length means the time until the driver's next note
+or rest; volume, slides and
+the sound of the noise voice aren't compared.
+
+Usage: python tools/nes_driver_check.py GAME NSF MIDI_FOLDER [--songs 0 a ...] [--jobs 8] [--show 5]
+  GAME is mm2 (Mega Man 2). The NSF must take the game's own song numbers. MIDI_FOLDER holds the extractor's mid files.
+"""
+import argparse
+from collections import Counter, defaultdict
+from concurrent.futures import ProcessPoolExecutor
+from functools import partial
+import math
+from pathlib import Path
+import struct
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from vgmtrans_compare import midi_events  # noqa: E402
+
+CPU_CLOCK = 1789773
+FRAME = 1 / 60
+VOICES = ("Square 1", "Square 2", "Triangle", "Noise")
+
+# notes: address of the driver -> function(cpu) giving (voice, address of the note in the song, whether it is a note and no
+# rest, how much the note's period changes per frame).
+GAMES = {
+    "mm2": {"notes": {0x877D: lambda c: (4 - c.ram[0xEE], (c.word(c.word(0xEC)) - 1) & 0xFFFF, bool(c.a | c.x),
+                                         (c.ram[c.word(0xEC) + 9] ^ 0x80) - 0x80),
+                      0x8917: lambda c: (4 - c.ram[0xEE], (c.word(c.word(0xEC)) - 1) & 0xFFFF, False, 0)}},
+}
+
+MODES = {"imm": 1, "zp": 1, "zpx": 1, "zpy": 1, "izx": 1, "izy": 1, "abs": 2, "abx": 2, "aby": 2, "ind": 2, "rel": 1, "imp": 0, "acc": 0}
+OPCODES = {}
+for name, codes in {
+    "ora": "09imm 05zp 15zpx 0Dabs 1Dabx 19aby 01izx 11izy", "and": "29imm 25zp 35zpx 2Dabs 3Dabx 39aby 21izx 31izy",
+    "eor": "49imm 45zp 55zpx 4Dabs 5Dabx 59aby 41izx 51izy", "adc": "69imm 65zp 75zpx 6Dabs 7Dabx 79aby 61izx 71izy",
+    "sbc": "E9imm E5zp F5zpx EDabs FDabx F9aby E1izx F1izy", "cmp": "C9imm C5zp D5zpx CDabs DDabx D9aby C1izx D1izy",
+    "cpx": "E0imm E4zp ECabs", "cpy": "C0imm C4zp CCabs", "bit": "24zp 2Cabs",
+    "lda": "A9imm A5zp B5zpx ADabs BDabx B9aby A1izx B1izy", "ldx": "A2imm A6zp B6zpy AEabs BEaby", "ldy": "A0imm A4zp B4zpx ACabs BCabx",
+    "sta": "85zp 95zpx 8Dabs 9Dabx 99aby 81izx 91izy", "stx": "86zp 96zpy 8Eabs", "sty": "84zp 94zpx 8Cabs",
+    "asl": "0Aacc 06zp 16zpx 0Eabs 1Eabx", "rol": "2Aacc 26zp 36zpx 2Eabs 3Eabx", "lsr": "4Aacc 46zp 56zpx 4Eabs 5Eabx",
+    "ror": "6Aacc 66zp 76zpx 6Eabs 7Eabx", "inc": "E6zp F6zpx EEabs FEabx", "dec": "C6zp D6zpx CEabs DEabx",
+    "bpl": "10rel", "bmi": "30rel", "bvc": "50rel", "bvs": "70rel", "bcc": "90rel", "bcs": "B0rel", "bne": "D0rel", "beq": "F0rel",
+    "jmp": "4Cabs 6Cind", "jsr": "20abs", "rts": "60imp", "rti": "40imp", "pha": "48imp", "pla": "68imp", "php": "08imp", "plp": "28imp",
+    "tax": "AAimp", "tay": "A8imp", "txa": "8Aimp", "tya": "98imp", "tsx": "BAimp", "txs": "9Aimp", "inx": "E8imp", "iny": "C8imp",
+    "dex": "CAimp", "dey": "88imp", "clc": "18imp", "sec": "38imp", "cli": "58imp", "sei": "78imp", "clv": "B8imp", "cld": "D8imp",
+    "sed": "F8imp", "nop": "EAimp"}.items():
+    for code in codes.split():
+        OPCODES[int(code[:2], 16)] = (name, code[2:])
+BRANCHES = {"bpl": ("n", 0), "bmi": ("n", 1), "bvc": ("v", 0), "bvs": ("v", 1), "bcc": ("c", 0), "bcs": ("c", 1), "bne": ("z", 0), "beq": ("z", 1)}
+FLAGS = {"clc": ("c", 0), "sec": ("c", 1), "clv": ("v", 0), "cli": ("i", 0), "sei": ("i", 1), "cld": ("d", 0), "sed": ("d", 1)}
+MOVES = {"tax": ("a", "x"), "tay": ("a", "y"), "txa": ("x", "a"), "tya": ("y", "a"), "tsx": ("s", "x")}
+STOP = 0xFFFF  # Return address of a call from outside
+
+
+class Cpu:
+    """The NES's 6502 with 64 KB of memory and no other devices. Writes to the sound chip stay in memory."""
+
+    def __init__(self, hooks: dict):
+        self.ram = bytearray(0x10000)
+        self.a = self.x = self.y = 0
+        self.s = 0xFF
+        self.n = self.v = self.d = self.i = self.z = self.c = 0
+        self.hooks = hooks
+        self.log = []
+
+    def word(self, address: int) -> int:
+        return self.ram[address] | self.ram[address + 1 & 0xFFFF] << 8
+
+    def push(self, value: int) -> None:
+        self.ram[0x100 + self.s] = value
+        self.s = self.s - 1 & 0xFF
+
+    def pull(self) -> int:
+        self.s = self.s + 1 & 0xFF
+        return self.ram[0x100 + self.s]
+
+    def flags(self, value: int) -> int:
+        self.n, self.z = value >> 7, int(value == 0)
+        return value
+
+    def add(self, value: int) -> None:
+        total = self.a + value + self.c
+        self.v = (~(self.a ^ value) & (self.a ^ total)) >> 7 & 1
+        self.c = total >> 8
+        self.a = self.flags(total & 0xFF)
+
+    def address(self, mode: str, pc: int) -> int:
+        """Address of the operand at pc."""
+        ram = self.ram
+        if mode == "imm":
+            return pc
+        if mode == "zp":
+            return ram[pc]
+        if mode == "izy":
+            low = ram[pc]
+            return (ram[low] | ram[low + 1 & 0xFF] << 8) + self.y & 0xFFFF
+        if mode == "abs":
+            return self.word(pc)
+        if mode == "abx":
+            return self.word(pc) + self.x & 0xFFFF
+        if mode == "aby":
+            return self.word(pc) + self.y & 0xFFFF
+        if mode == "zpx":
+            return ram[pc] + self.x & 0xFF
+        if mode == "zpy":
+            return ram[pc] + self.y & 0xFF
+        if mode == "izx":
+            low = ram[pc] + self.x & 0xFF
+            return ram[low] | ram[low + 1 & 0xFF] << 8
+        low = self.word(pc)  # ind: the high byte comes from the same page
+        return ram[low] | ram[low & 0xFF00 | low + 1 & 0xFF] << 8
+
+    def call(self, pc: int, a: int = 0, x: int = 0) -> None:
+        """Run a subroutine to its end."""
+        ram, hooks = self.ram, self.hooks
+        self.a, self.x, self.s = a, x, 0xFF
+        self.push(STOP - 1 >> 8)
+        self.push(STOP - 1 & 0xFF)
+        for _ in range(200000):
+            if pc == STOP:
+                return
+            if pc in hooks:
+                self.log.append(hooks[pc](self))
+            code = ram[pc]
+            if code not in OPCODES:
+                raise ValueError(f"opcode {code:02X} at {pc:04X} is not supported")
+            op, mode = OPCODES[code]
+            pc += 1
+            at = self.address(mode, pc) if mode not in ("imp", "acc", "rel") else 0
+            following = pc + MODES[mode]
+            if op in BRANCHES:
+                flag, wanted = BRANCHES[op]
+                if getattr(self, flag) == wanted:
+                    following += ram[pc] - (ram[pc] >> 7 << 8)
+            elif op == "lda":
+                self.a = self.flags(ram[at])
+            elif op == "ldx":
+                self.x = self.flags(ram[at])
+            elif op == "ldy":
+                self.y = self.flags(ram[at])
+            elif op in ("sta", "stx", "sty"):
+                if at < 0x8000:
+                    ram[at] = getattr(self, op[2])
+            elif op == "adc":
+                self.add(ram[at])
+            elif op == "sbc":
+                self.add(ram[at] ^ 0xFF)
+            elif op in ("cmp", "cpx", "cpy"):
+                register = {"cmp": self.a, "cpx": self.x, "cpy": self.y}[op]
+                self.c = int(register >= ram[at])
+                self.flags(register - ram[at] & 0xFF)
+            elif op == "and":
+                self.a = self.flags(self.a & ram[at])
+            elif op == "ora":
+                self.a = self.flags(self.a | ram[at])
+            elif op == "eor":
+                self.a = self.flags(self.a ^ ram[at])
+            elif op == "bit":
+                self.z, self.n, self.v = int(not self.a & ram[at]), ram[at] >> 7, ram[at] >> 6 & 1
+            elif op in ("asl", "rol", "lsr", "ror", "inc", "dec"):
+                value = self.a if mode == "acc" else ram[at]
+                if op == "inc":
+                    value = value + 1 & 0xFF
+                elif op == "dec":
+                    value = value - 1 & 0xFF
+                elif op in ("asl", "rol"):
+                    value = value << 1 | (self.c if op == "rol" else 0)
+                    self.c, value = value >> 8, value & 0xFF
+                else:
+                    carry, value = value & 1, value >> 1 | (self.c << 7 if op == "ror" else 0)
+                    self.c = carry
+                self.flags(value)
+                if mode == "acc":
+                    self.a = value
+                else:
+                    ram[at] = value
+            elif op == "jmp":
+                following = at
+            elif op == "jsr":
+                self.push(pc + 1 >> 8)
+                self.push(pc + 1 & 0xFF)
+                following = at
+            elif op == "rts":
+                following = (self.pull() | self.pull() << 8) + 1
+            elif op in ("inx", "iny", "dex", "dey"):
+                value = getattr(self, op[2]) + (1 if op[0] == "i" else -1) & 0xFF
+                setattr(self, op[2], self.flags(value))
+            elif op in FLAGS:
+                setattr(self, *FLAGS[op])
+            elif op in MOVES:
+                source, target = MOVES[op]
+                setattr(self, target, self.flags(getattr(self, source)))
+            elif op == "txs":
+                self.s = self.x
+            elif op == "pha":
+                self.push(self.a)
+            elif op == "pla":
+                self.a = self.flags(self.pull())
+            elif op == "php":
+                self.push(self.n << 7 | self.v << 6 | 0x30 | self.d << 3 | self.i << 2 | self.z << 1 | self.c)
+            elif op in ("plp", "rti"):
+                p = self.pull()
+                self.n, self.v, self.d, self.i, self.z, self.c = p >> 7, p >> 6 & 1, p >> 3 & 1, p >> 2 & 1, p >> 1 & 1, p & 1
+                if op == "rti":
+                    following = self.pull() | self.pull() << 8
+            pc = following & 0xFFFF
+        raise ValueError("the call doesn't return")
+
+
+def play(game: str, nsf: Path, song: int, frames: int) -> list[list[tuple]]:
+    """For each voice, the driver's (frame, address, MIDI key or noise period, or None for a rest)."""
+    data = nsf.read_bytes()
+    if data[:5] != b"NESM\x1a" or any(data[0x70:0x78]):
+        raise ValueError(f"{nsf} is not an NSF file, or it uses bank switching, which is not supported")
+    load, init, update = struct.unpack_from("<3H", data, 8)
+    cpu = Cpu(GAMES[game]["notes"])
+    cpu.ram[load:load + len(data) - 0x80] = data[0x80:]
+    cpu.call(init, song)
+    voices = [[] for _ in VOICES]
+    for frame in range(frames):
+        cpu.log = []
+        cpu.call(update)
+        # A voice can read several commands in a frame. The last note or rest is the one that sounds
+        started = {v: rest for v, *rest in cpu.log}
+        for voice, notes in enumerate(voices):
+            if voice in started:
+                notes.append((frame, *started[voice]))
+            # The driver silences the voice on the frame of a new note, and writes the pitch on the next one
+            elif notes and notes[-1][0] == frame - 1 and notes[-1][2]:
+                period = cpu.word(0x4002 + voice * 4) & (0x0F if voice == 3 else 0x7FF)
+                hertz = CPU_CLOCK / (32 if voice == 2 else 16) / max(1, period - notes[-1][3] + 1)
+                notes[-1] = (*notes[-1][:2], period if voice == 3 else round(69 + 12 * math.log2(hertz / 440)), notes[-1][3])
+    return [[(frame, at, None if key is False else key) for frame, at, key, _ in notes] for notes in voices]
+
+
+def midi_notes(path: Path) -> dict[str, list]:
+    """Track name -> (start, end, key) of its notes in frames, in order of their start."""
+    ticks = int.from_bytes(path.read_bytes()[12:14], "big")
+    names, open_notes, spans, tempos = {}, defaultdict(list), defaultdict(list), []
+    for track, time, status, data in midi_events(path):
+        if status == 0xFF and data[0] == 3:
+            names[track] = data[2:].decode("latin-1")
+        elif status == 0xFF and data[0] == 0x51:
+            tempos.append((time, int.from_bytes(data[2:5], "big")))
+        elif status >> 4 == 9 and data[1]:
+            open_notes[track, data[0]].append(time)
+        elif status >> 4 in (8, 9) and open_notes[track, data[0]]:
+            spans[track].append((open_notes[track, data[0]].pop(0), time, data[0]))
+
+    def frames(tick: int) -> float:
+        seconds, at, tempo = 0.0, 0, 500000
+        for time, following in sorted(tempos, key=lambda t: t[0]):
+            if time >= tick:
+                break
+            seconds, at, tempo = seconds + (time - at) * tempo, time, following
+        return (seconds + (tick - at) * tempo) / ticks / 1e6 / FRAME
+
+    return {names.get(track, str(track)): [(frames(a), frames(b), key) for a, b, key in sorted(items)]
+            for track, items in spans.items()}
+
+
+def compare(theirs: list, ours: list, noise: bool) -> dict:
+    """Match two lists of (start, end, key, ...) by start, to within a frame, and list the notes that differ."""
+    pairs, missing, rest = [], [], list(ours)
+    for note in theirs:
+        while rest and rest[0][0] < note[0] - 1.01:
+            missing.append((None, rest.pop(0)))
+        if rest and rest[0][0] <= note[0] + 1.01:
+            pairs.append((note, rest.pop(0)))
+        else:
+            missing.append((note, None))
+    return {"driver": len(theirs), "ours": len(ours), "matched": len(pairs), "alone": missing + [(None, note) for note in rest],
+            "length": [(a, b) for a, b in pairs if a[1] is not None and abs(a[1] - b[1]) > 1.01],
+            "key": [(a, b) for a, b in pairs if a[2] != b[2] and not noise]}
+
+
+def check(game: str, nsf: Path, item: tuple[int, Path]) -> tuple[str, list]:
+    song, path = item
+    voices = midi_notes(path)
+    ends = {name: max(end for _, end, _ in notes) for name, notes in voices.items()}
+    played = play(game, nsf, song, math.ceil(max(ends.values(), default=0)) + 2)
+    report = []
+    for voice, name in enumerate(VOICES):
+        theirs = [(frame, following[0] if following else None, key, address)
+                  for (frame, address, key), following in zip(played[voice], [*played[voice][1:], None])
+                  if key is not None and frame < ends.get(name, math.inf) - 1]
+        report.append(compare(theirs, voices.get(name, []), voice == 3))
+    return path.stem, report
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("game", choices=GAMES)
+    parser.add_argument("nsf", type=Path)
+    parser.add_argument("midi", type=Path)
+    parser.add_argument("--songs", nargs="*", type=lambda s: int(s, 16), help="hexadecimal")
+    parser.add_argument("--jobs", type=int, default=8)
+    parser.add_argument("--show", type=int, default=5, help="examples per voice and kind of difference")
+    args = parser.parse_args()
+    files = [(int(path.name[:2], 16), path) for path in sorted(args.midi.glob("*.mid"))]
+    files = [item for item in files if not args.songs or item[0] in args.songs]
+    totals = Counter()
+    with ProcessPoolExecutor(args.jobs) as pool:
+        for title, report in pool.map(partial(check, args.game, args.nsf), files):
+            print(title)
+            for name, result in zip(VOICES, report):
+                counts = {k: len(v) if isinstance(v, list) else v for k, v in result.items()}
+                totals.update(counts)
+                if not counts["driver"] and not counts["ours"]:
+                    continue
+                print(f"  {name:8} " + "  ".join(f"{k} {v:4}" for k, v in counts.items()))
+                for kind in ("alone", "length", "key"):
+                    for theirs, ours in result[kind][:args.show]:
+                        print(f"    {kind}: driver " + (f"{theirs[0]}-{theirs[1]} key {theirs[2]} at {theirs[3]:04X}" if theirs else "none")
+                              + ", ours " + (f"{ours[0]:.1f}-{ours[1]:.1f} key {ours[2]}" if ours else "none"))
+    print(f"{len(files)} songs: " + ", ".join(f"{k} {v}" for k, v in totals.items()))
+
+
+if __name__ == "__main__":
+    main()

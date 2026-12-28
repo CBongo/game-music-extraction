@@ -179,11 +179,12 @@ NOTE: {
          my $dur = $dotting ? $dotdurtbl[$duridx] : $durtbl[$duridx];
          $dur *= 6;  # because we set 96 MIDI ticks/qtr; NSF is 16 t/q
          $dotting = 0;
+         my $len = $tripflag[$v] ? $dur * 2 / 3 : $dur;  # triplets count down 3 times in 2 frames
          
          if ($tiecount[$v] > 0 && $tieflag[$v] == 0) {
            $tiecount[$v]--;
            my ($last_ev) = grep {$_->[0] eq 'note'} reverse @{$e[$v]};
-  	   $last_ev->[2] += $dur;
+  	   $last_ev->[2] += $len;
          } else {
            $tieflag[$v] = 0;
            my $notenum = $cmd & 0x1f;
@@ -191,9 +192,9 @@ NOTE: {
       	     $notenum += $notebase[$v] + 24;
 	     $notenum -= 12 if $v == 2;  # triangle sounds an 8va lower
       	     if ($v == 3) {  # noise channel
-      	       push @{$e[$v]}, ['note', $totaltime, $dur, 9, 42, 100];
+      	       push @{$e[$v]}, ['note', $totaltime, $len, 9, 42, 100];
       	     } else {
-      	       push @{$e[$v]}, ['note', $totaltime, $dur, $v, $notenum, 100];
+      	       push @{$e[$v]}, ['note', $totaltime, $len, $v, $notenum, 100];
       	     }
            }
          }
