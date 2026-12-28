@@ -29,10 +29,11 @@ python zippermerge.py rom/945_r13.f15 rom/945_r12.e15 maincpu.bin
 
 ### Commands (`0xe0`–`0xff`)
 See [latchcmds.txt](latchcmds.txt) for full opcode documentation. Key commands:
+- `0xe0` — Drum kit, or 0 for pitched notes: with a kit, the low nibble of a note picks a sound and octaves don't matter
 - `0xe2` — FM patch change (index into FM register table)
 - `0xe5` — Utility duration: accumulates duration from multiple note nibbles for tied notes; variable-length operand
 - `0xe8` / `0xe9` — Global / per-voice transpose (bit 7 = sign, bits 6–4 = octaves, bits 3–0 = semitones)
-- `0xf0` — Goto (2-byte little-endian dest); used as loop-end or conditional halt
+- `0xf0` — Goto (2-byte little-endian dest). The driver always jumps; echo voices use it to play another voice's data
 - `0xf1`, `0xf8` — Repeat with jump-on-last (op1=count, op2/3=dest address L/H)
 - `0xf2`/`0xf3` — Begin/end repeat block (F2 style)
 - `0xf4`/`0xf5` — Begin/end repeat block (F4 style)
@@ -48,7 +49,7 @@ mnote += 13   # convert YM2151 keycode space to MIDI
 ## Scripts
 
 ### [g3arcmus.pl](g3arcmus.pl) — MIDI extractor
-Reads the audio ROM and writes MIDI files to `mid/`. Executes repeat/loop/subroutine control flow to produce playable output. Only patch `0x6b` is mapped to a GM instrument (34); the older full patch map is commented out.
+Reads the audio ROM and writes MIDI files to `mid/`. Executes repeat/loop/subroutine control flow to produce playable output. Each voice stops when it is back at a command with the same repeat counters, so once through its loop. Kit sounds get key `16 * kit + note`, not a General MIDI drum. Only patch `0x6b` is mapped to a GM instrument (34); the older full patch map is commented out.
 
 ```bash
 perl g3arcmus.pl           # extract all songs

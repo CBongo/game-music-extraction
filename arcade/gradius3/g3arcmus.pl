@@ -166,23 +166,26 @@ for ($song = 0, $numdone = 0; $song < @dosong; $song++) {
       my $ramprptcount = 0;
       my $ramptranspose = 0;
       my $rampvolume = 0;
+      # the game clears all of a voice's counters when a song starts
+      my ($octave, $kit, $util_dur, $util_dur_oplen) = (0) x 4;
+      my ($rptcount1, $rptcount8, $rptcount2, $rptaddr2, $rptcount4, $rptaddr4) = (0) x 6;
+      my %seen;
 
       my $track = new MIDI::Track;
       my $e = [];  # track events
       push @$e, ['track_name', 0, "Voice $v"];
       push @$e, ['control_change', 0, $channel, 0, 0]; # bank 0
 
-      for (my $p = $song_vptrs[$v]; $p != $song_vptrs[$v+1]; $p++) {
-        last unless $p;
+      for (my $p = $song_vptrs[$v]; $p; $p++) {
+        # the game plays a voice forever.  stop once it is back at a command
+        # with all repeat counters as they were then
+        last if $seen{join ",", $p, $rptcount1, $rptcount8, $rptcount2, $rptaddr2,
+                      $rptcount4, $rptaddr4, $subcount, $subret, $ramprptcount}++;
         # sanity check
         if ($p < 0x5b11 || $p > 0xec92) {
           print OUT "  %04x: Invalid pointer\n", $p;
           last;
         }
-        #last unless ($v > 0 || $subret || $p < $vtbl[$v+1]);
-        #last if ($v > 0) && ($totaltime >= $maxtime
-        # 					 || $totaltime >= $vtbltime[$vtblnum]);
-
         my $opcount = 0;
         my $cmd = &$readsong("C", $p, 1);
 #printf STDERR " p=%04x  cmd=%02x\n", $p, $cmd;
@@ -214,6 +217,9 @@ for ($song = 0, $numdone = 0; $song < @dosong; $song++) {
             $mnote = 0 if $mnote < 0;
             # add 13 to convert from midi to ym2151 key code
             $mnote += 13;
+            # with a drum kit the note is the number of a sound in it, so
+            # give each one its own key (not a General MIDI drum)
+            $mnote = 16 * $kit + $notenum if $kit;
 
             printf OUT "Note %-3s     Dur %02x  (mnote %02x oct %d tsp %d vtsp %d)",
                 $notes[$mnote % 12] . int($mnote / 12), $dur, $mnote, $octave, $transpose, $vtranspose;
@@ -239,7 +245,8 @@ for ($song = 0, $numdone = 0; $song < @dosong; $song++) {
           print OUT $optext;
 
           if ($cmd == 0xe0) {
-            # set callback7 table
+            # set callback7 table: drum kit, or 0 for pitched notes
+            $kit = $op[0] if $op[0] < 0x10;
           } elsif ($cmd == 0xe1) {
             # tempo
             if ($tempo_voice < 0 || $tempo_voice == $v) {
@@ -252,7 +259,7 @@ for ($song = 0, $numdone = 0; $song < @dosong; $song++) {
             # set patch
             my $inst = $patchmap{$op[0]};
             $t = $transp{$op[0]};
-	          push @$e, ['patch_change', $totaltime, $v, $inst];
+	          push @$e, ['patch_change', $totaltime, $channel, $inst];
           } elsif ($cmd == 0xe3) {
             # set level adjustment
             #$volume = $op[0];
@@ -309,29 +316,18 @@ for ($song = 0, $numdone = 0; $song < @dosong; $song++) {
             # set pan flags
           } elsif ($cmd == 0xf0) {
             # goto
-            if ($f1_outstanding || $f8_outstanding) {
-              # actually do the goto in this case
-              $f1_outstanding = 0;
-              $f8_outstanding = 0;
-              my $dest = 0x100 * $op[1] + $op[0];
-              $p = $dest - $oplen - 1; # added at end
-            } else {
-              # halt
-              last;
-            }
+            my $dest = 0x100 * $op[1] + $op[0];
+            $p = $dest - $oplen - 1; # added at end
           } elsif ($cmd == 0xf1) {
-            # repeat F1
+            # repeat F1: jumps on the last pass
             if ($rptcount1) {
               if (--$rptcount1 == 0) {
                 # done.
-                $p = $rptaddr1 - $oplen - 1;
-                $rptaddr1 = 0;
+                $p = 0x100 * $op[2] + $op[1] - $oplen - 1;
               }
             } else {
               # begin repeat
               $rptcount1 = $op[0] - 1;
-              $rptaddr1 = 0x100 * $op[2] + $op[1];
-              $f1_outstanding = 1;
             }
           } elsif ($cmd == 0xf2) {
             # begin repeat
@@ -372,18 +368,15 @@ for ($song = 0, $numdone = 0; $song < @dosong; $song++) {
               $p = $substart - $oplen - 1;
             }
           } elsif ($cmd == 0xf8) {
-            # repeat F1
+            # repeat F8: like F1, with its own counter
             if ($rptcount8) {
               if (--$rptcount8 == 0) {
                 # done.
-                $p = $rptaddr8 - $oplen - 1;
-                $rptaddr8 = 0;
+                $p = 0x100 * $op[2] + $op[1] - $oplen - 1;
               }
             } else {
               # begin repeat
               $rptcount8 = $op[0] - 1;
-              $rptaddr8 = 0x100 * $op[2] + $op[1];
-              $f8_outstanding = 1;
             }
           } elsif ($cmd == 0xff) {
             # halt
