@@ -39,6 +39,58 @@ $songcount = 35;
   0x6b => 34,  # elec bass picked
     );
 
+# the SNES sample that plays a patch's or sample's part in the ported songs, from
+# tools/gradius3_ports.py --map.  a port has fewer sounds, so this is a hint for
+# those that %patchmap doesn't name
+%portpatch = (
+  0x11 => 0x0b,  # 56 of 56 notes
+  0x13 => 0x13,  # 116 of 158 notes
+  0x16 => 0x02,  # 114 of 162 notes
+  0x18 => 0x01,  # 446 of 446 notes
+  0x1c => 0x00,  # 1798 of 2043 notes
+  0x1d => 0x02,  # 1987 of 2981 notes
+  0x24 => 0x0e,  # 192 of 242 notes
+  0x2a => 0x01,  # 176 of 176 notes
+  0x40 => 0x02,  # 155 of 179 notes
+  0x4c => 0x0b,  # 100 of 100 notes
+  0x4f => 0x01,  # 377 of 377 notes
+  0x50 => 0x01,  # 150 of 230 notes
+  0x54 => 0x0f,  # 48 of 48 notes
+  0x61 => 0x04,  # 64 of 74 notes
+  0x65 => 0x00,  # 98 of 98 notes
+  0x67 => 0x04,  # 210 of 210 notes
+  0x69 => 0x00,  # 322 of 322 notes
+  0x6b => 0x00,  # 2573 of 2725 notes
+  0x6e => 0x0e,  # 502 of 522 notes
+  0x6f => 0x0c,  # 386 of 495 notes
+  0x72 => 0x08,  # 54 of 84 notes
+  0x77 => 0x08,  # 192 of 248 notes
+  0x7a => 0x0b,  # 144 of 144 notes
+  0x7d => 0x04,  # 112 of 112 notes
+  0x7e => 0x00,  # 484 of 500 notes
+  0x90 => 0x0c,  # 235 of 235 notes
+  0x91 => 0x01,  # 157 of 159 notes
+  0x92 => 0x04,  # 48 of 63 notes
+  0x94 => 0x01,  # 314 of 318 notes
+  0x97 => 0x0e,  # 157 of 157 notes
+  0x98 => 0x0e,  # 128 of 128 notes
+  0x99 => 0x0e,  # 46 of 46 notes
+  0x9a => 0x0e,  # 126 of 126 notes
+  0xa4 => 0x01,  # 208 of 208 notes
+  0xa8 => 0x01,  # 234 of 372 notes
+    );
+%portsample = (
+  0x07fda => 0x00,  # 97 of 97 notes
+  0x10000 => 0x04,  # 141 of 158 notes
+    );
+# General MIDI programs of the SNES samples, from snes/gradius3/g3mus.pl.  those
+# not here have no name yet
+%snes_gm = (0x00 => 38, 0x01 => 56, 0x02 => 7, 0x04 => 52, 0x05 => 55, 0x08 => 68,
+            0x09 => 33, 0x0b => 80, 0x0f => 62, 0x13 => 50);
+
+# patches that sound an octave below their notes: measured, and the port agrees
+%patchkeys = map {$_ => -12} (0x11, 0x1c, 0x65, 0x69, 0x6b);
+
 # FM drum sounds as kit << 4 | sound => General MIDI drum, from their pitch and
 # spectrum when played alone.  a sound that isn't here is silent
 %fmdrums = (
@@ -226,7 +278,7 @@ sub read_voice {
           $sum = $sum < 2 ? 0 : $sum - 2;
           $sum -= 12 while $sum >= 0x5e;
           # add 13 to convert from ym2151 key code to midi
-          $note{key} = $sum + 13;
+          $note{key} = $sum + 13 + ($patchkeys{$patch} || 0);
           $note{db} = 0.75 * $lower + &carrier_db($patch);
         }
         # the key is released before the end
@@ -272,10 +324,11 @@ sub read_voice {
           $sample = &sample_start(@props);
           ($patchgate, $release) = @props[7, 8];
           push @events, ['text_event', $time, sprintf "Sample %05x", $sample];
+          push @events, ['patch_change', $time, $snes_gm{$portsample{$sample} // -1} || 0];
         } else {
           $patch = $op[0];
           push @events, ['text_event', $time, sprintf "Patch %02x", $patch];
-          push @events, ['patch_change', $time, $patchmap{$patch} || 0];
+          push @events, ['patch_change', $time, $patchmap{$patch} || $snes_gm{$portpatch{$patch} // -1} || 0];
         }
       } elsif ($cmd == 0xe3) {
         $level = $op[0];

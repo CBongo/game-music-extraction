@@ -34,6 +34,8 @@ RATE = 32000  # Of recordings
 BEAT = 150  # Updates, a little more than a quarter note
 SAMPLE_KEYS = {0x07FDA: -37, 0x23C0F: -37}  # Sample -> MIDI key of the table's first step, as in g3arcmus.pl. -25 for the others
 
+PATCH_KEYS = dict.fromkeys((0x11, 0x1C, 0x65, 0x69, 0x6B), -12)  # Patches that sound an octave below their notes, as in g3arcmus.pl
+
 
 def play(mame: Path, roms: Path, songs: list[tuple[int, float]], log: Path, sound: Path | None = None, **settings: str) -> None:
     """Log the notes of the songs, given as (command, seconds), and record the sound if asked. The settings are more variables for the script."""
@@ -107,7 +109,7 @@ def driver_notes(voice: int, events: list, end: float, steps: list[int]) -> list
         if kind == "drum":
             key, what = None, f"drum {a >> 4}-{a & 15:x}"
         elif voice < 8:
-            key, what = round(a / 64) + 13, f"patch {c:02x}"  # The chip's lowest note is C#0, MIDI key 13
+            key, what = round(a / 64) + 13 + PATCH_KEYS.get(c, 0), f"patch {c:02x}"  # The chip's lowest note is C#0, MIDI key 13
         else:
             key, what = min(range(len(steps)), key=lambda n: abs(steps[n] - a)) + SAMPLE_KEYS.get(c, -25), f"sample {c:05x}"
         notes.append((time - first, stop, key, levels.get(number), position, what))

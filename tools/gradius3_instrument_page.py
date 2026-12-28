@@ -3,7 +3,8 @@
 
 For each FM patch and pitched PCM sample in the given songs, it finds a busy passage there and records it in MAME: the longest note, the voice
 alone, and the whole band. If a patch has only short notes there, a held note at its median pitch takes the place of the longest one. The page saves the choices as gradius3arc_labels.json: patch (6b) or start of the sample (07fda) -> General MIDI
-program (0-127), and a comment. Instruments that g3arcmus.pl already names are left out.
+program (0-127), and a comment. Instruments that g3arcmus.pl already names are left out. Those
+that it gets from the SNES version (%portpatch) have that as a hint.
 
 Before that, it holds a note with each FM patch alone and measures its octave: a patch can sound higher or lower than the note's key code,
 because each of its operators multiplies the frequency. The page and the printed list give the measured shift.
@@ -27,8 +28,9 @@ import tempfile
 import wave
 import zipfile
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "akao")]
 from gradius3_driver_check import RATE, SAMPLE_KEYS, SCRIPT, STEPS, play, read_log  # noqa: E402
+from format_base import GM_INSTRUMENTS  # noqa: E402
 from snes_instrument_page import NAMES, NOTE, OPTIONS, PAGE, PASSAGE, clip  # noqa: E402
 
 LONGEST = 90.0  # Seconds of each song to look at
@@ -138,6 +140,9 @@ def main() -> None:
     script = (SCRIPT.parent / "g3arcmus.pl").read_text(encoding="utf-8")
     named = {int(n, 16) for n in re.findall(r"^\s*0x(\w+) => \d+", re.search(r"%patchmap = \((.*?)\);", script, re.S)[1], re.M)}
     titles = {0x80 + n: title for n, title in enumerate(re.findall(r'"([^"]+)"', re.search(r"@songtitles = \((.*?)\);", script, re.S)[1]))}
+    hints = {(kind == "sample", int(n, 16)): int(sample, 16) for kind in ("patch", "sample")
+             for n, sample in re.findall(r"0x(\w+) => 0x(\w+)", re.search(rf"%port{kind} = \((.*?)\);", script, re.S)[1])}
+    snes_names = {int(n, 16): GM_INSTRUMENTS[int(gm)] for n, gm in re.findall(r"0x(\w+) => (\d+)", re.search(r"%snes_gm = \((.*?)\);", script, re.S)[1])}
     steps = [int.from_bytes(rom[at:at + 2], "little") for at in range(STEPS, STEPS + 2 * 97, 2)]
     machine = args.mame, args.roms
 
@@ -202,8 +207,11 @@ def main() -> None:
                                     else round(event[3] / 64) + 13 + 12 * shift)
         span = " to ".join(dict.fromkeys(f"{NAMES[k % 12]}{k // 12 - 1}" for k in (min(sounding), max(sounding))))
         used = ", ".join(f"{titles[s]} ({n})" for s, n in songs.items())
+        hint = ""
+        if (snes := hints.get((pcm, number))) is not None:
+            hint = f" The SNES version plays it with its sample {snes:02X}: {snes_names.get(snes, 'not named yet')}."
         kind, text = "Sample" if pcm else "Patch", label(voice, number)
-        rows.append(f'<section data-sample="{text}"><h2>{kind} {text}</h2><p>{songs.total()} notes, {span}. In {html.escape(used)}</p>'
+        rows.append(f'<section data-sample="{text}"><h2>{kind} {text}</h2><p>{songs.total()} notes, {span}. In {html.escape(used)}.{hint}</p>'
                     f'<p><b>{"Held note" if held else "One note"}</b> {clips[0]}</p><p><b>Alone</b> {clips[1]}</p><p><b>With the band</b> {clips[2]} '
                     f'{html.escape(titles[song])}</p><p><select>{OPTIONS}</select> <input placeholder="Comment, if any"></p></section>')
         print(f"{kind} {text}: {len(mine)} notes in song {song:02x} voice {voice}; {songs.total()} in all, {span}")
