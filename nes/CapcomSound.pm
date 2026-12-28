@@ -11,10 +11,10 @@ our @EXPORT = ('extract');
 our ($buf, @songptrs, @durtbl, @dotdurtbl, $cursong, $v, $opcount);
 
 # extract(data => 16 KB at $8000, songs => address of the song table, durations => address of the table of note lengths,
-#         titles => [title of each song, undef to skip it], kicks => {song number => 1}, noise => \&function)
+#         titles => [title of each song, undef to skip it], melodic => {song number => 1}, noise => \&function)
 # noise gives the GM drum for the period, volume (low 5 bits of the register) and two fade operands of a noise note.
-# Triangle notes whose period grows by 14 or more per frame are drums: toms, but bass drum if they start at
-# middle C in the songs in kicks, going by their rhythm.
+# Triangle notes whose period grows by 14 or more per frame are toms.  In the songs in melodic they are the tune,
+# and get General MIDI's melodic tom at the key where they start.
 sub extract {
   my (%game) = @_;
   $buf = $game{data};
@@ -79,6 +79,7 @@ sub extract {
     my @volume = (0x1f) x 4;  # as in the low bits of register 0
     my @fade = ([0, 0]) x 4;  # operands of command 07
     my @last;                 # last note event of each voice
+    my %soft;                 # times of noise notes that a falling triangle note drowns out
     my @nexttime = (1) x 4;
     #$opus->dump({dump_tracks => 1});
     
@@ -166,10 +167,11 @@ NOTE: {
         	     my $velocity = int(127 * sqrt($level / 15) + 0.5) || 1;
         	     my ($track, $channel) = ($v, $v);
         	     if ($v == 3) {  # noise channel
+        	       $soft{$totaltime} = 1 if $level <= 9;
         	       ($channel, $notenum) = (9, $game{noise}->($cmd & 0xf, $volume[$v], @{$fade[$v]}));
         	     } elsif ($v == 2 && $slide[$v] >= 14) {
-        	       ($track, $channel) = (4, 9);
-        	       $notenum = $game{kicks}{$cursong} && $notenum == 60 ? 36 : &tom($notenum);
+        	       $track = 4;
+        	       ($channel, $notenum) = (9, &tom($notenum)) unless $game{melodic}{$cursong};
         	     }
         	     $last[$v] = ['note', $totaltime, $len, $channel, $notenum, $velocity];
         	     push @{$e[$track]}, $last[$v];
@@ -193,10 +195,18 @@ NOTE: {
       }
     }
 
-    # A falling triangle note together with a snare drum is part of its sound
-    my %snare = map {$_->[1] => 1} grep {$_->[0] eq 'note' && $_->[4] == 38} @{$e[3]};
-    my @toms = grep {!$snare{$_->[1]}} @{$e[4] || []};
-    $e[4] = @toms ? [['track_name', 0, $tracknames[4]], @toms] : undef;
+    # A falling triangle note together with a snare drum is one sound: a snare, or a tom if the noise is soft
+    my @toms = @{$e[4] || []};
+    my @head = ['track_name', 0, $tracknames[4]];
+    if ($game{melodic}{$cursong}) {
+      push @head, ['patch_change', 0, 2, 117];
+    } else {
+      my %tom = map {$_->[1] => 1} @toms;
+      @{$e[3]} = grep {!($_->[0] eq 'note' && $_->[4] == 38 && $tom{$_->[1]} && $soft{$_->[1]})} @{$e[3]};
+      my %snare = map {$_->[1] => 1} grep {$_->[0] eq 'note' && $_->[4] == 38} @{$e[3]};
+      @toms = grep {!$snare{$_->[1]}} @toms;
+    }
+    $e[4] = @toms ? [@head, @toms] : undef;
 
     $ctrack->events_r(MIDI::Score::score_r_to_events_r($cevents));
     for ($v = 0; $v < 5; $v++) {
@@ -212,10 +222,10 @@ NOTE: {
   print STDERR "\n";
 }
 
-# GM tom for the key at which a falling triangle note starts
+# GM tom for the key at which a falling triangle note starts.  Bb4 in Airman is a high or high-mid tom by ear
 sub tom {
   my ($key) = @_;
-  return $key >= 75 ? 50 : $key >= 72 ? 48 : $key >= 69 ? 47 : $key >= 66 ? 45 : $key >= 62 ? 43 : 41;
+  return $key >= 72 ? 50 : $key >= 69 ? 48 : $key >= 66 ? 47 : $key >= 62 ? 45 : $key >= 57 ? 43 : 41;
 }
 
 sub do_voice_txt {

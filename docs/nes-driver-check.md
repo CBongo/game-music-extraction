@@ -15,7 +15,7 @@ sound code. An NSF must take the game's own song numbers
 
 ## Mega Man 2 (`gme-cq9.9`, `gme-cq9.10`, 2026-12-27)
 
-`nes/megaman2/mm2mid.pl`: 23914 notes, all present. All pitches agree, and all starts and lengths but five.
+`nes/megaman2/mm2mid.pl`: 23922 notes, all present. All pitches agree, and all starts and lengths but five.
 
 - **Short loops (fixed):** each voice was played for two of its own loops. A drum loop of a bar or two then fell silent while the melody went on, so about
   4300 notes were missing: nearly all drums of "Airman", "Bubbleman" and both Wily Fortress songs. Now all voices go on until the longest has played its loop twice.
@@ -27,9 +27,12 @@ sound code. An NSF must take the game's own song numbers
 
 ### Drums and volume
 
-- **Falling triangle notes:** command `01` changes the period every frame. From +14 per frame, the triangle makes a drum. In "Intro 2", "Credits" and "Powerup"
-  the one that starts at middle C plays a bass drum rhythm (beats 1, 3 and 3 1/2); the others are toms, mostly in falling runs. On a tick with a snare drum they are part of its
-  sound and left out. They have their own track, "Toms".
+- **Falling triangle notes:** command `01` changes the period every frame. From +14 per frame, the triangle makes a tom, on a track of its own, "Toms". Often a noise plays
+  at the same time, and the two are one sound. The triangle is always at full level, so the noise's level decides: at 10 to 15 of 15 it is a snare drum, and the tom is
+  left out; at 9 or less it is a tom, and the snare is left out. By the owner's ear (2026-12-28), "Airman" (noise at 6 to 8) has a high or high-mid tom on
+  beats 2 and 4, and "Flashman" (14) a snare. The note names of the toms are set by that Bb4 in "Airman".
+- **No bass drum:** the falling middle C of "Powerup", "Intro 2" and "Credits" was written as one because of its rhythm. The owner hears "Powerup" as a melodic tom, so it
+  has General MIDI's Melodic Tom at the pitches C4 and E5, with the snare. In the other two songs the same sound is a low tom now.
 - **Noise:** nearly every song has a high noise that fades within 4 frames (closed hi-hat; open if it takes more than 8) and a lower one, mostly on beats 2 and 4 (snare).
 - **Volume:** the velocity follows the level of command `03`, amplitude 1 to 15. If its bit 4 is clear, the sound chip fades the note itself from full volume:
   "Metalman" has its drums at level 0, and they are loud. Fades within a note (command `07`) and slides of the squares aren't in the MIDI files.

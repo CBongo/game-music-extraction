@@ -24,7 +24,7 @@ seek NES, 0x10 + 0x4000 * 0xC, 0;
 read NES, $buf, 0x4000;
 close NES;
 
-extract(data => $buf, songs => 0x8a50, durations => 0x8975, titles => \@songtitles, kicks => {}, noise => \&noise_drum);
+extract(data => $buf, songs => 0x8a50, durations => 0x8975, titles => \@songtitles, noise => \&noise_drum);
 
 # All noises but one fade within 6 frames.  Most songs have only one, in the rhythm of a marching snare drum.
 # The mixed songs have a high one (3) and a lower one (5), and others in fills, mostly falling

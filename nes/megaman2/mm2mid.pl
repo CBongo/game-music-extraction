@@ -52,9 +52,8 @@ printf "Reserved:" . (" %02X" x 5) . "\n\n", unpack "C5", $reserved;
 read NSF, $buf, 16380;
 close NSF;
 
-# bass drum songs going by their rhythm (docs/nes-driver-check.md)
 extract(data => $buf, songs => 0x8a50, durations => 0x8975, titles => \@songtitles,
-        kicks => {map {$_ => 1} (0x0d, 0x14, 0x17)}, noise => \&noise_drum);
+        melodic => {0x17 => 1}, noise => \&noise_drum);
 
 # GM drum for a noise note.  Each song has a high noise that fades at once and a lower one on beats 2 and 4
 sub noise_drum {

@@ -23,7 +23,7 @@ seek NES, 0x10 + 0x4000 * 4, 0;
 read NES, $buf, 0x4000;
 close NES;
 
-extract(data => $buf, songs => 0x9a60, durations => 0x9981, titles => \@songtitles, kicks => {}, noise => \&noise_drum);
+extract(data => $buf, songs => 0x9a60, durations => 0x9981, titles => \@songtitles, noise => \&noise_drum);
 
 # Period 5 is the snare drum on beats 2 and 4 in most songs, and the steady beat in the songs that have no other
 sub noise_drum {

@@ -338,16 +338,22 @@ def check(game: str, rom: Path, item: tuple[int, Path]) -> tuple[str, dict]:
     voices = midi_notes(path)
     end = max((end for notes in voices.values() for _, end, _ in notes), default=0)
     played = play(game, rom, song, math.ceil(end) + 2)
-    snares = [start for start, _, key in voices.get("Noise", []) if key == 38]
+    snares = [note for note in voices.get("Noise", []) if note[2] == 38]
+    # The notes that a tom or a noise can be part of
+    partners = {"Toms": snares, "Noise": voices.get("Toms", [])}
+
+    def near(notes: list, frame: int) -> bool:
+        return any(abs(frame - note[0]) <= 1.01 for note in notes)
+
     report = {}
     for voice, name in enumerate(VOICES):
         theirs = defaultdict(list)
         for (frame, address, key, slide), following in zip(played[voice], [*played[voice][1:], None]):
             if key is not None and frame < end - 1:
-                drum = voice == 2 and slide >= TOM_SLIDE
-                # With a snare drum it is part of that sound, and left out
-                if not drum or all(abs(frame - start) > 1.01 for start in snares):
-                    theirs["Toms" if drum else name].append((frame, min(following[0], end) if following else None, key, address))
+                track = "Toms" if voice == 2 and slide >= TOM_SLIDE else name
+                # A tom with a snare drum is one sound, and the file may have only one of them
+                if near(voices.get(track, []), frame) or not near(partners.get(track, []), frame):
+                    theirs[track].append((frame, min(following[0], end) if following else None, key, address))
         for track in (name, "Toms") if voice == 2 else (name,):
             report[track] = compare(theirs[track], voices.get(track, []), track in ("Noise", "Toms"))
     return path.stem, report
