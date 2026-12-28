@@ -21,6 +21,7 @@ root. Paths come from arguments; the usage is at the top of each file.
 | The same for F-Zero, Mario World, Lemmings and Gradius III (Nintendo's driver, Perl extractors), with pan, loudness and octaves? | `nspc_driver_check.py` |
 | The same for Mega Man, Mega Man 2, Bionic Commando, Super Mario Bros. and Wizards & Warriors (NES, from a .nes or NSF file)? | `nes_driver_check.py` |
 | Scores (MusicXML) of the F-Zero, Mario World, Lemmings and Gradius III songs? Settings in `snes/scores.yaml` | `nspc_scores.py` |
+| The same for Gradius III arcade (Z80, run in MAME), with levels? | `gradius3_driver_check.py` |
 | Do volume and pan of the SNES songs match the driver's? | `snes_level_check.py` |
 | Do the operand counts in a PSX config match the game? | `akao_opcode_lengths.py` |
 | Which songs are on an FF7 disc, and in which files? | `ff7_find_songs.py` |

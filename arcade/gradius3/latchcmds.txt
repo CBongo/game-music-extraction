@@ -118,7 +118,7 @@ e0: key off, set callback7 flag to op1
 e1: set vstate 10 to op1
 e2: patch change (FM) set FM props from table[op1]
 e3: set level adjustment 1 to op1
-e4: set vstate 12 to op1
+e4: set gate to op1: key off for the last op1/256 of each note (vstate 12)
 e5: utility duration:  zero duration; set fc1e from op1, add op1 to duration;
     while (opN nybble not zero) add high nybble duration;
     add low nybble duration

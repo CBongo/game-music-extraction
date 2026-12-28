@@ -28,6 +28,11 @@ Paths below that are gitignored exist only on the owner's machine.
 
 ## 1. Listen and look
 
+- [ ] **Do the Gradius III arcade files sound right?** (`gme-cq9.15`, asked 2026-12-28; ~5 minutes.) They are in `arcade/gradius3/mid/` (gitignored). Notes,
+  lengths, tempo and levels match the game's driver; the drums are my reading of each sound's pitch and spectrum. Voices still play as piano, except a bass.
+  - Only say if something is plainly wrong. Good ones for the drums: `80`, `8E` (other kit) and `92`, `93` (synthesized drums).
+  - Least sure: a long noise written as a hand clap, often in `8D`, `8E` and `94`.
+
 - [ ] **Wizards & Warriors: which song is which?** (`gme-cq9.16`, asked 2026-12-28; ~10 minutes.) The files are in `nes/wizwarr/mid/` (gitignored). Notes, lengths and
   tempo match the game's driver; titles and drums are the open part.
   - Name these: `9e`, `be`, `c6`, `ee`, `f6`, `fe` (loops) and `b6`, `ce`, `de` (one or two seconds). Titles left on OC ReMix's list: "Black Magic Enemy" (boss), "Blue Caves ~ Pink
