@@ -7,6 +7,7 @@ pitch from the sound chip's registers, and compares that with the extractor's MI
     python tools/nes_driver_check.py mm1 nes/megaman/megaman.nes nes/megaman/mid
     python tools/nes_driver_check.py bionic nes/bionic/bionic.nes nes/bionic/mid
     python tools/nes_driver_check.py smb nes/smb/smb.nes nes/smb/mid
+    python tools/nes_driver_check.py wizwarr nes/wizwarr/wizwarr.nes nes/wizwarr/mid
 
 Another game needs an entry in `GAMES`: the addresses where its driver starts a note and a rest, and for a .nes file the bank and entries of the
 sound code. An NSF must take the game's own song numbers
@@ -72,3 +73,19 @@ The driver has no entry to start a song: the game sets a bit of `$FC` (events, s
 - **Text listings (fixed):** all lengths were from the first table.
 - **`binmode` (fixed):** without it, Perl on Windows changes the bytes `0D 0A` in the game file, and the script never ended.
 - **Not in the MIDI files:** the squares fade by a table, and a triangle note shorter than 18 frames sounds for about 8 at most in the level and event songs.
+
+## Wizards & Warriors (`gme-cq9.16`, 2026-12-28)
+
+An early Rare driver in PRG bank 0 (32 KB): `ECEF` starts the song in A, `EE55` runs per frame, voice pointers at `EC6F`. Song numbers go from `86` to `FE` in steps of 8.
+All 3420 notes of 15 songs match (once through the longest voice). Of the old files, 2165 of 2970 notes did.
+
+- **Tempo (fixed):** command `09` sets the frames per tick. The script printed it but ignored it, so `9e` was three times too fast at the start, and "Register Your Initials" twice.
+- **Drums (fixed):** the noise track was always empty (it tested a variable that is never set). Four songs have noise, all of it high. The lower noise in `be`, on the second beat
+  of each bar, is written as snare, the rest as closed hi-hat, or open if it takes more than 8 frames to fade. That is a guess.
+- **Short loops (fixed):** a voice with a short loop stopped after one pass, as the drums of `8e` did after 1 of 24. They go on until the longest voice is done.
+- **Rests:** the driver does nothing on a rest, so a note without fade or length limit goes on. The script adds those rests to the note. Notes with volume 0 are left out.
+- **Volume:** velocity follows the volume register, as for Mega Man 2.
+- **Text listings (fixed):** A, A# and B were named an octave too low, and all triangle notes an octave too high.
+- **Titles:** from OC ReMix's list, where the game code or the length shows which song it is: `86` is started for the title screen, `8e` and `96` head the table of songs by area (`C9CD`),
+  `a6` plays when health is below 4, `e6` lasts 16 seconds and `ae` 25. The others wait for the owner. `d6` is silent and gets no file.
+- **Not in the MIDI files:** most square notes fade within half a second, and many triangle notes sound for 6 or 16 frames only.

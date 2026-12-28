@@ -8,7 +8,8 @@ or rest; volume, slides and
 the choice of drums aren't compared.
 
 Usage: python tools/nes_driver_check.py GAME FILE MIDI_FOLDER [--songs 0 a ...] [--jobs 8] [--show 5]
-  GAME is mm1 (Mega Man, .nes), mm2 (Mega Man 2, NSF), bionic (Bionic Commando, .nes) or smb (Super Mario Bros., .nes). The NSF must take the game's own song numbers. MIDI_FOLDER holds the extractor's mid files.
+  GAME is mm1 (Mega Man, .nes), mm2 (Mega Man 2, NSF), bionic (Bionic Commando, .nes),
+  smb (Super Mario Bros., .nes) or wizwarr (Wizards & Warriors, .nes). The NSF must take the game's own song numbers. MIDI_FOLDER holds the extractor's mid files.
 """
 import argparse
 from collections import Counter, defaultdict
@@ -31,6 +32,7 @@ TOM_SLIDE = 14  # Triangle notes whose period grows this much per frame are drum
 # notes: address of the driver -> function(cpu) giving (voice, address of the note in the song, whether it is a note and no
 # rest, how much the note's period changes per frame).
 # bank, init, update: for a .nes file, the 16 KB bank with the sound code, seen at $8000, and the two entries.
+# last: the bank at $C000, if it isn't the last one.
 
 
 def capcom(note: int, rest: int, ram: int = 0xE0) -> dict:
@@ -53,6 +55,17 @@ def mario_start(cpu, song: int) -> None:
     cpu.ram[0xFC if song < 8 else 0xFB] = 1 if song == 0x10 else 1 << (song & 7)
 
 
+def wizards(cpu) -> tuple | None:
+    """The hook for Wizards & Warriors, where X is 4 times the voice. A rest changes nothing in the sound chip, so it is only
+    one if the note fades or has a time limit. A note with volume 0 is a rest."""
+    volume, square = cpu.ram[0x7C0 + cpu.x], cpu.x != 8
+    held = (volume & 0x30) == 0x30 if square else volume & 0x80
+    note = cpu.a & 0x7F
+    if not note and held:
+        return None
+    return cpu.x >> 2, cpu.word(0xC1) + cpu.y, bool(note and not (square and volume & 0x1F == 0x10)), 0
+
+
 GAMES = {
     "mm1": {"notes": capcom(0x9789, 0x9923), "bank": 4, "init": 0x9003, "update": 0x9000},
     "mm2": {"notes": capcom(0x877D, 0x8917)},
@@ -61,6 +74,7 @@ GAMES = {
                       0xF83E: mario(2, 0xF9, lambda a: a != 4), 0xF893: mario(3, 0x7B0, lambda a: a == 0x20 or bool(a & 0x10)),
                       0xF86A: lambda c: None if c.a else (2, c.word(0xF5) + c.ram[0xF9] - 1, False, 0)},
             "bank": 0, "start": mario_start, "update": 0xF2D0},
+    "wizwarr": {"notes": {0xEDD8: wizards}, "bank": 0, "last": 1, "init": 0xECEF, "update": 0xEE55},
 }
 
 MODES = {"imm": 1, "zp": 1, "zpx": 1, "zpy": 1, "izx": 1, "izy": 1, "abs": 2, "abx": 2, "aby": 2, "ind": 2, "rel": 1, "imp": 0, "acc": 0}
@@ -250,7 +264,7 @@ def play(game: str, path: Path, song: int, frames: int) -> list[list[tuple]]:
     cpu = Cpu(info["notes"])
     if data[:4] == b"NES\x1a" and "bank" in info:
         init, update = info.get("init"), info["update"]
-        for address, bank in ((0x8000, info["bank"]), (0xC000, data[4] - 1)):
+        for address, bank in ((0x8000, info["bank"]), (0xC000, info.get("last", data[4] - 1))):
             cpu.ram[address:address + 0x4000] = data[16 + bank * 0x4000:16 + (bank + 1) * 0x4000]
     elif data[:5] == b"NESM\x1a" and not any(data[0x70:0x78]):
         load, init, update = struct.unpack_from("<3H", data, 8)

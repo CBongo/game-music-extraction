@@ -28,6 +28,13 @@ Paths below that are gitignored exist only on the owner's machine.
 
 ## 1. Listen and look
 
+- [ ] **Wizards & Warriors: which song is which?** (`gme-cq9.16`, asked 2026-12-28; ~10 minutes.) The files are in `nes/wizwarr/mid/` (gitignored). Notes, lengths and
+  tempo match the game's driver; titles and drums are the open part.
+  - Name these: `9e`, `be`, `c6`, `ee`, `f6`, `fe` (loops) and `b6`, `ce`, `de` (one or two seconds). Titles left on OC ReMix's list: "Black Magic Enemy" (boss), "Blue Caves ~ Pink
+    Caves", "Red Caves ~ Purple Caves", "Tunnels", "Inside Castle IronSpire", "Thou Hath Rescued the Distressed Damsel", "Start", "Door", "Pick Up a New Item" and "Alarm Clock".
+  - Is "Inside the Trees" right for `96`?
+  - `be` is written in 6/8 with a snare on the second beat. Does that fit?
+
 - [ ] **Super Mario Bros.: are the quarter notes the right length?** (`gme-cq9.13`, asked 2026-12-28; ~5 minutes.) The sound is checked; this is
   only about how it is written. The files are in `nes/smb/mid/` (gitignored). "Water World" is now a 3/4 waltz at 225 bpm.
   - `0b-Castle` is at 180 with 16th notes, `0e-Star` at 150 with 8ths, `03-Castle Complete` at 225 with 8ths, `10-Main Theme` at 200 with 8ths

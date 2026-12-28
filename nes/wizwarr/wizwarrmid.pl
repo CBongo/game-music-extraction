@@ -8,9 +8,28 @@ use MIDI;
 
 $fname = "wizwarr.nes";
 
-@songtitles = ();  #nTBD
+# by song number: title, and driver ticks per quarter note (from the note lengths).
+# titles are from OC ReMix's list, for songs whose place in the game is known
+%songs = (
+  0x86 => ['Title', 32],
+  0x8e => ['Woods of Elrond', 24],
+  0x96 => ['Inside the Trees', 24],
+  0x9e => ['', 12],
+  0xa6 => ['Life Force Drains', 32],
+  0xae => ['Register Your Initials', 12],
+  0xb6 => ['', 24],
+  0xbe => ['', 36, 6, 3],  # 6/8
+  0xc6 => ['', 24],
+  0xce => ['', 20],
+  0xd6 => [],  # silence
+  0xde => ['', 32],
+  0xe6 => ['Potion', 40],
+  0xee => ['', 24],
+  0xf6 => ['', 24],
+  0xfe => ['', 32],
+);
 
-@notenametbl = qw( A A# B C C# D D# E F F# G G# );
+@notenametbl = qw( C C# D D# E F F# G G# A A# B );
 
 open NES, "< $fname" or die "couldn't open $fname: $!\n";
 binmode NES;
@@ -37,75 +56,96 @@ my $readsong = sub { my ($format, $start, $len) = @_;
                    };
  
 @track_offsets = &$readsong("v*", 0xec6f, 0x80);
+@periodtbl = &$readsong("v*", 0xefd9, 0x100);
 
 for (my $song=0; $song < 0x10; $song++) {
-  $sbase = $song * 8 + 0x80;
+  $sbase = $song * 8 + 0x86;
+  my ($title, $quarter, @timesig) = @{$songs{$sbase}};
+  next unless $quarter;
+  my $name = sprintf("%02x", $sbase) . ($title && "-$title");
 
-  my $fn = sprintf "%02x.txt", $sbase + 6;
-  open TXT, "> txt/$fn" or warn "open failed for output: $!\n";
+  open TXT, "> txt/$name.txt" or die "open failed for output: $!\n";
   select TXT;
 
-  my ($opus, $ctrack, $cevents, $totaltime, @e);
   my @tracknames = ('Square 1', 'Square 2', 'Triangle', 'Noise');
-  $opus = new MIDI::Opus ({'format' => 1, 'ticks' => 16});
-  $ctrack = new MIDI::Track;
+  my $opus = new MIDI::Opus ({'format' => 1, 'ticks' => $quarter});
+  my $ctrack = new MIDI::Track;
   push @{$opus->tracks_r}, $ctrack;
-  $cevents = [];
-  # tempo is usec per quarter note; we defined qtr to be N ticks,
-  # with tick = 1/60 sec, so tempo is 1M/60 * N
-  push @{$cevents}, ['set_tempo', 0,
-  	 int(1_000_000 * 16 / 60)];
-  # shorthand array to access track events
-  @e = ();
-  for (my $v = 0; $v < 4; $v++) {
-    @{$e[$v]} = [];
-    push @{$e[$v]}, ['track_name', 0, $tracknames[$v]];
-    push @{$e[$v]}, ['control_change', 0, $v, 0, 0]; # bank 0
-    #push @{$e[$v]}, ['patch_change', 0, $v, $patchmap[0]];
-  }
-  $totaltime = 0;
+  my @cevents;
+  push @cevents, ['time_signature', 0, @timesig, 24, 8] if @timesig;
 
-  printf "Song %02x:\n", $sbase + 6;
-  printf "  Square 1:  %04x\n", $track_offsets[$song * 4];
-  &parse_track($track_offsets[$song * 4], 0, $e[0], $cevents);
-  printf "  Square 2:  %04x\n", $track_offsets[$song * 4 + 1];
-  &parse_track($track_offsets[$song * 4 + 1], 1, $e[1], $cevents);
-  printf "  Triangle:  %04x\n", $track_offsets[$song * 4 + 2];
-  &parse_track($track_offsets[$song * 4 + 2], 2, $e[2], $cevents);
-  printf "  Noise:     %04x\n", $track_offsets[$song * 4 + 3];
-  &parse_track($track_offsets[$song * 4 + 3], 3, $e[3], $cevents);
-  print "\n";
-  
-  $ctrack->events_r(MIDI::Score::score_r_to_events_r($cevents));
-  for ($v = 0; $v < 4; $v++) {
-    push @{$opus->tracks_r},
-     	  new MIDI::Track ({'events_r' 
-  	  		     => MIDI::Score::score_r_to_events_r($e[$v])});
-    }
+  # once through each voice for the text and its length
+  my @voices = @track_offsets[$song * 4 .. $song * 4 + 3];
+  my $songtime = 0;
+  print "Song $name:\n";
+  for (my $v = 0; $v < 4; $v++) {
+    printf "  %-10s %04x\n", "$tracknames[$v]:", $voices[$v];
+    my @e;
+    my $time = &parse_track($voices[$v], $v, \@e, []);
+    $songtime = $time if @e && $time > $songtime;
+  }
   close TXT;
-  $opus->dump({dump_tracks => 1});
-  $opus->write_to_file(sprintf "mid/%02x.mid", $sbase + 6);
+
+  # then for the notes, with short loops going on until the longest is done
+  my $sink;
+  open TXT, ">", \$sink;
+  my (@tracks, @tempos);
+  for (my $v = 0; $v < 4; $v++) {
+    my @e;
+    &parse_track($voices[$v], $v, \@e, \@tempos, $songtime);
+    next unless @e;
+    if ($v == 3) {
+      my %periods = map {$_->[6] => 1} @e;
+      $_->[4] = &drum($_->[6], $_->[7], keys %periods > 1) for @e;
+    }
+    $#$_ = 5 for @e;
+    push @tracks, [['track_name', 0, $tracknames[$v]],
+                   ['control_change', 0, $v == 3 ? 9 : $v, 0, 0], # bank 0
+                   @e];
+  }
+  close TXT;
+  select STDOUT;
+
+  # the driver works every $tempo frames of 1/60 sec
+  unshift @tempos, [0, 1] unless @tempos && $tempos[0][0] == 0;
+  push @cevents, map {['set_tempo', $_->[0], int(1_000_000 * $quarter * $_->[1] / 60)]} @tempos;
+
+  for my $e (\@cevents, @tracks) {
+    my $track = $e == \@cevents ? $ctrack : new MIDI::Track;
+    $track->events_r(MIDI::Score::score_r_to_events_r($e));
+    push @{$opus->tracks_r}, $track unless $track == $ctrack;
+  }
+  $opus->write_to_file("mid/$name.mid");
 }
 exit;
-      	 
+
+# GM drum for a noise.  both periods are high.  the lower one in be is on the
+# second beat of each bar, so snare.  otherwise hi-hat, open if it fades slowly
+sub drum {
+  my ($period, $volreg, $mixed) = @_;
+  return 38 if $mixed && $period > 0;
+  return ($volreg & 0xf) > 1 ? 46 : 42;
+}
+
+# add a voice's notes to @$e, and its [tick, frames per tick] to @$tempos.
+# stops at the end or endless loop, or after $until ticks if given.  returns the time
 sub parse_track {
-  my ($addr, $v, $e, $cevents) = @_;
+  my ($addr, $v, $e, $tempos, $until) = @_;
   my $done = 0;
   my $curdur = -1; # 0x7e0,X
   my $repeats = 0; # 0x7a2,X
   my $repaddr = 0; # 0x7a0,X
   my $totaltime = 0;
+  my $last;        # note that sounds now
 
   my ($initvol, $initsw, $inithi) = &$readsong("C3", $addr, 3);
   &print_addr_ops($addr, $initvol, $initsw, $inithi);
   $addr +=3;
   printf "Init regs VOL=%02x SWEEP=%02x HI=%02x\n", $initvol, $initsw, $inithi;
-  #push @{$e}, ['control_change', 0, $v, 0, 0]; # bank 0
-  #push @{$e}, ['patch_change', 0, $v, $patchmap[0]];
+  my $volreg = $initvol;
 
   my $vbase = $addr;
-  my $loops = 0;
-  for (my $p = $addr; !$done; ) {
+  for (my $p = $addr; !$done && !($until && $totaltime >= $until); ) {
     my $vcmd = &$readsong("C", $p, 1);
     my (@ops) = ($vcmd);
     my $p1 = $p;  # initial p for line label
@@ -119,28 +159,24 @@ sub parse_track {
 	  push @ops, $dur;
       }
       &print_addr_ops($p1, @ops);
+      $dur ||= 256;  # the driver counts down before it looks for 0
+      my $len = $until && $totaltime + $dur > $until ? $until - $totaltime : $dur;
       if ($vcmd) {
-	  my $notenum = ($vcmd + 2) % 12;
-	  my $octave = int(($vcmd + 2)/ 12) + 2;
-	  print "Note ", $notenametbl[$notenum], $octave, " dur $dur\n";
-       	  if ($v != 3) {  # not noise
-		  my $transpose = 35;  # base traspose to midi notenum
-		  $transpose -= 12 if $v == 2;  # make triangle an octave lower
-		  push @{$e}, ['note', $totaltime, $dur, $v, $vcmd + $transpose, 100];
-	  } else {
-       	    my $noteval = 0;
-	    if ($cmdnote == 0x30) {  # snare
-	      $noteval = 38;
-            } elsif ($cmdnote == 0x20) {  # kick
-              $noteval = 35;
-            } elsif ($cmdnote & 0x10) {  # closed hihat
-              $noteval = 42;
-            }  # everything else is a rest
-       	      push @{$e}, ['note', $totaltime, $dur, 9, $noteval, 100]
-       	    	if $noteval;
+	  my $mnote = $vcmd + ($v == 2 ? 23 : 35);  # triangle sounds an octave lower
+	  my $period = $periodtbl[$vcmd] & 0xf;     # of a noise
+	  print $v == 3 ? "Noise $period" : "Note " . $notenametbl[$mnote % 12] . (int($mnote / 12) - 1), " dur $dur\n";
+	  # without bit 4 the sound chip fades the note itself, from full volume.  the triangle has no volume
+	  my $level = $v == 2 ? 9 : $volreg & 0x10 ? $volreg & 0xf : 15;
+	  $last = undef;
+	  if ($level) {
+	    $last = ['note', $totaltime, $len, $v == 3 ? 9 : $v, $mnote, int(127 * sqrt($level / 15) + 0.5), $period, $volreg];
+	    push @{$e}, $last;
 	  }
       } else {  # vcmd = 0
-	  print "Rest dur $dur\n";
+	  # the driver leaves the sound alone, so a note without fade or length limit goes on
+	  my $held = $last && ($v == 2 ? $volreg & 0x80 : ($volreg & 0x30) == 0x30);
+	  print $held ? "Hold" : "Rest", " dur $dur\n";
+	  $last->[2] += $len if $held;
       }
       $p++;
       $totaltime += $dur;
@@ -159,7 +195,7 @@ sub parse_track {
 	 printf "Goto %04x\n", $hi * 256 + $lo;
 	 $p = $hi * 256 + $lo;
 	 $vbase = $p;
-	 $done = 1; # if $p > $p1 - 3; #bail on tight loops
+	 $done = 1 unless $until;
      } elsif ($vcmd == 2) {
 	 # sfx only - clear flag bit 1
 	 &print_addr_ops($p++, @ops);
@@ -173,7 +209,7 @@ sub parse_track {
 	 &print_addr_ops($p1, @ops);
 	 $p += 3;
 	 printf "Set VOL %02x SWEEP %02x HI %02x\n", $vol, $sw, $hi;
-         #push @{$e}, ['patch_change', 0, $v, $patchmap[0]];
+	 $volreg = $vol;
      } elsif ($vcmd == 5) {
 	 # gosub
 	 $repeats = &$readsong("C", ++$p, 1);
@@ -213,8 +249,7 @@ sub parse_track {
 	 push @ops, $tempo;
 	 &print_addr_ops($p1, @ops);
 	 printf "Set tempo %d\n", $tempo;
-	 #push @{$cevents}, ['set_tempo', 0,
-	 #        int(1_000_000 * 16 / 60)];
+	 push @{$tempos}, [$totaltime, $tempo];
 	 $p++;
       } elsif ($vcmd == 10) {
 	 # set vol reg
@@ -222,12 +257,12 @@ sub parse_track {
 	 push @ops, $vol;
 	 &print_addr_ops($p1, @ops);
 	 printf "Set VOL reg to %02x\n", $vol;
-         #push @{$e}, ['patch_change', 0, $v, $patchmap[0]];
+	 $volreg = $vol;
 	 $p++;
       } else {
 	 # pointer would run off end of table, good luck...
 	 &print_addr_ops($p, @ops);
-	 print "???? UNKONWN OPCODE ????\n";
+	 print "???? UNKNOWN OPCODE ????\n";
 	 last;  # better just give up here
       }
     } else {
@@ -240,10 +275,9 @@ sub parse_track {
       printf "Direct freq %03x vol %d\n", $hi * 256 + $lo, $vol;
       $p++;
     }
-    #$done = $done || grep {$p = $_ && $p != $addr} @track_offsets;
-    last if ++$loops >5000;  # just a failsafe
   }
   print "\n";
+  return $totaltime;
 }
 
 sub print_addr_ops {
