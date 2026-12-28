@@ -211,6 +211,7 @@ NOTE: {
     for (grep {@$_ && $_->[0] eq 'note'} map {@{$_ || []}} @e) {
       $_->[2] = $endtime - $_->[1] if $_->[1] + $_->[2] > $endtime;
     }
+    &slow_ending($cevents, \@e, $opus->ticks) if $cursong == 3;
 
     $ctrack->events_r(MIDI::Score::score_r_to_events_r($cevents));
     for ($v = 0; $v < 4; $v++) {
@@ -226,6 +227,27 @@ NOTE: {
 print STDERR "\n";
 
 #the end
+
+# Castle Complete slows down by note lengths: three eighths of 12 frames instead of 8, then a
+# chord of 64.  Write plain eighths and a chord that fills its bar, and put that into the tempo
+sub slow_ending {
+  my ($cevents, $e, $quarter) = @_;
+  my ($slow, $chord) = (264, 300);  # frames
+  my $newchord = $slow + 3 * 8;
+  my $warp = sub { my ($t) = @_;
+                   return $t <= $slow ? $t
+                     : $t <= $chord ? $slow + ($t - $slow) * 8 / 12
+                     : $newchord + ($t - $chord) * 48 / 64;
+                 };
+  foreach (grep {$_->[0] eq 'note'} map {@{$_ || []}} @$e) {
+    my $end = &$warp($_->[1] + $_->[2]);
+    $_->[1] = &$warp($_->[1]);
+    $_->[2] = $end - $_->[1];
+  }
+  push @$cevents, ['text_event', $slow, 'ritardando'],
+    ['set_tempo', $slow, int(1_000_000 * $quarter / 60 * 12 / 8)],
+    ['set_tempo', $newchord, int(1_000_000 * $quarter / 60 * 64 / 48)];
+}
 
 sub do_voice_txt {
   my ($sq2addr, $sq1addr, $triaddr, $noiseaddr, $vnext) = @_;
