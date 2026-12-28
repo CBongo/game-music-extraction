@@ -108,7 +108,9 @@ for ($cursong = 0; $cursong < @songoffs; $cursong++) {
     # with tick = 1/60 sec, so tempo is 1M/60 * N
     push @{$cevents}, ['set_tempo', 0,
     	 int(1_000_000 * $quarter / 60)];
-    push @{$cevents}, ['time_signature', 0, 3, 2, 24, 8] if $cursong == 9;  # a waltz
+    push @{$cevents}, ['time_signature', 0, 6, 3, 36, 8] if $cursong == 3;
+    # a waltz: the bass has a pattern of 3 quarters, the drums one of two bars
+    push @{$cevents}, ['time_signature', 0, 3, 2, 24, 8] if $cursong == 9;
     # shorthand array to access track events
     @e = ();
   }

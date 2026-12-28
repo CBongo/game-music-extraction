@@ -50,11 +50,6 @@ Paths below that are gitignored exist only on the owner's machine.
   - Is "Inside the Trees" right for `96`?
   - `be` is written in 6/8 with a snare on the second beat. Does that fit?
 
-- [ ] **Super Mario Bros.: are the quarter notes the right length?** (`gme-cq9.13`, asked 2026-12-28; ~5 minutes.) The sound is checked; this is
-  only about how it is written. The files are in `nes/smb/mid/` (gitignored). "Water World" is now a 3/4 waltz at 225 bpm.
-  - `0b-Castle` is at 180 with 16th notes, `0e-Star` at 150 with 8ths, `03-Castle Complete` at 225 with 8ths, `10-Main Theme` at 200 with 8ths
-    (unchanged). Say which should be half or twice as fast on paper.
-
 - [ ] **Do the Bionic Commando files sound right?** (`gme-cq9.12`, asked 2026-12-28; ~5 minutes.) They are in `nes/bionic/mid/` (gitignored).
   Notes and timing are checked; the drum sounds are my reading. Only say if something is plainly wrong.
   - `03-Area 1,3,4,7`: one noise all through, written as a marching snare drum. `0f-Credits`: hi-hat, snare and falling tom fills.
@@ -251,6 +246,7 @@ Tell an agent when that happens, or when a maintainer comments.
 
 | question | answer | bead |
 |---|---|---|
+| Are the quarter notes of Super Mario Bros. the right length? | 2026-12-28: yes. "Castle Complete" is in 6/8. "Water World" could be 3/4 or 6/8: it feels like a waltz, but the notes line up in 6. It stays in 3/4, because the bass repeats every 3 quarters; the 6 is the drums' two-bar pattern. | `gme-cq9.13` |
 | What instruments are the unnamed SNES Gradius III samples? | 2026-12-28: `03` synth brass, `07` an electric piano with filtering, `0C` viola (its start is more like a percussive synth), `0E` synth bass, `10` harmonica, `11` a pad (could be a square lead, but it is arpeggiated in the background), `12` clavinet ("buzzy synth"), `04` stays a choir. `06` has no answer; only 81 notes use it. | `gme-cq9.8` |
 | Which PlayStation songs come next for naming instruments? | 2026-12-27: the ones that cover the widest range of unknown instruments. `tools/psx_instrument_page.py --next` chooses them. | `gme-9rr.10` |
 | Are Chrono Trigger samples `14` and `37` a piano and an electric piano? | 2026-12-27: yes. `14` has the resonance of low grand piano notes, though its higher notes come closer to a plucked electric bass. `37` works better as an electric piano than as a guitar. | `gme-0r4.12` |
