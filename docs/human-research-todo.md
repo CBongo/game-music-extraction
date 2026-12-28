@@ -83,11 +83,6 @@ Paths below that are gitignored exist only on the owner's machine.
   - **Why it matters:** the games don't name their samples, and automatic guessing was wrong most of the time
     (`docs/akao-psx-instruments.md`). Named voices get the right sound and a name in the score.
 
-- [ ] **Which is right for two Chrono Trigger samples?** (`gme-0r4.12` P3, asked 2026-12-27; ~3 minutes.) Your labels and the community sheet disagree. Both
-  versions are in `akao/mid/review/2026-12-27-ct/` (gitignored); compare them with the game. The extractor has the sheet's for now.
-  - `14` in "Kingdom Trial": a low piano (sheet) or a synth bass (you)? It only plays notes from E flat 1 to D2, also in "Undersea Palace" and "Zeal Palace".
-  - `37` in "Robo's Theme": an electric piano (sheet) or a nylon guitar (you)? Also in "Tyran Castle" and "At the Bottom of Night".
-
 - [ ] **Do these organs and guitars sound an octave too high in our files?** (`gme-0r4.9.3`, asked 2026-12-25; ~5 minutes for the first.)
   Compare the song in the game with its extracted MIDI. These samples measure an octave below the note we write (FF6 `1E`: two), but
   that can be a low organ pipe, or a guitar chord, sounding along with it. If one is too high, its `transpose` in `akao/*.yaml` goes down by 1.
@@ -212,6 +207,7 @@ Tell an agent when that happens, or when a maintainer comments.
 
 | question | answer | bead |
 |---|---|---|
+| Are Chrono Trigger samples `14` and `37` a piano and an electric piano? | 2026-12-27: yes. `14` has the resonance of low grand piano notes, though its higher notes come closer to a plucked electric bass. `37` works better as an electric piano than as a guitar. | `gme-0r4.12` |
 | Which kit is right in Chrono Cross "Fates - Gods of Destiny"? | 2026-12-27: both sound fine, and the details can't be told apart by ear in the full mix. The approved kit stays. | `gme-9rr.10` |
 | Which candidates in the eight-case listening batch are acceptable? | 2026-12-27: all 24 judged. The ranker's first choice was acceptable in 6 of 8 cases. Results in `docs/instrument-reviewed-calibration.md`. | `gme-0r4.7.1.2` |
 | What instruments are the unnamed Chrono Trigger samples? Is `13` a piano? | 2026-12-27: `13` is a piano. `28` bells, `30` a laughing voice, `36` side stick, `39` flowing water, `3B` a clock's tick (wood block), `3C` and `3D` cuica, `31` a short guiro. `29` and `2E` are sound effects and stay without a name. Where the sheet had a close name already (`11`, `22`, `23`, `33`, `35`), it was kept. | `gme-0r4.12` |
