@@ -4,8 +4,8 @@
 MAME runs the sound CPU, without video and sound and faster than real time. arcade/gradius3/g3_notelog.lua starts each song and logs the
 notes at the driver's own note routines. Then this matches the notes of each voice with the MIDI file, by their start. Times are in updates
 of the driver, one per tick of its 4 ms timer. When it is busy it misses ticks and the game plays slower than written, by 1% on average.
-Length means the time until the key is released, or until the next note or rest. Level is the velocity: for FM voices the difference from the voice's first
-note with the same patch, because the MIDI file sets the loudest note to a fixed velocity. Slides and the choice of drums aren't compared.
+Length means the time until the key is released, or until the next note or rest. Level is the velocity, next to the voice's other
+notes with the same patch, sample or drum, because the MIDI file sets the loudest note to a fixed velocity. Slides and the choice of drums aren't compared.
 Left out: drum sounds that are silent in the game, speech, and a loop that starts again in the last beat of the file, because an echo ends later.
 
 Usage: python tools/gradius3_driver_check.py MAME ROM_FOLDER MIDI_FOLDER [--songs 80 8a ...] [--jobs 8] [--show 5] [--logs FOLDER]
@@ -128,11 +128,13 @@ def compare(theirs: list, ours: list, end: float, pcm: bool) -> dict:
             alone.append((note, None))
     level, bases = [], {}
     for a, b in pairs:
-        if pcm:
-            different = abs(b[3] ** 2 / 127 - a[3]) > 2 + b[3] / 64
-        else:  # Loudness goes with the square of the velocity
-            what = a[5] if a[2] is not None else "drum"
-            loud, quiet = (40 * math.log10((b[3] + d) / 127) + 0.75 * a[3] for d in (0.6, -0.6))
+        if pcm and not a[3]:  # Silent
+            different = b[3] > 1
+        else:  # Loudness goes with the square of the velocity, which stops at 1 and 127
+            down = -20 * math.log10(a[3] / 127) if pcm else 0.75 * a[3]
+            loud = 40 * math.log10((b[3] + 0.6) / 127) + down if b[3] < 127 else 999
+            quiet = 40 * math.log10((b[3] - 0.6) / 127) + down if b[3] > 1 else -999
+            what = a[5] if pcm or a[2] is not None else a[5][:6]  # The sounds of an FM kit, "drum 1", have one base
             low, high = bases.get(what, (-999, 999))
             different = loud < low or quiet > high
             if not different:

@@ -62,6 +62,12 @@ $lowtom_step = 0xfcc;  # the lowest tom is the third one, played slower
 # table, from the period of the waveform.  -25 if not here
 %pcmkeys = (0x07fda => -37, 0x23c0f => -37);
 
+# how much softer than an FM patch without attenuation, in dB, measured with
+# tools/gradius3_levels.py.  for drums, next to the same drums in General MIDI
+$pcm_db = 8;
+$pcmdrum_db = 11;
+@fmdrum_db = (0, 12.5, 6.5);  # by kit
+
 if (@ARGV) {
   foreach (@ARGV) {
     $dosong[hex($_) - 0x80] = 1;
@@ -115,8 +121,10 @@ for ($song = 0, $numdone = 0; $song < @dosong; $song++) {
     [map {['set_tempo', &midi_time($_->[0]), int($tempo_factor / $_->[1])]} @tempos]));
   push @{$opus->tracks_r}, $ctrack;
 
-  # the driver's levels are attenuations.  the loudest FM note gets velocity 112
-  my ($loudest) = sort {$a <=> $b} map {$_->{db}} grep {defined $_->{db}} map {@{$_->{notes}}} @voices;
+  # levels are attenuations.  the loudest pitched note gets velocity 112, or less
+  # if a drum would need more than 127
+  my $over = 40 * log(127 / 112) / log(10);
+  my ($loudest) = sort {$a <=> $b} map {$_->{db} + ($_->{drum} ? $over : 0)} map {@{$_->{notes}}} @voices;
 
   for my $v (0..9) {
     my $channel = $v;
@@ -127,8 +135,8 @@ for ($song = 0, $numdone = 0; $song < @dosong; $song++) {
     foreach my $n (@{$voices[$v]{notes}}) {
       my $start = &midi_time($n->{start});
       my $len = &midi_time($n->{stop}) - $start || 1;
-      my $velocity = defined $n->{db} ? 112 * 10 ** (($loudest - $n->{db}) / 40) : 127 * sqrt($n->{volume} / 127);
-      $velocity = $velocity < 1 ? 1 : int($velocity + 0.5);
+      my $velocity = int(112 * 10 ** (($loudest - $n->{db}) / 40) + 0.5);
+      $velocity = $velocity < 1 ? 1 : $velocity > 127 ? 127 : $velocity;
       push @{$tracks[$n->{drum}]}, ['note', $start, $len, $n->{drum} ? 9 : $channel, $n->{key}, $velocity];
     }
     for my $drum (0, 1) {
@@ -209,10 +217,11 @@ sub read_voice {
           } else {
             $note{key} = $sum + (exists $pcmkeys{$sample} ? $pcmkeys{$sample} : -25);
           }
-          $note{volume} = $full > $lower ? $full - $lower : 0;
+          my $volume = $full > $lower ? $full - $lower : 0;
+          $note{db} = ($kit ? $pcmdrum_db : $pcm_db) + ($volume ? -20 * log($volume / 127) / log(10) : 99);
         } elsif ($kit) {
           $note{key} = $fmdrums{$kit << 4 | $num};
-          $note{db} = 0.75 * $lower;
+          $note{db} = 0.75 * $lower + $fmdrum_db[$kit];
         } else {
           $sum = $sum < 2 ? 0 : $sum - 2;
           $sum -= 12 while $sum >= 0x5e;

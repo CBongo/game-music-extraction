@@ -69,10 +69,14 @@ perl g3arcmus.pl 0x88 0x8c # extract specific songs by command number
 Plays songs with the real driver and logs its notes. `tools/gradius3_driver_check.py` uses it to check the MIDI files. All 75,446 notes match in start,
 length, pitch and level (2026-12-28). With `GME_G3_DATA` the driver plays any data you give it, to hear one patch or drum alone.
 
+The balance between FM voices, PCM voices and drums comes from `tools/gradius3_levels.py`, which plays every sound alone (`$pcm_db`, `$pcmdrum_db` and
+`@fmdrum_db` in `g3arcmus.pl`). It is the balance of MAME's emulation. The drum values are next to the same drums in General MIDI, which have their own
+loudness: a hihat is softer than a kick at the same velocity.
+
 The game plays 0.2 to 4% slower than the MIDI files, because the driver misses timer ticks when it is busy.
 
 `GME_G3_VOICES` mutes the other voices in a recording. `tools/gradius3_instrument_page.py` uses that for a page to name the instruments by ear, and
-measures each patch's octave: 29 of the 101 patches in use have a component an octave below the written pitch, 1 sounds an octave above, 5 have no clear pitch. Desert (`81`) is the owner's preferred song
+measures each patch's octave: 29 of the 101 patches in use have a component an octave below the written pitch, 1 sounds an octave above, 5 have no clear pitch. Sand Storm (`81`) is the owner's preferred song
 for testing scores.
 
 ### [g3arctxt.pl](g3arctxt.pl) — Text disassembler
