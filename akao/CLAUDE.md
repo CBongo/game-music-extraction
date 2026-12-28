@@ -100,7 +100,9 @@ The AKAO extractor uses a two-pass architecture:
   YAML file is the level written as *f*, because the games are mixed at different levels
 - **Slurs in scores**: `mark_slurs()` follows the driver's slur command (`slurred` on Pass 2 notes). Over 16 beats it writes "legato" instead.
   FF2, FF5 and SoM songs have no slurs. The roll isn't written: it only closes the gaps between notes
-- **Keys in scores**: estimated by `estimate_key()`; `key: "D major"` on a song in the YAML file replaces the estimate
+- **Keys in scores**: estimated by `estimate_key()`; `key: "D major"` on a song in the YAML file replaces the estimate. Where two keys
+  fit about equally, the tonic chord with more weight decides, unless C fits best. That choice is uncertain: on songs with a clear key it is right in 64%,
+  the first or most common bass note in about 60% (`gme-9rr.41`)
 - **Parts for players** (`--patch-based-tracks`): `arrange_parts()` gives each instrument as many parts as it has notes at the same time.
   An instrument is a sample of the game: two samples with the same `gm_patch` stay apart, in scores and MIDI files. Names hold the sample's number,
   not the song's slot (`instrument_name()`): "Flute 2 (17)". A PSX key split instrument has the numbers of its samples, "20-2B".

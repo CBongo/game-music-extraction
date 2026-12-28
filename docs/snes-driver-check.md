@@ -96,8 +96,10 @@ now follow it:
 - SoM tubular bells (`07`): three partials of about the same strength, 15.5, 24 and 30.5 semitones above the written note, so there is no clear pitch,
   and next to a General MIDI bell it can seem a fifth higher (the owner, in "Oracle"). The written notes are right: in "Star of Darkness", "Eternal
   Recurrance", "Monarch on the Shore" and "One of Them Is Hope", 75% to 100% of them agree with another voice.
-- Timpani, toms and other sounds without clear harmonics are left. CT `33` and FF5 `15` and `1A` gave no reading because they are three octaves (`1A`: two)
-  lower than written; they were set from the wave length of the sample (`gme-9rr.42`). FF5 `1A` is a chord of root and fifth, and the root is written.
+- Timpani, toms and other sounds without clear harmonics are left. CT `33` and FF5 `15` and `1A` sound three octaves (`1A`: two)
+  lower than written. FF5 `1A` is a chord of root and fifth: its wave repeats every three octaves, and the root is written.
+- SD3 `26` is a chord too, a major one. It has the root at the written pitch and an octave lower, about equally strong, so it was left (`gme-9rr.42`).
+- The tool ends with a list of the instruments without a clear pitch. Most are drums, voices and noises. FF5 `18` and `19` have no harmonic partials.
 
 The samples must come from SPC files made by `tools/snes_make_spc.py`. The game's loader keeps samples of the previous song, so a file
 saved while playing can hold them in another order than the traces have. The first measurement used such files; measured again with our

@@ -558,8 +558,11 @@ def parse_key(name: str) -> int:
 def estimate_key(parts: List[Part]) -> Optional[int]:
     """Estimate one key signature for the song from the pitched notes.
 
+    Of keys that fit about equally, mostly two a fifth apart, C is kept if it fits best. Otherwise the tonic chord with the
+    most weight decides. On songs with a clear key that is right in only about 64% of cases, but either key fits better than C.
+
     Returns:
-        Number of sharps (negative for flats), or None if no key clearly fits
+        Number of sharps (negative for flats), or None if no key fits
     """
     weights = [0] * 12
     for part in parts:
@@ -572,9 +575,16 @@ def estimate_key(parts: List[Part]) -> Optional[int]:
     # Pitch classes of the major scale with k sharps: fifths k-1 to k+5
     scores = sorted(((sum(weights[f * 7 % 12] for f in range(k - 1, k + 6)) / total, -abs(k), k)
                      for k in range(-5, 7)), reverse=True)
-    if scores[0][0] < 0.85 or scores[0][0] - scores[1][0] < 0.01:
+    best, _, key = scores[0]
+    if best < 0.85:
         return None
-    return scores[0][2]
+
+    def tonic_chord(sharps: int) -> int:
+        """Weight of the tonic chord, with the root counted twice, in major or the relative minor."""
+        minor, major, third, fifth = (weights[(sharps * 7 + step) % 12] for step in (9, 0, 4, 7))
+        return max(2 * major + third + fifth, 2 * minor + major + third)
+
+    return key and max((k for score, _, k in scores if best - score < 0.01), key=tonic_chord)
 
 
 def has_flat_sixth(parts: List[Part], key: int) -> bool:

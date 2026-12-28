@@ -260,7 +260,6 @@ songs:
     title: "00"
   - id: 0x01
     title: "Memories of Green"
-    key: "Db major"  # Best fit, but with too little lead for the estimate
   - id: 0x02
     title: "Wind Scene"
   - id: 0x03

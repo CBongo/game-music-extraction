@@ -108,20 +108,23 @@ def measure(item: tuple) -> tuple[float | None, int, float]:
     usual, agree = steps.most_common(1)[0]
     step = 2 ** (usual / 12) / PERIOD  # Sample points per step of 1/64 of the written note's cycle
     first = min(ATTACK * 32000, len(pcm) / 4) if loop is None else max(loop, min(ATTACK * 32000, len(pcm)))
-    signal = []
-    for i in range(WINDOW):
-        at = first + i * step
-        if at >= len(pcm) - 1:
-            if loop is None:
-                break
-            at = loop + (at - loop) % (len(pcm) - loop)
-        index = int(at)
-        after = pcm[index + 1] if index + 1 < len(pcm) else pcm[loop or 0]
-        signal.append(pcm[index] + (after - pcm[index]) * (at - index))
-    if len(signal) < PERIOD * 16 + 4:
-        return None, agree, 0
-    offset, odd = find_octave(signal)
-    return offset, agree, odd
+    for lower in (0, 24):  # find_octave() reaches just under three octaves down, so look again from two octaves lower
+        signal = []
+        for i in range(WINDOW):
+            at = first + i * step * 2 ** (lower / 12)
+            if at >= len(pcm) - 1:
+                if loop is None:
+                    break
+                at = loop + (at - loop) % (len(pcm) - loop)
+            index = int(at)
+            after = pcm[index + 1] if index + 1 < len(pcm) else pcm[loop or 0]
+            signal.append(pcm[index] + (after - pcm[index]) * (at - index))
+        if len(signal) < PERIOD * 16 + 4:
+            break
+        offset, odd = find_octave(signal)
+        if offset is not None:
+            return offset - lower, agree, odd
+    return None, agree, 0
 
 
 def main() -> None:
@@ -166,6 +169,9 @@ def main() -> None:
         name = patch.get("name") or (GM_INSTRUMENTS[patch["gm_patch"] & 127] if "gm_patch" in patch else "(no name yet)")
         print(f"  {program % LOW:02X}{'L' if program >= LOW else ' '} {patch.get('transpose', 0):+8} {-count:7} {agree:11.0%}"
               f"  {'    no' if offset is None else f'{offset:+6.1f}'}  {odd:4.0%} {low:3}-{high:<3} {name}")
+    unclear = sorted({f"{row[0] % LOW:02X}{'L' if row[0] >= LOW else ''}" for row in rows if row[3] is None})
+    if unclear:
+        print(f"WARNING: no clear pitch, check the octave by hand: {' '.join(unclear)}")
 
 
 if __name__ == "__main__":

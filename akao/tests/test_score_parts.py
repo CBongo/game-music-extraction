@@ -5,7 +5,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from musicxml_generator import build_measures, mark_staccato  # noqa: E402
+from musicxml_generator import build_measures, estimate_key, mark_staccato  # noqa: E402
 from score_parts import SHIFT, Part, ScoreNote, Span, align_strums, arrange_parts, choose_clefs, divide, drop_echoes, mark_instruments, two_voices  # noqa: E402
 
 
@@ -28,6 +28,16 @@ class ScorePartsTest(unittest.TestCase):
             self.assertEqual(len(lines), most)
             for line in lines:
                 self.assertTrue(all(a.end <= b.start for a, b in zip(line, line[1:])))
+
+    def test_key_of_a_song_that_fits_two(self):
+        def key(*pitches):
+            return estimate_key([Part('', [note(i * 96, i * 96 + 96, p) for i, p in enumerate(pitches)])])
+
+        shared = [62, 64, 66, 67, 69, 71]  # D major without its C sharp, G major without its C
+        self.assertEqual(key(*shared, 62, 66, 69), 2)
+        self.assertEqual(key(*shared, 67, 71, 62), 1)
+        self.assertEqual(key(60, 62, 64, 65, 67, 69, 65), 0)  # C fits as well as F
+        self.assertIsNone(key(*range(60, 72)))
 
     def test_player_keeps_to_a_voice(self):
         spans = [note(t, t + 48, 60 + t // 48 % 3 * 9, 0) for t in range(0, 960, 48)]
