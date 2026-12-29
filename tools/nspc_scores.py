@@ -47,6 +47,7 @@ def read_song(path: Path, ticks: int | None = None) -> tuple[dict, list, int, in
             events.append({"type": "note", "time": (note["start"] + shift) * scale, "duration": min(note["played"], full) * scale,
                            "written_duration": full * scale, "note": note["pitch"], "velocity": note["velocity"],
                            "levels": tuple(round(level) for level in note["levels"]), "slurred": False,
+                           "change": tuple((time + shift) * scale for time in note["change"]) if "change" in note else None,
                            "percussion": note["program"] is None, "program": note["program"],
                            # The extractors have no real pianos: program 0 is a sample without a name
                            "instrument": note["instrument"], "named": bool(note["program"])})
