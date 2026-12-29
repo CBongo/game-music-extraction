@@ -6,6 +6,7 @@ root. Paths come from arguments; the usage is at the top of each file.
 | Question | Tool |
 |---|---|
 | Which songs does a vgmtrans change affect? | `vgmtrans_compare.py` |
+| Which General MIDI instruments does an audio model suggest for unnamed samples, and how good is it? | `instrument_models.py` |
 | Do our note lengths and vgmtrans's agree? | `vgmtrans_compare.py lengths` |
 | Do our levels, pans and tempos and vgmtrans's agree? | `vgmtrans_compare.py controls` |
 | Does vgmtrans end the notes of an SPC file when the game's driver does (any SNES game)? | `spc_release_check.py` |

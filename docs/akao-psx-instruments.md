@@ -66,7 +66,8 @@ Its rules only speak up for clear cases. `--check` compares them with the drum k
 Shakers are the least certain. They are written as maracas (70), because General MIDI has no plain shaker. In Chrono Cross most of them are on
 keys 84-92, which General MIDI doesn't define. Not named: snares, cymbals, open hi-hats, hand drums, and two very short ticks on key 40 (songs `0F`, `22`, `26`, `3C`).
 
-Tried on 2026-12-25 and rejected, because wrong names are worse than none:
+Tried on 2026-12-25 and rejected, because wrong names are worse than none. A smaller CLAP model does much better, though not well
+enough to name samples without a listener (`docs/instrument-models.md`):
 
 | Method | Test | Result |
 |---|---|---|
