@@ -52,8 +52,9 @@ printf "Reserved:" . (" %02X" x 5) . "\n\n", unpack "C5", $reserved;
 read NSF, $buf, 16380;
 close NSF;
 
+# by ear, the lower tom of Powerup sounds like the one in Airman
 extract(data => $buf, songs => 0x8a50, durations => 0x8975, titles => \@songtitles,
-        melodic => {0x17 => 1}, noise => \&noise_drum);
+        melodic => {0x17 => {60 => 72, 76 => 76}}, noise => \&noise_drum);
 
 # GM drum for a noise note.  Each song has a high noise that fades at once and a lower one on beats 2 and 4
 sub noise_drum {

@@ -59,10 +59,6 @@ Paths below that are gitignored exist only on the owner's machine.
   `nes/megaman/mid/` (gitignored), with names like `05-Cutman.mid`. Try "Cutman", "Fireman" and "Gutsman"; only say if something is plainly wrong.
   - Songs `00`, `03`, `04`, `0b` and `0d` have no title. What are they? `0e` is named "Credits", but an older file called it "dr wily final boss bgm".
 
-- [ ] **Are the corrected Mega Man 2 drums right now?** (`gme-cq9.10`, asked 2026-12-28; ~3 minutes.) In `nes/megaman2/mid/` (gitignored): `17-Powerup` has
-  a melodic tom at two pitches, and `04-Airman` a high-mid tom where the snare was. Only say if something is plainly wrong.
-  - `14-Credits`: the drum on beats 1, 3 and 3 1/2 is the same sound as in "Powerup", so it is a low tom now, no longer a bass drum. Does that fit?
-
 - [ ] **Do the drums of these Chrono Cross songs sound right?** (`gme-9rr.46`, asked 2026-12-27; ~5 minutes.) Four MIDI files are in
   `akao/mid/review/2026-12-27-cc-drums/` (gitignored): "Time's Grasslands - Home World", "Gale", "Predicament" and "Zelbess". Bass drums, toms,
   closed hi-hats and shakers are named by measurement now, in 27 songs. The snares, cymbals and hand drums are not, so they can still be wrong.
@@ -246,7 +242,7 @@ Tell an agent when that happens, or when a maintainer comments.
 
 | question | answer | bead |
 |---|---|---|
-| Do the new Mega Man 2 drums sound right? | 2026-12-28: "Flashman" is fine. The "snare" of "Airman" sounds like a high or high-mid tom, and "Powerup" is mainly a melodic tom, not a bass drum. Both changed, with a rule for all songs of this driver (`docs/nes-driver-check.md`). | `gme-cq9.10` |
+| Do the new Mega Man 2 drums sound right? | 2026-12-28: "Flashman" is fine. The "snare" of "Airman" sounds like a high or high-mid tom, and "Powerup" is mainly a melodic tom, not a bass drum. Both changed, with a rule for all songs of this driver (`docs/nes-driver-check.md`). Second round: both toms were still too low, and are higher now. The high tom with snare in "Powerup" is reasonable, and a floor tom is fine in "Credits", though it works as a bass drum. | `gme-cq9.10` |
 | Are the quarter notes of Super Mario Bros. the right length? | 2026-12-28: yes. "Castle Complete" is in 6/8. "Water World" could be 3/4 or 6/8: it feels like a waltz, but the notes line up in 6. It stays in 3/4, because the bass repeats every 3 quarters; the 6 is the drums' two-bar pattern. | `gme-cq9.13` |
 | What instruments are the unnamed SNES Gradius III samples? | 2026-12-28: `03` synth brass, `07` an electric piano with filtering, `0C` viola (its start is more like a percussive synth), `0E` synth bass, `10` harmonica, `11` a pad (could be a square lead, but it is arpeggiated in the background), `12` clavinet ("buzzy synth"), `04` stays a choir. `06` has no answer; only 81 notes use it. | `gme-cq9.8` |
 | Which PlayStation songs come next for naming instruments? | 2026-12-27: the ones that cover the widest range of unknown instruments. `tools/psx_instrument_page.py --next` chooses them. | `gme-9rr.10` |

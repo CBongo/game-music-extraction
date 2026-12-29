@@ -11,10 +11,10 @@ our @EXPORT = ('extract');
 our ($buf, @songptrs, @durtbl, @dotdurtbl, $cursong, $v, $opcount);
 
 # extract(data => 16 KB at $8000, songs => address of the song table, durations => address of the table of note lengths,
-#         titles => [title of each song, undef to skip it], melodic => {song number => 1}, noise => \&function)
+#         titles => [title of each song, undef to skip it], melodic => {song number => {key => key}}, noise => \&function)
 # noise gives the GM drum for the period, volume (low 5 bits of the register) and two fade operands of a noise note.
 # Triangle notes whose period grows by 14 or more per frame are toms.  In the songs in melodic they are the tune,
-# and get General MIDI's melodic tom at the key where they start.
+# and get General MIDI's melodic tom.  That sounds lower than its key, so melodic gives the key for each start.
 sub extract {
   my (%game) = @_;
   $buf = $game{data};
@@ -171,7 +171,8 @@ NOTE: {
         	       ($channel, $notenum) = (9, $game{noise}->($cmd & 0xf, $volume[$v], @{$fade[$v]}));
         	     } elsif ($v == 2 && $slide[$v] >= 14) {
         	       $track = 4;
-        	       ($channel, $notenum) = (9, &tom($notenum)) unless $game{melodic}{$cursong};
+        	       my $keys = $game{melodic}{$cursong};
+        	       ($channel, $notenum) = $keys ? ($v, $keys->{$notenum}) : (9, &tom($notenum));
         	     }
         	     $last[$v] = ['note', $totaltime, $len, $channel, $notenum, $velocity];
         	     push @{$e[$track]}, $last[$v];
@@ -222,10 +223,11 @@ NOTE: {
   print STDERR "\n";
 }
 
-# GM tom for the key at which a falling triangle note starts.  Bb4 in Airman is a high or high-mid tom by ear
+# GM tom for the key at which a falling triangle note starts.  By ear, Bb4 in Airman
+# is a high tom, and C4 in Credits a floor tom
 sub tom {
   my ($key) = @_;
-  return $key >= 72 ? 50 : $key >= 69 ? 48 : $key >= 66 ? 47 : $key >= 62 ? 45 : $key >= 57 ? 43 : 41;
+  return $key >= 69 ? 50 : $key >= 66 ? 48 : $key >= 64 ? 47 : $key >= 62 ? 45 : $key >= 57 ? 43 : 41;
 }
 
 sub do_voice_txt {

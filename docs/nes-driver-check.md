@@ -29,10 +29,12 @@ sound code. An NSF must take the game's own song numbers
 
 - **Falling triangle notes:** command `01` changes the period every frame. From +14 per frame, the triangle makes a tom, on a track of its own, "Toms". Often a noise plays
   at the same time, and the two are one sound. The triangle is always at full level, so the noise's level decides: at 10 to 15 of 15 it is a snare drum, and the tom is
-  left out; at 9 or less it is a tom, and the snare is left out. By the owner's ear (2026-12-28), "Airman" (noise at 6 to 8) has a high or high-mid tom on
-  beats 2 and 4, and "Flashman" (14) a snare. The note names of the toms are set by that Bb4 in "Airman".
-- **No bass drum:** the falling middle C of "Powerup", "Intro 2" and "Credits" was written as one because of its rhythm. The owner hears "Powerup" as a melodic tom, so it
-  has General MIDI's Melodic Tom at the pitches C4 and E5, with the snare. In the other two songs the same sound is a low tom now.
+  left out; at 9 or less it is a tom, and the snare is left out. By the owner's ear (2026-12-28), "Airman" (noise at 6 to 8) has a high tom on
+  beats 2 and 4, and "Flashman" (14) a snare. That Bb4 in "Airman" and C4 in "Credits" (a floor tom) set the names of the others.
+- **No bass drum:** the falling middle C of "Powerup", "Intro 2" and "Credits" was written as one because of its rhythm. In "Credits" it works as one, but the owner is fine
+  with a floor tom. "Powerup" is mainly a melodic tom.
+- **General MIDI toms sound low:** measured in our SoundFont, Melodic Tom gives 142 Hz at key 60, 190 at 72 and 213 at 76, and the drum kit's High Tom 190. The game's toms fall
+  from 261 Hz to 163 in 8 frames (C4), 466 to 225 (Bb4) or 659 to 262 (E5). So "Powerup" has key 72 for its C4, the pitch of the High Tom in "Airman"; its E5 stays at 76.
 - **Noise:** nearly every song has a high noise that fades within 4 frames (closed hi-hat; open if it takes more than 8) and a lower one, mostly on beats 2 and 4 (snare).
 - **Volume:** the velocity follows the level of command `03`, amplitude 1 to 15. If its bit 4 is clear, the sound chip fades the note itself from full volume:
   "Metalman" has its drums at level 0, and they are loud. Fades within a note (command `07`) and slides of the squares aren't in the MIDI files.
