@@ -110,6 +110,8 @@ Paths below that are gitignored exist only on the owner's machine.
   - `instruments_chrono_cross_2.html`: 68 clips from "The Brink of Death", "Home Termina", "Time of the Dreamwatch" and "Shadow Forest"; 27 are drums, which can wait
   - Each sound has one note, its voice alone and the passage with the band, as on the Chrono Trigger page. The first song teaches the most, and what you have
     named already is left out. Save with the button at the top, in the same folder.
+  - New on 2026-12-29: "Suggestions" under each sound holds five guesses by an audio model; clicking one selects it. Listen first, then open them:
+    the right name was among the five for 15 of 23 PlayStation samples (`docs/instrument-models.md`), and none of them may be right.
   - **Why it matters:** the games don't name their samples, and automatic guessing was wrong most of the time
     (`docs/akao-psx-instruments.md`). Named voices get the right sound and a name in the score.
 
