@@ -164,6 +164,10 @@ Paths below that are gitignored exist only on the owner's machine.
   sequences have no title. They are 35 different pieces: the PSF rip lists 16 sequences as "Unknown" and lacks the rest. Play the files in `akao/mid/review/vs/` (gitignored, piano
   sounds) and name the ones you recognize. Low priority: only the file names depend on it.
 
+- [ ] **Do the two Pac-Man songs sound right?** (`gme-cq9.19`, asked 2026-12-28; ~2 minutes.) `arcade/pacman/mid/` (gitignored). Notes and times match the game. The
+  instruments are my choice from the waveforms: ocarina for the nearly pure tone of the opening tune, drawbar organ for the melody of the intermission, synth bass.
+  The game is tuned half a semitone sharp: the opening tune is written in C, and the MIDI files bend it up. C sharp would fit as well.
+
 - [ ] **Are these SNES metres right?** (`gme-9rr.4` P2, asked 2026-12-25, shortened 2026-12-28.) SNES song data has no time signatures. These are
   estimates (`docs/metre-estimate.md`), which can't tell 3/4 from 6/8. The first two groups are in the scores already.
   - **New, and unusual:** FF4 Lunar Cave (5/4), FF6 Another World of Beasts (7/8, or 7/4?)
