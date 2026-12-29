@@ -26,6 +26,7 @@ root. Paths come from arguments; the usage is at the top of each file.
 | The same for Pac-Man arcade (Z80, run in MAME)? | `pacman_driver_check.py` |
 | The same for Adventure Construction Set, Racing Destruction Set and Sidplayer songs on the C64? | `c64_driver_check.py` |
 | Do the slides of converted Sidplayer songs follow the player's? | `sidplayer_slides_check.py` |
+| Do the Apple II Adventure Construction Set MIDI files match the Mockingboard and speaker drivers? | `acs_apple_driver_check.py` |
 | How loud are the patches, samples and drums of Gradius III arcade next to each other? | `gradius3_levels.py` |
 | Which SNES sample plays the part of an arcade patch in Gradius III, and which songs are the same? | `gradius3_ports.py` |
 | Which metre and pickup does a song have, if its data doesn't say? See `docs/metre-estimate.md` | `metre_estimate.py` |

@@ -34,23 +34,30 @@
 #   00 01 xx 10      NOISE ON voice x            00 10 xx 10    NOISE OFF voice x
 #   00 11 xx 10      TONE OFF voice x            00 cccc 01 v   COUNTER c = v
 #   01 nnnn 11       WAIT n ticks                07             RESETVOICES (silence)
-#   0F               END                         03             if counter 3: sound, then END
+#   0F               END                         03             if counter 3: sound notes set since the last event, END
 #   0B c lo hi       LOOP: decrement counter c, jump to hi:lo if not 0
 #
 # How it is timed. The driver writes the sound-chip registers once at the start of each event,
 # then waits L ticks. Each tick also counts down each voice's gate (L, or 16 when held), and a
 # voice whose gate runs out goes quiet at the next event start. This program runs the same
-# model. A tick is tempo * 1284 + 75 cycles on the Mockingboard (tempo table at $79E8) and
-# tempo * 17991 cycles for a speaker rest (table $7A81); speaker notes run within ~7% of that.
+# model. A tick is tempo * 1284 cycles on the Mockingboard (tempo table at $79E8), and
+# writing the registers takes 2400 more per event. On the speaker a tick of rest is tempo *
+# 17991 cycles (table $7A81), but a note lasts a number of clicks that the driver works out from
+# its pitch, mostly 6 to 16% less than that. Both add 37 cycles per tick for each unit of the
+# tempo number, where tempo 0 counts as 256. Notes stay on an even grid here, and the tempo of
+# each section makes it as long as in the game. tools/acs_apple_driver_check.py compares the
+# result with the running driver.
 # One tick is a MIDI sixteenth (12 of 48 ticks per quarter), as in the C64 tool.
 #
 # Pitch comes from the driver's own period table. The speaker plays one voice by toggling
 # $C030, and this models its three timing loops ($79B0, $79CB, $79E3): note n is MIDI n+12,
-# as in the C64 tool. For the Mockingboard the textbook AY-3-8910 rate, 1022727 / (16 * period)
+# as in the C64 tool. For the Mockingboard the textbook AY-3-8910 rate, 1020484 / (16 * period)
 # Hz, puts note n at MIDI n+23, but an ear check in AppleWin (owner, 2026-12-13) heard Endless
 # Fantasy open on E4 (329 Hz), not E5, and the speaker build end on G#4 (415 Hz) as modelled.
 # So the Mockingboard plays one octave below that formula, note n as MIDI n+11, a semitone
 # under the speaker. Why the octave is unexplained; $MB_OCTAVE below carries the correction.
+# MAME plays it at the formula's pitch, E5 (657 Hz, measured 2026-12-28), so this is an open
+# question. It only matters with -a: the default is the C64's key either way.
 # The C64 version is canonical (owner, 2026-12-13: it opens Endless Fantasy on F4, 349 Hz, as
 # the speaker build does), so by default the Mockingboard output is raised that semitone
 # ($MB_CANON) to the canonical key; -a keeps the flat pitch the Mockingboard really plays.
@@ -67,7 +74,7 @@ use Getopt::Std;
 use File::Path qw(make_path);
 use MIDI;
 
-my $CLK = 1022727;
+my $CLK = 1020484;     # on average: every 65th cycle is longer
 my $MB_OCTAVE = -12;   # measured: see the pitch note above
 my $MB_CANON = 1;      # the Mockingboard table sits a semitone under the canonical C64 key
 my @TITLES = ('Skitter Down', 'Woop Woop', 'Blastoff', 'Blip', 'Razz',
@@ -106,6 +113,8 @@ my $songtab = find_addr($interp, qr/\x0a\xaa\xbd(..)\x85\xe2/s, 'start-song rout
 my $pertab  = find_addr($interp, qr/\x0a\xa8\xb9(..)\x9d\x95\x06/s, 'note period lookup');
 my $slidetab = find_addr($interp, qr/\x0a\xa8\xb9(..)\x9d\x8f\x06/s, 'slide step lookup');
 my $tempotab = find_addr($interp, qr/\xaa\xbd(..)\x8d\x82\x06/s, 'tempo lookup');
+# clicks per tick for each period, speaker only
+my $clicktab = $device eq 'speaker' ? find_addr(substr($mem, 0x7900, 0x200), qr/\xa2\x10\xbd(..)\x8d\xa0\x06/s, 'click table') : 0;
 my $masktab = find_addr($interp, qr/\x6a\x90\x14\xbd(..)\x0d\x9c\x06/s, 'tone-off mask');
 printf STDERR "%s driver: songs \$%04X, periods \$%04X, tempo \$%04X\n",
   $device, $songtab, $pertab, $tempotab;
@@ -171,10 +180,27 @@ sub pitch {
   return 69 + 12 * log($f / 440) / log(2);
 }
 
-sub tick_us {
-  my ($t) = @_;
-  my $cyc = $device eq 'mockingboard' ? 1284 * $t + 75 : 17991 * $t;
-  return $cyc / $CLK * 1e6;
+# Cycles the driver takes for an event of $len ticks, with its sound (speaker: of period $p, or
+# undef for a rest). $number is the tempo number.
+sub event_cycles {
+  my ($number, $len, $p) = @_;
+  my $tempo = rb($tempotab + $number);
+  my $extra = $len * (173 + 37 * ($number || 256));   # counting down the gates and the playing time
+  return $extra + $len * 1284 * $tempo + 2400 if $device eq 'mockingboard';
+  return $extra + $len * 17991 * $tempo unless $p;
+  my ($a, $k, $shift) = $p < 0x100 ? ($p, 5, 2) : $p < 0x400 ? (($p - 3) >> 2, 20, 4) : (($p - 15) >> 4, 80, 6);
+  $a &= 0xFF;
+  my $n = rb($clicktab + ($a >> 2 > 16 ? $a >> 2 : 16));
+  for my $times ($tempo, $len) {
+    my $one = $n;
+    for (2 .. $times) {
+      $n += $one;
+      if ($n > 0xFFFF) { $n = ($n & 0xFFFF) >> 2; last }   # the driver gives up here
+    }
+  }
+  $n >>= $shift;
+  $n++ unless $n & 0xFF;
+  return $n * ($k * ($a || 256) + 10) + $extra + 700;
 }
 
 sub convert {
@@ -199,7 +225,8 @@ sub convert {
   my @score = map { [['track_name', 0, "Voice $_"],
                      ['control_change', 0, $_, 101, 0], ['control_change', 0, $_, 100, 0],
                      ['control_change', 0, $_, 6, 12], ['control_change', 0, $_, 38, 0]] } 0 .. 2;
-  my @cscore = (['set_tempo', 0, int(4 * tick_us(rb($tempotab + 5)))]);
+  my $tempo = 5;
+  my @sections = ([0, 0, 0]);   # start, ticks and cycles for each tempo
   my ($t, $notes, $skipped) = (0, 0, 0);
   my %seen;
 
@@ -246,13 +273,17 @@ sub convert {
       }
     }
     @retrig = (0, 0, 0);
+    my $mixed = $mixer;
     for (1 .. $ev) {
       for my $v (0 .. 2) {
         $gate[$v] = ($gate[$v] - 1) & 0xFF;
         $mixer |= rb($masktab + $v) if $gate[$v] & 0x80;
       }
     }
+    $sections[-1][1] += $ev;
+    $sections[-1][2] += event_cycles($tempo, $ev, $mixed & 1 ? undef : $per[0]);
     $t += $ev * 12;
+    $len = 0;
   };
 
   my $reset = sub {
@@ -292,7 +323,8 @@ sub convert {
       else { die sprintf "song %02X: unknown voice op \$%02X at \$%04X\n", $song, $b, $pc }
     } elsif (($b & 3) == 0) {
       if ($b == 0x10) {
-        push @cscore, ['set_tempo', $t, int(4 * tick_us(rb($tempotab + $op1)))];
+        $tempo = $op1;
+        push @sections, [$t, 0, 0];
         $pc += 2;
       } elsif ($b == 0x08 || $b == 0x04) {
         $pc += 2;
@@ -319,7 +351,7 @@ sub convert {
       last;
     } elsif ($b == 0x03) {
       $pc++;
-      if ($ctr{3}) { $event->($len); last }
+      if ($ctr{3}) { $event->($len) if $len; last }   # sounds notes that no event has played yet
     } elsif ($b == 0x0B) {
       my $c = $op1;
       $ctr{$c} = (($ctr{$c} // 0) - 1) & 0xFF;
@@ -328,6 +360,7 @@ sub convert {
   }
   $off->($_) for 0 .. 2;
 
+  my @cscore = map { ['set_tempo', $_->[0], int(4e6 * $_->[2] / $_->[1] / $CLK)] } grep { $_->[1] } @sections;
   my $opus = MIDI::Opus->new({format => 1, ticks => 48});
   push @{$opus->tracks_r}, MIDI::Track->new({events_r => scalar MIDI::Score::score_r_to_events_r(\@cscore)});
   for my $v (0 .. $voices - 1) {
