@@ -72,6 +72,7 @@ The AKAO extractor uses a two-pass architecture:
   `written_duration` (full length, used for notation)
 - **Note velocity**: the loudest level (on PSX expression x track volume) reached while the note sounds, ties
   included, because many notes start silent and fade in. On PSX, Pass 2 leaves out notes still at 0, which are never heard
+- **Fades (PSX)**: a fade takes its first step on the tick of its command. A new expression or pan ends it; a new track volume doesn't
 - **FF7 drums**: each of the 12 drums sets the voice's expression and pan, which stay until the next command
 - **Pan (SNES)**: `pan_range: 255` in the YAML file if the driver uses all 8 bits (0x80 = center), otherwise 7 bits.
   In CT each drum of the percussion table also sets the voice's pan, and its note replaces the voice's note and octave.

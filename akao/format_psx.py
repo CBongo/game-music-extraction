@@ -409,16 +409,29 @@ class AKAOBase(SequenceFormat):
         explicit_length = False  # Of the last note or tie: not from the duration table
         expression = FadingLevel(self.default_velocity / 127.0)
         track_volume = FadingLevel(state.master_volume)
+        pan = FadingLevel(float(state.current_pan))
+
+        def set_pan(value: float, time: int) -> None:
+            if int(value) != state.current_pan:
+                state.current_pan = int(value)
+                state.midi_events.append(self._make_controller_event(time, 10, state.current_pan))
 
         def advance(ticks: int, note: Optional[Dict] = None) -> None:
             """Let time pass. A sounding note gets the loudest level it reaches as its velocity,
-            because many notes start silent and fade in."""
+            because many notes start silent and fade in.
+
+            In each tick the drivers run a voice's commands and then its fades, so a fade takes its first step on the tick of
+            its command (FF7 8002E478, FF8 800151C4, FF9 800579B4, CC 8004C154, VS 80013ECC)."""
             assert state.render_strategy is not None, "render_strategy must be initialized"
-            levels = [self._midi_level(state, expression.value, track_volume.value)]
             fading = min(ticks, max(expression.ticks, track_volume.ticks))
-            expression.advance(ticks)
-            track_volume.advance(ticks)
-            levels.append(self._midi_level(state, expression.value, track_volume.value))
+            levels = []
+            for count in (min(ticks, 1), max(ticks - 1, 0)):
+                expression.advance(count)
+                track_volume.advance(count)
+                levels.append(self._midi_level(state, expression.value, track_volume.value))
+            for tick in range(min(ticks, pan.ticks)):
+                pan.advance(1)
+                set_pan(pan.value, state.total_time + tick * state.tick_scale)
             if note:
                 note['velocity'] = max(note['velocity'], state.render_strategy.get_note_velocity(state, max(levels)))
                 follow_level(note, *levels, state.total_time, state.total_time + fading * state.tick_scale)
@@ -476,10 +489,8 @@ class AKAOBase(SequenceFormat):
                     key = (state.octave if self.DRUM_OCTAVE is None else self.DRUM_OCTAVE) * 12 + note_num
                     if state.drums:
                         # The voice keeps these levels until something else sets them (FF7 800312DC)
-                        expression.value, pan = state.drums[note_num]
-                        if pan != state.current_pan:
-                            state.current_pan = pan
-                            state.midi_events.append(self._make_controller_event(state.total_time, 10, pan))
+                        expression.value, pan.value = state.drums[note_num]
+                        set_pan(pan.value, state.total_time)
                 else:
                     key = state.octave * 12 + note_num + state.transpose_notes
                 key = max(0, min(127, key))
@@ -628,16 +639,12 @@ class AKAOBase(SequenceFormat):
             elif event.type == IREventType.PAN:
                 # Update current pan value
                 assert event.value is not None, "PAN event must have value"
-                state.current_pan = int(event.value)
+                value = int(event.value)
                 if double_pan is not None and event.offset < shared_offset:
-                    state.current_pan = int(event.value + double_pan) // 2
-                # Generate immediate MIDI CC 10 pan event
-                state.midi_events.append({
-                    'type': 'controller',
-                    'time': state.total_time,
-                    'controller': 10,  # Pan CC
-                    'value': state.current_pan
-                })
+                    value = int(event.value + double_pan) // 2
+                pan = FadingLevel(float(value))  # Ends any fade
+                state.current_pan = value
+                state.midi_events.append(self._make_controller_event(state.total_time, 10, value))
                 state.i += 1
 
             elif event.type == IREventType.VOLUME_FADE:
@@ -656,21 +663,8 @@ class AKAOBase(SequenceFormat):
                 state.i += 1
 
             elif event.type == IREventType.PAN_FADE:
-                # Pan fade - generate CC 10 events at 2-tick intervals
                 assert event.duration is not None and event.value is not None, "PAN_FADE must have duration and value"
-                fade_duration = event.duration * state.tick_scale  # Convert to MIDI ticks
-                target_pan = event.value
-                start_pan = state.current_pan
-
-                # Generate interpolated pan events
-                fade_events = self._generate_fade_events(
-                    'controller', start_pan, target_pan, fade_duration,
-                    state.total_time, 10  # CC 10 = pan
-                )
-                state.midi_events.extend(fade_events)
-
-                # Update current pan to target
-                state.current_pan = int(target_pan)
+                pan.fade(event.value, event.duration)
                 state.i += 1
 
             elif event.type == IREventType.SLUR_ON:

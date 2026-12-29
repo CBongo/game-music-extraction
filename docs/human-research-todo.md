@@ -234,6 +234,12 @@ holds the master copy, so ask an agent for changes, or edit it there. Tell an ag
   1. `python -I tools/upstream-draft.py gme-8lo.6.2.10`
   2. Paste into [akao-fixed-length-off](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-fixed-length-off?expand=1).
 
+- [ ] **Open a pull request to vgmtrans that stops fades in time** (`gme-8lo.6.2.11` P2, asked 2026-12-29; ~2 minutes.) Volume and pan are wrong for a
+  while in 34 songs, 16 of them from FF7, because an old fade runs on. Wait until [988](https://github.com/vgmtrans/vgmtrans/pull/988) is merged:
+  this one builds on it.
+  1. `python -I tools/upstream-draft.py gme-8lo.6.2.11`
+  2. Paste into [akao-end-fades](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-end-fades?expand=1).
+
 Two more pull requests follow when earlier ones are merged: `gme-8lo.6.2.3` after
 [984](https://github.com/vgmtrans/vgmtrans/pull/984) and `gme-8lo.6.2.6` after [987](https://github.com/vgmtrans/vgmtrans/pull/987).
 Tell an agent when that happens, or when a maintainer comments.

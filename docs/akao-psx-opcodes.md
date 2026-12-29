@@ -132,6 +132,16 @@ Compared with vgmtrans over the 92 songs of disc 1, about 124,000 melodic notes 
 differences: vgmtrans reads `83` as a tie (18 notes in `25` and `54`), holds the last note of a slur 2 ticks too long, and stops at `F5`
 in `0A` when the file has no PSF album tag to tell it the driver version.
 
+## Fades
+
+In each tick, the drivers run a voice's commands and then its fades, so a fade takes its first step on the tick of its command
+(FF7 `8002E478`, FF8 `800151C4`, FF9 `800579B4`, CC `8004C154`, VS `80013ECC`). `A8` and `AA` clear the fade's counter, which ends it.
+In FF8, a new fade starts from the value reached, and `A3` leaves its counter alone, so a volume fade carries on from the new value.
+
+GME started fades one tick late, and wrote pan fades to the end whatever came next (fixed 2026-12-29, `gme-9rr.54`). Levels, pans and
+tempos were then compared with vgmtrans's over 471 sequences of the five games (`tools/vgmtrans_compare.py controls`). Most of what still
+differs comes from the comparison (voices paired wrongly, or doubled voices that GME merges); only the cases with the most notes were looked at.
+
 ## Transpose in the SNES drivers
 
 Every SNES driver with a transpose command keeps a signed value per voice, clears it at the start of
@@ -164,6 +174,7 @@ and `gme-8lo.6.5`.
 | `CA` (repeat forever) is read as an ordinary jump | 28 Vagrant Story sequences export about 1,000,000 ticks |
 | `FE1F` stops the track; in Vagrant Story it ends the track only if the game has asked for that | 8 Vagrant Story sequences lose notes |
 | `DC 00` keeps the last fixed length instead of turning it off (`gme-8lo.6.2.10`) | Vagrant Story `59`-`5C`: one voice's later notes come 537 ticks too early. One voice of CC `14` too |
+| `A8`, `AA` or a new fade doesn't stop the fade that is running, and pan fades skip the conversion to MIDI pan (`gme-8lo.6.2.11`) | About 3,300 notes too loud, too soft or misplaced, in 34 of 471 sequences, 16 of them in FF7 |
 | `FE19` reads 2 operands instead of 3 | None found: no song in the three games uses it |
 | `FE1A`, `FE1B` have no handler and stop the track | None found |
 | FF8 `FE0B`, `FE0C`, `FE0D`, `FE17`, `FE18` stop the track | None found |
