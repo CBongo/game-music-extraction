@@ -191,8 +191,8 @@ patch_map:
   0x21: {gm_patch: 8, transpose: 1, name: "Celesta"}
 
 # Song titles (per sommus.pl lines 17-39)
-# time_signature: the data has none, so 4/4 is assumed. The ones given here are estimates from
-# accents and repetition, not yet checked by ear.
+# time_signature, pickup: the data has none, so 4/4 is assumed. The ones given here are estimates from
+# tools/metre_estimate.py. The owner hasn't checked them yet.
 songs:
   - {id: 0x00, title: "Secret of the Arid Sands", time_signature: "3/4"}
   - {id: 0x01, title: "Flight Bound for the Unknown"}
@@ -243,7 +243,7 @@ songs:
   - {id: 0x2E, title: "Key"}
   - {id: 0x2F, title: "2F"}
   - {id: 0x30, title: "30"}
-  - {id: 0x31, title: "Give Love its Rightful Time"}
+  - {id: 0x31, title: "Give Love its Rightful Time", time_signature: "4/4", pickup: "1/4"}
   - {id: 0x32, title: "The Second Truth from the Left"}
   - {id: 0x33, title: "33"}
   - {id: 0x34, title: "I Wont Forget"}

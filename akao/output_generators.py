@@ -378,7 +378,7 @@ class MidiGenerator:
 
             # Debug: Write raw events structure before writing MIDI file
             debug_path = output_path.with_suffix('.events')
-            self._write_debug_events(debug_path, tracks_to_write, conductor_events)
+            self._write_debug_events(debug_path, tracks_to_write, conductor_events, (intro_time * 2, loop_time * 2))
 
             # Write file
             with open(output_path, 'wb') as f:
@@ -387,9 +387,11 @@ class MidiGenerator:
             import traceback
             raise Exception(f"MIDI generation failed: {e}\n{traceback.format_exc()}") from e
 
-    def _write_debug_events(self, output_path: Path, tracks_to_write: List[Dict], conductor_events: List[Dict]):
+    def _write_debug_events(self, output_path: Path, tracks_to_write: List[Dict], conductor_events: List[Dict],
+                            loop: Tuple[int, int]):
         """Write debug output of raw MIDI events structure to help diagnose issues."""
         debug_data = {
+            'loop': loop,  # Intro and loop time of the longest voice in MIDI ticks, loop 0 if none
             'tempo_events': conductor_events,  # Tempo events now on track 0
             'tracks': []
         }

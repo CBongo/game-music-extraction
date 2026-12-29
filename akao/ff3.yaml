@@ -253,8 +253,8 @@ patch_map_low:
   0x07: {gm_patch: 122, transpose: 0, name: "Seashore"}
 
 # Songs list
-# time_signature: the data has none, so 4/4 is assumed. The ones given here are estimates from
-# accents and repetition, not yet checked by ear.
+# time_signature, pickup: the data has none, so 4/4 is assumed. The ones given here are estimates from
+# tools/metre_estimate.py. The owner hasn't checked them yet.
 songs:
   - {id: 0x00, title: "00"}
   - {id: 0x01, title: "Prelude"}
@@ -268,10 +268,10 @@ songs:
   - {id: 0x09, title: "Gau"}
   - {id: 0x0A, title: "Edgar and Sabin"}
   - {id: 0x0B, title: "Coin Song"}
-  - {id: 0x0C, title: "Cyan"}
+  - {id: 0x0C, title: "Cyan", time_signature: "4/4", pickup: "2/4"}
   - {id: 0x0D, title: "Locke"}
   - {id: 0x0E, title: "Forever Rachel"}
-  - {id: 0x0F, title: "Relm"}
+  - {id: 0x0F, title: "Relm", time_signature: "4/4", pickup: "1/4"}
   - {id: 0x10, title: "Setzer"}
   - {id: 0x11, title: "Epitaph"}
   - {id: 0x12, title: "Celes"}
@@ -287,12 +287,12 @@ songs:
   - {id: 0x1C, title: "Troops March On"}
   - {id: 0x1D, title: "Under Martial Law"}
   - {id: 0x1E, title: "1E"}
-  - {id: 0x1F, title: "Metamorphosis"}
+  - {id: 0x1F, title: "Metamorphosis", time_signature: "4/4", pickup: "1/4"}
   - {id: 0x20, title: "Train Starting"}
-  - {id: 0x21, title: "Another World of Beasts"}
+  - {id: 0x21, title: "Another World of Beasts", time_signature: "7/8"}
   - {id: 0x22, title: "Grand Finale 2"}
   - {id: 0x23, title: "Mt Koltz"}
-  - {id: 0x24, title: "Battle"}
+  - {id: 0x24, title: "Battle", time_signature: "4/4", pickup: "2/4"}
   - {id: 0x25, title: "Short Fanfare"}
   - {id: 0x26, title: "Wedding 1", time_signature: "3/4"}
   - {id: 0x27, title: "Aria de Mezzo Carattere"}
@@ -307,7 +307,7 @@ songs:
   - {id: 0x30, title: "Umaro"}
   - {id: 0x31, title: "Mog"}
   - {id: 0x32, title: "Unforgiven"}
-  - {id: 0x33, title: "Fierce Battle"}
+  - {id: 0x33, title: "Fierce Battle", time_signature: "4/4", pickup: "1/4"}
   - {id: 0x34, title: "The Day After"}
   - {id: 0x35, title: "Blackjack"}
   - {id: 0x36, title: "Catastrophe"}

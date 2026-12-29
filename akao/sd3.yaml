@@ -245,18 +245,18 @@ patch_map:
   0x33: {transpose: 0}
 
 # Songs list
-# time_signature: the data has none, so 4/4 is assumed. The ones given here are estimates from
-# accents and repetition, not yet checked by ear.
+# time_signature, pickup: the data has none, so 4/4 is assumed. The ones given here are estimates from
+# tools/metre_estimate.py. The owner hasn't checked them yet.
 songs:
   - {id: 0x00, title: "00"}
-  - {id: 0x01, title: "Whiz Kid"}
+  - {id: 0x01, title: "Whiz Kid", time_signature: "4/4", pickup: "1/8"}
   - {id: 0x02, title: "Left-Handed Wolf"}
   - {id: 0x03, title: "Raven"}
   - {id: 0x04, title: "Witchmakers"}
   - {id: 0x05, title: "Evening Star", time_signature: "3/4"}
   - {id: 0x06, title: "Female Turbulence"}
   - {id: 0x07, title: "Three of Darkside"}
-  - {id: 0x08, title: "Ordinary People"}
+  - {id: 0x08, title: "Ordinary People", time_signature: "3/4"}
   - {id: 0x09, title: "Ancient Dolphin"}
   - {id: 0x0A, title: "Political Pressure"}
   - {id: 0x0B, title: "Few Paths Forbidden"}
@@ -270,29 +270,29 @@ songs:
   - {id: 0x13, title: "Another Winter"}
   - {id: 0x14, title: "Different Road"}
   - {id: 0x15, title: "Weird Counterpoint"}
-  - {id: 0x16, title: "Electric Talk"}
+  - {id: 0x16, title: "Electric Talk", time_signature: "4/4", pickup: "2/4"}
   - {id: 0x17, title: "Hope Isolation Pray"}
   - {id: 0x18, title: "Intolerance"}
   - {id: 0x19, title: "Fable"}
   - {id: 0x1A, title: "Innocent Sea"}
-  - {id: 0x1B, title: "Delicate Affection"}
+  - {id: 0x1B, title: "Delicate Affection", time_signature: "4/4", pickup: "1/4"}
   - {id: 0x1C, title: "Meridian Child"}
-  - {id: 0x1D, title: "Nuclear Fusion"}
+  - {id: 0x1D, title: "Nuclear Fusion", time_signature: "4/4", pickup: "3/8"}
   - {id: 0x1E, title: "Sacrifice, Part 1"}
   - {id: 0x1F, title: "Strange Medicine"}
   - {id: 0x20, title: "Obsession"}
   - {id: 0x21, title: "Rolling Cradle"}
-  - {id: 0x22, title: "High Tension Wire"}
+  - {id: 0x22, title: "High Tension Wire", time_signature: "4/4", pickup: "2/4"}
   - {id: 0x23, title: "Faith Total Machine"}
   - {id: 0x24, title: "Secret of Mana"}
   - {id: 0x25, title: "Black Soup"}
-  - {id: 0x26, title: "Frenzy"}
+  - {id: 0x26, title: "Frenzy", time_signature: "4/4", pickup: "1/4"}
   - {id: 0x27, title: "Innocent Water"}
   - {id: 0x28, title: "Can You Fly, Sister"}
   - {id: 0x29, title: "Splash Hop"}
   - {id: 0x2A, title: "Closed Garden"}
   - {id: 0x2B, title: "Where Angels Fear to Tread"}
-  - {id: 0x2C, title: "Farewell Song"}
+  - {id: 0x2C, title: "Farewell Song", time_signature: "4/4", pickup: "1/4"}
   - {id: 0x2D, title: "Positive"}
   - {id: 0x2E, title: "And Other"}
   - {id: 0x2F, title: "Long Goodbye"}
@@ -313,7 +313,7 @@ songs:
   - {id: 0x3E, title: "3e"}
   - {id: 0x3F, title: "Legend", time_signature: "6/8"}
   - {id: 0x40, title: "Decision Bell"}
-  - {id: 0x41, title: "(fx) Level Up"}
+  - {id: 0x41, title: "(fx) Level Up", time_signature: "4/4", pickup: "1/4"}
   - {id: 0x42, title: "Not Awaken"}
   - {id: 0x43, title: "Sacrifice, Part 3"}
   - {id: 0x44, title: "(fx) Pihyara Flute"}

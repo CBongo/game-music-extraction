@@ -412,10 +412,10 @@
    "8c2148590a6d7ba0"
   ],
   "mid": [
-   "6c8cbab080c42840"
+   "66da55815d74247b"
   ],
   "musicxml": [
-   "f93204c040fdd3ae"
+   "7b3f361ee9188d8b"
   ],
   "score": [
    {
@@ -423,12 +423,12 @@
     "dynamics": 15,
     "hairpins": 0,
     "measures": 23,
-    "notes": 900,
+    "notes": 872,
     "repeats": 1,
-    "rests": 50,
+    "rests": 49,
     "slurs": 0,
-    "ties": 57,
-    "tuplets": 22
+    "ties": 28,
+    "tuplets": 20
    }
   ],
   "txt": [

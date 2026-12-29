@@ -25,6 +25,7 @@ root. Paths come from arguments; the usage is at the top of each file.
 | The same for Gradius III arcade (Z80, run in MAME), with levels? | `gradius3_driver_check.py` |
 | How loud are the patches, samples and drums of Gradius III arcade next to each other? | `gradius3_levels.py` |
 | Which SNES sample plays the part of an arcade patch in Gradius III, and which songs are the same? | `gradius3_ports.py` |
+| Which metre and pickup does a song have, if its data doesn't say? See `docs/metre-estimate.md` | `metre_estimate.py` |
 | Do volume and pan of the SNES songs match the driver's? | `snes_level_check.py` |
 | Do the operand counts in a PSX config match the game? | `akao_opcode_lengths.py` |
 | Which songs are on an FF7 disc, and in which files? | `ff7_find_songs.py` |

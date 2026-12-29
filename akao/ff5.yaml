@@ -174,8 +174,8 @@ patch_map_low:
   0x00: {transpose: 0}
 
 # Songs list
-# time_signature: the data has none, so 4/4 is assumed. The ones given here are estimates from
-# accents and repetition, not yet checked by ear.
+# time_signature, pickup: the data has none, so 4/4 is assumed. The ones given here are estimates from
+# tools/metre_estimate.py. The owner hasn't checked them yet.
 songs:
   - {id: 0x00, title: "1.01 Ahead on Our Way"}
   - {id: 0x01, title: "1.19 The Fierce Battle"}
@@ -191,7 +191,7 @@ songs:
   - {id: 0x0B, title: "1.24 Nostalgia", time_signature: "3/4"}
   - {id: 0x0C, title: "1.14 Cursed Earth"}
   - {id: 0x0D, title: "1.05 Lenna's Theme"}
-  - {id: 0x0E, title: "1.08 Victory's Fanfare"}
+  - {id: 0x0E, title: "1.08 Victory's Fanfare", time_signature: "4/4", pickup: "3/8"}
   - {id: 0x0F, title: "1.15 Deception"}
   - {id: 0x10, title: "1.28 The Day Will Come"}
   - {id: 0x11, title: "Unknown"}
@@ -220,10 +220,10 @@ songs:
   - {id: 0x28, title: "1.33 The Airship"}
   - {id: 0x29, title: "2.23 Fanfare 1"}
   - {id: 0x2A, title: "2.24 Fanfare 2"}
-  - {id: 0x2B, title: "1.07 The Battle"}
+  - {id: 0x2B, title: "1.07 The Battle", time_signature: "4/4", pickup: "2/4"}
   - {id: 0x2C, title: "1.17 Walking the Snowy Mountains"}
   - {id: 0x2D, title: "1.34 The Evil Lord Exdeath"}
-  - {id: 0x2E, title: "2.06 The Castle of Dawn"}
+  - {id: 0x2E, title: "2.06 The Castle of Dawn", time_signature: "4/4", pickup: "1/4"}
   - {id: 0x2F, title: "2.25 I'm a Dancer"}
   - {id: 0x30, title: "1.26 Reminiscence"}
   - {id: 0x31, title: "1.23 Run!"}

@@ -164,16 +164,19 @@ Paths below that are gitignored exist only on the owner's machine.
   sequences have no title. They are 35 different pieces: the PSF rip lists 16 sequences as "Unknown" and lacks the rest. Play the files in `akao/mid/review/vs/` (gitignored, piano
   sounds) and name the ones you recognize. Low priority: only the file names depend on it.
 
-- [ ] **Are these SNES songs really in three?** (`gme-9rr.4` P2, asked 2026-12-25.) SNES song data has
-  no time signatures. An estimate set these to 3/4, or 6/8 where marked; all others are written in 4/4.
-  On PSX songs, which state their metre, it made no wrong call but missed 3 of 22. Choosing between 3/4
-  and 6/8 is much less certain.
-  - **FF5:** Nostalgia, Waltz Suomi, Music Box (6/8), Beyond the Deep Blue Sea
-  - **FF6:** Shadow, Phantom Forest, Wedding 1, Kids Run Through The City Corner
-  - **Secret of Mana:** Secret of the Arid Sands, Dancing Beasts, A Wish, Kind Memories (6/8), One of Them
-    Is Hope
-  - **SD3:** Evening Star, Legend (6/8)
-  - Which are wrong, which songs are missing (5/4 and 7/8 were not looked for), and which start with a pickup?
+- [ ] **Are these SNES metres right?** (`gme-9rr.4` P2, asked 2026-12-25, shortened 2026-12-28.) SNES song data has no time signatures. These are
+  estimates (`docs/metre-estimate.md`), which can't tell 3/4 from 6/8. The first two groups are in the scores already.
+  - **New, and unusual:** FF4 Lunar Cave (5/4), FF6 Another World of Beasts (7/8, or 7/4?)
+  - **3/4, or 6/8 where marked:**
+    - Chrono Trigger: People Who Threw Away the Will to Live, Magus' Castle
+    - FF5: Nostalgia, Waltz Suomi, Music Box (6/8), Beyond the Deep Blue Sea
+    - FF6: Shadow, Phantom Forest, Wedding 1, Kids Run Through The City Corner
+    - Secret of Mana: Secret of the Arid Sands, Dancing Beasts, A Wish, Kind Memories (6/8), One of Them Is Hope
+    - SD3: Evening Star, Legend (6/8), Ordinary People
+  - **Unsure, still written in 4/4:** are these in three? CT Far Off Promise; FF5 My Home Sweet Home and As I Feel, You Feel; SoM Steel and Traps;
+    SD3 Can You Fly, Sister. And are CT Sealed Door and SoM Prophecy in 5/4?
+  - 29 songs in 4/4 got a pickup. No need to check them all: just say if one looks wrong.
+
 
 ## 3. Files only you have
 

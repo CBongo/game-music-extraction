@@ -253,8 +253,8 @@ patch_map_low:
   0x01: {gm_patch: 81, transpose: -1, name: "Saw Lead"}
 
 # Song list (from ctmus.pl lines 15-42)
-# time_signature: the data has none, so 4/4 is assumed. The ones given here are
-# estimates from accents and repetition, checked by the owner (2026-12-28).
+# time_signature, pickup: the data has none, so 4/4 is assumed. The ones given here are estimates from
+# tools/metre_estimate.py. The owner has checked 06, 10, 28, 31, 3C and 3E.
 songs:
   - id: 0x00
     title: "00"
@@ -262,6 +262,8 @@ songs:
     title: "Memories of Green"
   - id: 0x02
     title: "Wind Scene"
+    time_signature: "4/4"
+    pickup: "2/4"
   - id: 0x03
     title: "Corridors of Time"
   - id: 0x04
@@ -285,6 +287,8 @@ songs:
     title: "Courage and Pride"
   - id: 0x0D
     title: "Lavos' Theme"
+    time_signature: "4/4"
+    pickup: "2/4"
   - id: 0x0E
     title: "Robo's Theme"
   - id: 0x0F
@@ -308,6 +312,8 @@ songs:
     title: "Kingdom Trial"
   - id: 0x18
     title: "Chrono Trigger (a)"
+    time_signature: "4/4"
+    pickup: "1/4"
   - id: 0x19
     title: "FX-19"
   - id: 0x1A
@@ -318,6 +324,8 @@ songs:
     title: "Fanfare 2"
   - id: 0x1D
     title: "At the Bottom of Night"
+    time_signature: "4/4"
+    pickup: "2/4"
   - id: 0x1E
     title: "Peaceful Day"
   - id: 0x1F
@@ -330,6 +338,8 @@ songs:
     title: "FX-22"
   - id: 0x23
     title: "The Hidden Truth"
+    time_signature: "4/4"
+    pickup: "2/4"
   - id: 0x24
     title: "A Prayer to the Road That Leads"
   - id: 0x25
@@ -349,8 +359,11 @@ songs:
     title: "Goodnight"
   - id: 0x2C
     title: "Bike Chase"
+    time_signature: "4/4"
+    pickup: "2/4"
   - id: 0x2D
     title: "People Who Threw Away the Will to Live"
+    time_signature: "3/4"
   - id: 0x2E
     title: "Mystery of the Past"
   - id: 0x2F
@@ -364,6 +377,8 @@ songs:
     title: "Last Battle"
   - id: 0x33
     title: "Dome 16's Ruin"
+    time_signature: "4/4"
+    pickup: "2/4"
   - id: 0x34
     title: "FX-Heartbeat (Slow)"
   - id: 0x35
@@ -376,6 +391,8 @@ songs:
     title: "Primitive Mountain"
   - id: 0x39
     title: "World Revolution"
+    time_signature: "4/4"
+    pickup: "1/8"
   - id: 0x3A
     title: "FX-3a"
   - id: 0x3B
@@ -402,12 +419,15 @@ songs:
     title: "Black Dream"
   - id: 0x45
     title: "Battle 1"
+    time_signature: "4/4"
+    pickup: "1/4"
   - id: 0x46
     title: "Tyran Castle"
   - id: 0x47
     title: "FX-47"
   - id: 0x48
     title: "Magus' Castle"
+    time_signature: "3/4"
   - id: 0x49
     title: "First Festival of Stars"
   - id: 0x4A
