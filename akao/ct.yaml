@@ -253,8 +253,8 @@ patch_map_low:
   0x01: {gm_patch: 81, transpose: -1, name: "Saw Lead"}
 
 # Song list (from ctmus.pl lines 15-42)
-# time_signature: the data has none, so 4/4 is assumed. The ones given here are estimates from
-# accents and repetition, not yet checked by ear.
+# time_signature: the data has none, so 4/4 is assumed. The ones given here are
+# estimates from accents and repetition, checked by the owner (2026-12-28).
 songs:
   - id: 0x00
     title: "00"
@@ -340,7 +340,7 @@ songs:
     title: "Robo Gang Johnny"
   - id: 0x28
     title: "Battle with Magus"
-    time_signature: "3/4"
+    time_signature: "6/8"
   - id: 0x29
     title: "Boss Battle 1"
   - id: 0x2A
@@ -382,7 +382,7 @@ songs:
     title: "Sealed Door"
   - id: 0x3C
     title: "Silent Light"
-    time_signature: "3/4"
+    time_signature: "6/8"
   - id: 0x3D
     title: "Fanfare 3"
   - id: 0x3E

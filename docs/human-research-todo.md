@@ -168,8 +168,6 @@ Paths below that are gitignored exist only on the owner's machine.
   no time signatures. An estimate set these to 3/4, or 6/8 where marked; all others are written in 4/4.
   On PSX songs, which state their metre, it made no wrong call but missed 3 of 22. Choosing between 3/4
   and 6/8 is much less certain.
-  - **Chrono Trigger:** Guardia Millenial Fair (6/8), Manoria Cathedral, Battle with Magus, Undersea
-    Palace, Silent Light, The Brink of Time
   - **FF4:** Illusionary World (6/8), Calbrena, Into the Darkness, Cecil becomes a Paladin, Toroian Beauty
   - **FF5:** Nostalgia, Waltz Suomi, Music Box (6/8), Beyond the Deep Blue Sea
   - **FF6:** Shadow, Phantom Forest, Wedding 1, Kids Run Through The City Corner
@@ -236,6 +234,7 @@ Tell an agent when that happens, or when a maintainer comments.
 
 | question | answer | bead |
 |---|---|---|
+| Are the Chrono Trigger songs in the list really in three? | 2026-12-28: all six. "Guardia Millenial Fair", "Battle with Magus" and "Silent Light" are best in 6/8; "Manoria Cathedral", "Undersea Palace" and "The Brink of Time" in 3/4. The other games are still open. | `gme-9rr.4` |
 | Do the dynamics and slurs in the scores help? | 2026-12-28: slurs look good. Levels should reflect the source; an arranger adapts them. Hairpins stay where they are accurate, and "Tyran Castle" may need a more specific text. Its hairpins were too long on long notes, which is fixed for all songs, and equal swells get a text. | `gme-9rr.49` |
 | What instruments are the Gradius III arcade sounds on page 1? | 2026-12-28: all 37 named or described; see `%patchmap` and `%samplemap` in `arcade/gradius3/g3arcmus.pl`. The arcade often differs from the SNES version: `1D` is an electric piano, too pure for a clavinet. | `gme-cq9.17` |
 | Do the new Mega Man 2 drums sound right? | 2026-12-28: "Flashman" is fine. The "snare" of "Airman" sounds like a high or high-mid tom, and "Powerup" is mainly a melodic tom, not a bass drum. Both changed, with a rule for all songs of this driver (`docs/nes-driver-check.md`). Second round: both toms were still too low, and are higher now. The high tom with snare in "Powerup" is reasonable, and a floor tom is fine in "Credits", though it works as a bass drum. | `gme-cq9.10` |
