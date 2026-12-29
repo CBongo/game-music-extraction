@@ -14,7 +14,7 @@ from dataclasses import dataclass, replace
 from itertools import groupby
 from pathlib import Path
 from statistics import median_low
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Dict, List, NamedTuple, Optional, Set, Tuple
 
 from format_base import GM_DRUMS, GM_INSTRUMENTS, instrument_name, merge_tempos
 from output_generators import time_signatures
@@ -37,6 +37,7 @@ DYNAMIC_STEP = 0.16
 MARK_COST = 5  # A new mark is written if notes are otherwise this far off, in marks x quarter notes
 ACCENT = 1.3  # Marks above the usual level under the same dynamic
 SWELL = 1.5  # Marks that a held note must rise or fall to get a hairpin of its own
+SWELL_SIGNS, SWELL_RUN = 2, 4  # Of this many equal swells in a row, the first ones have hairpins, and a text says that it goes on
 ACCENT_RUN = 3  # More accents in a row are a louder passage
 LONG_SLUR = QUARTER * 16  # Longer ones are a setting of the voice rather than a phrase
 
@@ -250,6 +251,7 @@ def quantize(part: Part, measures: List[Measure]) -> int:
                          any(span.slurred for span in spans), line=line[0] if line else 0,
                          strum=next((span.strum for span in spans if span.strum), ''),
                          echoed=any(span.echoed for span in spans),
+                         change=merge_changes(spans),
                          instrument=(spans[0].program, spans[0].instrument, spans[0].named))
         dropped += len(spans) - len(note.pitches)
         notes.append(note)
@@ -385,6 +387,47 @@ def find_swell(points: List[Tuple[int, float]], at: int, sign: int) -> Optional[
     return (first, last) if points[last][0] - points[first][0] >= QUARTER else None
 
 
+class Swell(NamedTuple):
+    """A held note that changes in volume on its own."""
+    start: int
+    stop: int  # Of the change
+    end: int  # Of the note
+    first: int  # Dynamic at the start
+    last: int
+
+
+def merge_changes(spans: List[Span]) -> Optional[Tuple[int, int]]:
+    """When the level of a chord begins and stops changing, if known."""
+    changes = [span.change for span in spans if span.change]
+    return (min(a for a, _ in changes), max(b for _, b in changes)) if changes else None
+
+
+def written_change(note: ScoreNote) -> Tuple[int, int]:
+    """Where to write the start and end of a hairpin: at the ends of the note if they are near, or on a 16th."""
+    if not note.change:
+        return note.start, note.end
+    grid = QUARTER // 4
+    start, stop = (round(time / grid) * grid for time in note.change)
+    return (start if start - note.start >= QUARTER // 2 else note.start,
+            stop if note.end - stop >= QUARTER // 2 else note.end)
+
+
+def swell_text(run: List[Swell]) -> Optional[str]:
+    """One direction for several swells, or None if they aren't the same.
+
+    A game often gives all notes a fade of one length: short notes swell to their end, longer ones stay at the new level.
+    """
+    if len({(swell.first, swell.last) for swell in run}) > 1:
+        return None
+    longest = max(swell.stop - swell.start for swell in run)
+    held = [swell for swell in run if swell.stop < swell.end]
+    if any(swell.stop - swell.start != longest for swell in held):
+        return None
+    first, last = run[0].first, run[0].last
+    text = f"{'crescendo' if last > first else 'diminuendo'} {DYNAMICS[first]}\u2013{DYNAMICS[last]} on each note"
+    return text + (f" in {longest / QUARTER:g} beat{'s' if longest != QUARTER else ''}" if held else '')
+
+
 def mark_dynamics(part: Part, forte: float, repeat: Optional[int]):
     """Write dynamics, hairpins and accents that follow the volume of the notes.
 
@@ -398,15 +441,18 @@ def mark_dynamics(part: Part, forte: float, repeat: Optional[int]):
 
     notes = sorted((note for voice in part.voices for note in voice), key=lambda note: note.start)
     loudest: Dict[int, float] = {}
-    swelling: List[Tuple[int, int, float, float]] = []  # Held notes that change on their own
+    swelling: List[Swell] = []
     for note in notes:
         first, last = map(scaled, note.levels)
         # Drums differ in level from hit to hit, so take the loudest of each beat
         time = note.start - note.start % QUARTER if part.percussion else note.start
-        long = not part.percussion and note.end - note.start >= QUARTER * 2 and abs(last - first) >= SWELL
+        start, stop = written_change(note)
+        # A quicker change is the attack of the note
+        long = (not part.percussion and note.end - note.start >= QUARTER * 2 and stop - start >= QUARTER
+                and abs(last - first) >= SWELL)
         loudest[time] = max(loudest.get(time, -9), first if long else max(first, last))
         if long:
-            swelling.append((note.start, note.end, first, last))
+            swelling.append(Swell(start, stop, note.end, round(first), round(last)))
     if part.percussion:
         loudest = {max(time, notes[0].start): level for time, level in loudest.items()}
     points = sorted(loudest.items())
@@ -432,18 +478,40 @@ def mark_dynamics(part: Part, forte: float, repeat: Optional[int]):
 
     # A mark inside a hairpin says nothing new
     marks = {t: c for t, c in marks.items() if not any(a < t < b for a, b, _ in hairpins)}
-    for start, stop, first, last in swelling:
-        if any(a < stop and start < b for a, b, _ in hairpins):
+    changing = [(a, b) for a, b, _ in hairpins]  # Also without a hairpin
+    runs: List[List[Swell]] = []
+    swelling_starts = {swell.start for swell in swelling}
+    for swell in swelling:
+        if any(a < swell.stop and swell.start < b for a, b in changing):
             continue
-        hairpins.append((start, stop, 1 if last > first else -1))
-        following = next((t for t, _ in points if t >= stop), None)
-        if following is not None:
-            marks.setdefault(following, in_force(following))
+        changing.append((swell.start, swell.stop))
+        if (runs and swell_text([*runs[-1], swell])
+                and not any(runs[-1][-1].start < t < swell.start and t not in swelling_starts for t, _ in points)):
+            runs[-1].append(swell)
+        else:
+            runs.append([swell])
+    chosen_at = {time: choice for (time, _), choice in zip(points, chosen)}
+    needed = set()  # Marks that end a text, to write even if they repeat the one before
+    for run in runs:
+        signs = SWELL_SIGNS if len(run) >= SWELL_RUN else len(run)
+        if signs < len(run):
+            part.marks.append(Mark(run[0].start, 3, 'words', swell_text(run) or ''))
+        marks[run[0].start] = run[0].first
+        for idx, swell in enumerate(run):
+            following = next((t for t, _ in points if t >= swell.end), None)
+            if idx < signs:
+                hairpins.append((swell.start, swell.stop, 1 if swell.last > swell.first else -1))
+            if following is not None and (idx < signs or idx == len(run) - 1):
+                marks.setdefault(following, chosen_at[following])
+                if idx >= signs:
+                    needed.add(following)
+            if idx < signs and swell.stop < swell.end:
+                marks[swell.stop] = swell.last
 
     if not part.percussion:
         sections: Dict[int, List[ScoreNote]] = defaultdict(list)
         for note in notes:
-            if not any(start <= note.start <= stop for start, stop, _ in hairpins):
+            if not any(start <= note.start <= stop for start, stop in changing):
                 sections[max(t for t in marks if t <= note.start)].append(note)
         for time, section in sections.items():
             levels = [scaled(max(note.levels)) for note in section]
@@ -461,7 +529,7 @@ def mark_dynamics(part: Part, forte: float, repeat: Optional[int]):
     # Leave out marks that repeat the one before, except after a hairpin
     current, previous = None, -1
     for time in sorted(marks):
-        if marks[time] == current and not any(
+        if marks[time] == current and time not in needed and not any(
                 previous < stop <= time for _, stop, _ in hairpins):
             del marks[time]
             continue
@@ -797,7 +865,7 @@ class MusicXmlGenerator:
         """Collect notes into parts: one per voice, and one for all drums."""
         def spans(events: List[Dict]) -> List[Span]:
             return [Span(e['time'], e['time'] + e['written_duration'], e['note'], e['levels'], e['slurred'],
-                         track['voice_num'], e['program'], e['instrument'], e['named'])
+                         track['voice_num'], e['program'], e['instrument'], e['named'], change=e.get('change'))
                     for e in events]
 
         parts = []

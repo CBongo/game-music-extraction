@@ -63,12 +63,8 @@ Paths below that are gitignored exist only on the owner's machine.
   - The shakers are the least certain, and they are most of the notes. They play as maracas. Only say if something is plainly wrong; no need to
     pick out single drums.
 
-- [ ] **Do the dynamics and slurs help?** (`gme-9rr`, asked 2026-12-26; ~10 minutes.) Six PDFs are in `akao/xml/review/2026-12-26-dynamics/`
-  (gitignored). Dynamics, hairpins and accents come from the volume in the song data, slurs from the driver's legato command.
-  - Too many marks, too few, or about right? "Tyran Castle" has a hairpin on every string note; "Don't Be Afraid" and the FF7 song have many accents.
-  - Are the levels sensible? Each voice's volume is written as it is mixed, so a background voice can be marked *pp* even if
-    you would rather play it *mp*.
-  - Slurs: see FF6 "Setzer".
+- [ ] **Is this the right wording for repeated swells?** (`gme-9rr.49`, asked 2026-12-28; ~1 minute.) See the strings on page 1 of `akao/xml/review/2026-12-28-dynamics/CT 46 Tyran Castle.pdf`
+  (gitignored): two hairpins, then "crescendo pp–mp on each note in 2 beats". Would you write it another way? It is in `swell_text()` in `akao/musicxml_generator.py`.
 
 - [ ] **Are the parts per instrument a good start for editing?** (`gme-9rr.32`, asked 2026-12-27; ~15 minutes.) Open the MusicXML files in
   `akao/xml/review/2026-12-27-hands/` (gitignored) in MuseScore; the Parts button lists a part for each player.
@@ -240,6 +236,7 @@ Tell an agent when that happens, or when a maintainer comments.
 
 | question | answer | bead |
 |---|---|---|
+| Do the dynamics and slurs in the scores help? | 2026-12-28: slurs look good. Levels should reflect the source; an arranger adapts them. Hairpins stay where they are accurate, and "Tyran Castle" may need a more specific text. Its hairpins were too long on long notes, which is fixed for all songs, and equal swells get a text. | `gme-9rr.49` |
 | What instruments are the Gradius III arcade sounds on page 1? | 2026-12-28: all 37 named or described; see `%patchmap` and `%samplemap` in `arcade/gradius3/g3arcmus.pl`. The arcade often differs from the SNES version: `1D` is an electric piano, too pure for a clavinet. | `gme-cq9.17` |
 | Do the new Mega Man 2 drums sound right? | 2026-12-28: "Flashman" is fine. The "snare" of "Airman" sounds like a high or high-mid tom, and "Powerup" is mainly a melodic tom, not a bass drum. Both changed, with a rule for all songs of this driver (`docs/nes-driver-check.md`). Second round: both toms were still too low, and are higher now. The high tom with snare in "Powerup" is reasonable, and a floor tom is fine in "Credits", though it works as a bass drum. | `gme-cq9.10` |
 | Are the quarter notes of Super Mario Bros. the right length? | 2026-12-28: yes. "Castle Complete" is in 6/8. "Water World" could be 3/4 or 6/8: it feels like a waltz, but the notes line up in 6. It stays in 3/4, because the bass repeats every 3 quarters; the 6 is the drums' two-bar pattern. | `gme-cq9.13` |

@@ -97,7 +97,11 @@ The AKAO extractor uses a two-pass architecture:
   longer notes with a dot; full notes may alternate with them (a bass with short chords). MIDI keeps the played lengths
 - **Dynamics in scores**: `mark_dynamics()` works from each note's `levels` (volume at its start and end). `choose_dynamics()` weighs
   the distance from the notes against a fixed cost per mark; gradual changes become hairpins, single loud notes accents. `forte_level` in the
-  YAML file is the level written as *f*, because the games are mixed at different levels
+  YAML file is the level written as *f*, because the games are mixed at different levels. Written levels follow the game's mix; adapting them
+  to an ensemble is the arranger's job (owner, 2026-12-28)
+- **Swells in scores**: a held note's hairpin covers the time in which the level changes (`change` on Pass 2 notes, from `follow_level()`), not the
+  whole note. Four or more equal swells in a row have two hairpins and a text such as "crescendo pp–mp on each note in 2 beats". A change of less
+  than a beat is the note's attack and isn't written
 - **Slurs in scores**: `mark_slurs()` follows the driver's slur command (`slurred` on Pass 2 notes). Over 16 beats it writes "legato" instead.
   FF2, FF5 and SoM songs have no slurs. The roll isn't written: it only closes the gaps between notes
 - **Keys in scores**: estimated by `estimate_key()`; `key: "D major"` on a song in the YAML file replaces the estimate. Where two keys

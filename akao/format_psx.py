@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from extractor import SequenceExtractor
 
 # Import base classes
-from format_base import FadingLevel, SequenceFormat, NOTE_NAMES, Pass2State, create_render_strategy, linear_to_midi
+from format_base import FadingLevel, SequenceFormat, NOTE_NAMES, Pass2State, create_render_strategy, follow_level, linear_to_midi
 
 # Import IR event classes
 from ir_events import (
@@ -415,12 +415,13 @@ class AKAOBase(SequenceFormat):
             because many notes start silent and fade in."""
             assert state.render_strategy is not None, "render_strategy must be initialized"
             levels = [self._midi_level(state, expression.value, track_volume.value)]
+            fading = min(ticks, max(expression.ticks, track_volume.ticks))
             expression.advance(ticks)
             track_volume.advance(ticks)
             levels.append(self._midi_level(state, expression.value, track_volume.value))
             if note:
                 note['velocity'] = max(note['velocity'], state.render_strategy.get_note_velocity(state, max(levels)))
-                note['levels'] = (note.get('levels', levels)[0], levels[1])
+                follow_level(note, *levels, state.total_time, state.total_time + fading * state.tick_scale)
             state.total_time += ticks * state.tick_scale
 
         # Iteration limit (failsafe)

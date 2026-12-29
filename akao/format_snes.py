@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from typing import List, Tuple, Dict, Optional
 
 # Import base classes
-from format_base import FadingLevel, SequenceFormat, NOTE_NAMES, Pass2State, create_render_strategy, linear_to_midi
+from format_base import FadingLevel, SequenceFormat, NOTE_NAMES, Pass2State, create_render_strategy, follow_level, linear_to_midi
 
 # Import IR event classes
 from ir_events import (
@@ -913,9 +913,10 @@ class SNESUnified(SequenceFormat):
             """Let time pass. A sounding note gets the loudest level it reaches as its velocity,
             because many notes start silent and fade in."""
             first = midi_level(level.value)
+            fading = min(ticks, level.ticks + first_update)
             level.advance(ticks - first_update)
             if note:
-                note['levels'] = (note.get('levels', (first,))[0], midi_level(level.value))
+                follow_level(note, first, midi_level(level.value), state.total_time, state.total_time + fading * state.tick_scale)
                 note['velocity'] = max(note['velocity'], render_strategy.get_note_velocity(state, midi_level(level.value)))
             for tick in range(first_update, ticks):
                 if not pan.moving:

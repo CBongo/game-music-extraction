@@ -731,6 +731,20 @@ class FadingLevel:
         self.ticks -= ticks
 
 
+def follow_level(note: Dict, first: int, last: int, start: int, stop: int) -> None:
+    """Add a stretch of time to a sounding note, in which its level goes from first to last between start and stop.
+
+    Sets 'levels' (at the start and end of the note) and, if the level changes, 'change' (when that begins and ends).
+    """
+    before = note.get('levels')
+    note['levels'] = (before[0] if before else first, last)
+    times = [start] if before and before[1] != first else []
+    if last != first:
+        times += [start, stop]
+    if times:
+        note['change'] = (note.get('change', times)[0], times[-1])
+
+
 @dataclass
 class Pass2State:
     """Mutable state for Pass 2 MIDI event generation.

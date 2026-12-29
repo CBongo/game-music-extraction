@@ -87,6 +87,7 @@ class Span(NamedTuple):
     named: bool = True  # Whether it has a GM instrument yet
     strum: str = ''  # 'up' or 'down' if it belongs to a chord strummed from the lowest or highest note
     echoed: bool = False  # By a voice that is left out
+    change: Optional[Tuple[int, int]] = None  # When the level begins and stops changing, if known
 
 
 @dataclass
@@ -104,6 +105,7 @@ class ScoreNote:
     held: bool = False  # Outlasts other notes on the staff
     ringing: bool = False  # Cut at the next note, but held into it by the game
     echoed: bool = False  # As in Span
+    change: Optional[Tuple[int, int]] = None  # As in Span
     instrument: Tuple[int, str, bool] = (0, '', True)  # Program, instrument and named, as in Span
     slur: str = ''  # 'start' or 'stop' if a written slur begins or ends here
 
@@ -580,7 +582,9 @@ def cut(note: ScoreNote, end: int):
     """End a note at the next one if it lasts longer, in place."""
     if note.end > end:
         first, last = note.levels
-        note.levels = first, round(first + (last - first) * (end - note.start) / (note.end - note.start))
+        start, stop = note.change or (note.start, note.end)
+        done = min(1, max(0, end - start) / (stop - start)) if stop > start else end > start
+        note.levels = first, round(first + (last - first) * done)
         note.end, note.ringing, note.slurred = end, True, False
 
 

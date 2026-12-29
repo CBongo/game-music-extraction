@@ -5,7 +5,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from musicxml_generator import build_measures, estimate_key, mark_staccato  # noqa: E402
+from musicxml_generator import QUARTER, build_measures, estimate_key, mark_dynamics, mark_staccato  # noqa: E402
 from score_parts import SHIFT, Part, ScoreNote, Span, align_strums, arrange_parts, choose_clefs, divide, drop_echoes, mark_instruments, two_voices  # noqa: E402
 
 
@@ -201,6 +201,31 @@ class ScorePartsTest(unittest.TestCase):
                              sorted((s, p) for line in lines for s, _, p in line))
             for voice in voices:
                 self.assertTrue(all(a[1] <= b[0] for a, b in zip(voice, voice[1:])))
+
+    @staticmethod
+    def swelling_marks(lengths, fade, levels=(20, 60)):
+        """The marks of notes that all fade in alike, then a steady one."""
+        part, time = Part("Strings", [], voices=[[]]), 0
+        for length in lengths:
+            change = time, time + min(length, fade) * QUARTER
+            part.voices[0].append(ScoreNote(time, time + length * QUARTER, [60], levels, change=change))
+            time += length * QUARTER
+        part.voices[0].append(ScoreNote(time, time + 4 * QUARTER, [60], (levels[0], levels[0])))
+        mark_dynamics(part, 80, None)
+        return [(mark.time / QUARTER, mark.kind, mark.text) for mark in sorted(part.marks)]
+
+    def test_hairpin_ends_with_the_fade(self):
+        self.assertEqual(self.swelling_marks([8], 2), [
+            (0, 'dynamics', 'ppp'), (0, 'crescendo', ''), (2, 'stop', ''), (2, 'dynamics', 'mp'), (8, 'dynamics', 'ppp')])
+
+    def test_equal_swells_get_one_text(self):
+        marks = self.swelling_marks([2, 2, 8, 2, 2], 2)
+        self.assertEqual([m[0] for m in marks if m[1] == 'crescendo'], [0, 2])
+        self.assertEqual([m for m in marks if m[1] == 'words'], [(0, 'words', 'crescendo ppp\u2013mp on each note in 2 beats')])
+        self.assertEqual(marks[-1], (16, 'dynamics', 'ppp'))  # Says that the swells are over
+
+    def test_quick_fade_is_an_attack(self):
+        self.assertNotIn('crescendo', [kind for _, kind, _ in self.swelling_marks([8], 0.5)])
 
 
 if __name__ == '__main__':
