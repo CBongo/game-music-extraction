@@ -173,6 +173,16 @@ class RankingTests(unittest.TestCase):
                                        distance_threshold=.5, margin_threshold=.001)
                     p0.write_bytes(p0.read_bytes() + b"tamper")
 
+    def test_margin_threshold_of_zero(self):
+        # threshold_calibration.py can choose it: the distance alone decides then
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            gm, native, cal, *_ = fixture(root)
+            index_path = root / "index.json"
+            build_gm_reference_index([gm], index_path)
+            bundle, _ = rank_native_source(native, cal, index_path, distance_threshold=.5, margin_threshold=0)
+            self.assertNotEqual(bundle["records"][0]["analysis"]["routing"][0]["route"]["kind"], "abstain")
+
     def test_tamper_wet_and_abstain_without_calibration(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

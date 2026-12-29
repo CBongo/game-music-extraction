@@ -393,7 +393,7 @@ def _settings(top_k: int, distance_threshold: float, margin_threshold: float) ->
     return {
         "top_k": top_k,
         "distance_threshold": _number(distance_threshold, "distance_threshold", .001, 1),
-        "margin_threshold": _number(margin_threshold, "margin_threshold", .001, 1),
+        "margin_threshold": _number(margin_threshold, "margin_threshold", 0, 1),
         "pitch_tolerance_cents": PITCH_TOLERANCE_CENTS,
     }
 
@@ -581,7 +581,7 @@ def _rank(
                                  if i + 1 < len(rows) else None)
         row["confidence_heuristic"] = round(
             max(0.0, 1 - row["distance"] / settings["distance_threshold"]) *
-            min(1.0, max(0.0, margin) / settings["margin_threshold"]), 6)
+            (min(1.0, max(0.0, margin) / settings["margin_threshold"]) if settings["margin_threshold"] else 1.0), 6)
     diagnostics.update(status="abstain" if ambiguous else "ranked",
                        reason=reason, candidates=displayed)
     provenance = {
