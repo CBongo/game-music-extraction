@@ -182,8 +182,8 @@ patch_map:
   0x16: {gm_patch: -72, transpose: 0, name: "Long Whistle"}      # Percussion
 
 # Song list
-# time_signature: the data has none, so 4/4 is assumed. The ones given here are estimates from
-# accents and repetition, not yet checked by ear.
+# time_signature: the data has none, so 4/4 is assumed. The ones given here are
+# estimates from accents and repetition, checked by the owner (2026-12-28).
 songs:
   - id: 0x00
     title: "(dummy)"
@@ -284,7 +284,8 @@ songs:
     title: "20 Fabul"
   - id: 0x2F
     title: "Cecil becomes a Paladin"
-    time_signature: "3/4"
+    time_signature: "4/4"
+    pickup: "1/4"  # Drum roll
   - id: 0x30
     title: "10 Enter Big Chocobo"
   - id: 0x31

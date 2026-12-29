@@ -65,7 +65,8 @@ The AKAO extractor uses a two-pass architecture:
 - **Tick scale**: Always 2 when native ticks are 48 (MIDI ticks = native ticks × 2)
 - **MusicXML divisions**: 96, matching the MIDI tick resolution
 - **Time signatures**: PSX songs carry them (FE15, or FD in FF7) and they set the barlines. SNES
-  songs have none, so they are written in 4/4 unless the song's `time_signature` in the YAML file says otherwise
+  songs have none, so they are written in 4/4 unless the song's `time_signature` in the YAML file says otherwise.
+  `pickup: "1/4"` next to it makes the first bar that short: bar 0 in the score, a 1/4 bar in MIDI
 - **Note length**: Pass 2 note events have `duration` (sounding, shortened by the gate) and
   `written_duration` (full length, used for notation)
 - **Note velocity**: the loudest level (on PSX expression x track volume) reached while the note sounds, ties

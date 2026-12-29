@@ -212,6 +212,11 @@ class ScorePartsTest(unittest.TestCase):
         measures = build_measures([(0, 4, 4), (384, 6, 8), (384 + 288 * 6, 4, 4)], 384 * 3 + 288 * 6)
         self.assertEqual(restate_tempos(measures, [(0, 90)]), [(0, 90), (384, 90)])  # Two bars of 4/4 at the end are too few
 
+    def test_pickup(self):
+        first, second = build_measures([(0, 1, 4), (96, 4, 4)], 480, pickup=True)
+        self.assertEqual((first.length, first.beats, first.pickup), (96, 4, True))
+        self.assertEqual((second.start, second.length, second.new_metre), (96, 384, False))
+
     @staticmethod
     def swelling_marks(lengths, fade, levels=(20, 60)):
         """The marks of notes that all fade in alike, then a steady one."""

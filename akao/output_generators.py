@@ -222,8 +222,11 @@ def time_signatures(song, parsed_tracks: List[Dict]) -> List[Tuple[int, int, int
     same time, the last one counts.
     """
     if song.time_signature:
-        beats, beat_type = song.time_signature.split('/')
-        return [(0, int(beats), int(beat_type))]
+        beats, beat_type = map(int, song.time_signature.split('/'))
+        if song.pickup:
+            short, unit = map(int, song.pickup.split('/'))
+            return [(0, short, unit), (short * 384 // unit, beats, beat_type)]
+        return [(0, beats, beat_type)]
     signatures = []
     for track in parsed_tracks:
         latest = {e['time']: (e['beats'], e['beat_type']) for e in track['events'] if e['type'] == 'time_signature'}

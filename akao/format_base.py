@@ -643,6 +643,7 @@ class SongMetadata:
     file_path: Optional[str] = None  # ISO path or default_source_file path
     disc: Optional[int] = None  # For a game on several discs (see `discs` in ff9.yaml)
     time_signature: Optional[str] = None  # Such as "3/4", for songs whose data doesn't have it
+    pickup: Optional[str] = None  # Length of a short first bar, such as "1/4"; needs time_signature
     game_value: int = 0  # Value that the game sets while the song plays: jumps that need more are left out (PSX FE07)
     key: Optional[str] = None  # Such as "D major" or "G# minor", where the estimate is wrong
 

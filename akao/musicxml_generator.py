@@ -62,6 +62,7 @@ class Measure:
     new_metre: bool
     repeat_start: bool = False
     repeat_end: bool = False
+    pickup: bool = False
     cell: int = 0  # Unit that is either straight or a triplet
     group: int = 0  # Beamed beat; short notes don't cross it
 
@@ -76,12 +77,13 @@ class Measure:
         return self.beat_type == 8 and self.beats % 3 == 0
 
 
-def build_measures(signatures: List[Tuple[int, int, int]], end: int) -> List[Measure]:
+def build_measures(signatures: List[Tuple[int, int, int]], end: int, pickup: bool = False) -> List[Measure]:
     """Lay out bars from time signature events.
 
     Args:
         signatures: (time, beats, beat type) from all voices, in any order
         end: Time the last note ends
+        pickup: The first bar is a pickup, written in the metre of the second
 
     Returns:
         Measures covering the song; a bar is cut short where a new metre starts inside it
@@ -108,6 +110,10 @@ def build_measures(signatures: List[Tuple[int, int, int]], end: int) -> List[Mea
         measures.append(Measure(time, length, metre[0], metre[1], is_new))
         time += length
         is_new = False
+    if pickup and len(measures) > 1:
+        second = measures[1]
+        measures[0] = replace(measures[0], beats=second.beats, beat_type=second.beat_type, pickup=True)
+        second.new_metre = False
     return measures
 
 
@@ -757,11 +763,11 @@ class MusicXmlGenerator:
                        if info['loop_time']]
         title = song.title if getattr(song, 'title', None) else f"AKAO_{song.id:02X}"
         self.write_score(title, parsed_tracks, time_signatures(song, parsed_tracks), intro * 2, loop * 2, voice_loops,
-                         song.key, self.format_handler.config.get('forte_level', 100), output_path)
+                         song.key, self.format_handler.config.get('forte_level', 100), output_path, bool(song.pickup))
 
     def write_score(self, title: str, parsed_tracks: List[Dict], signatures: List[Tuple[int, int, int]],
                     intro: int, loop: int, voice_loops: List[Tuple[int, int]], key_name: Optional[str],
-                    forte: float, output_path: Path):
+                    forte: float, output_path: Path, pickup: bool = False):
         """Write a score from the events of all voices, in MIDI ticks.
 
         Args:
@@ -773,16 +779,17 @@ class MusicXmlGenerator:
             key_name: Such as "D major", or None to estimate it
             forte: Level written as f
             output_path: Path to write MusicXML file
+            pickup: The first bar is a pickup
         """
         parts = self._make_parts(parsed_tracks)
         all_events = [e for t in parsed_tracks for e in t['events']]
         end = max((note[1] for part in parts for note in part.notes), default=0)
         tempos = self._tempo_marks([(e['time'], e['tempo']) for e in all_events if e['type'] == 'tempo'])
-        measures = build_measures(signatures, end)
+        measures = build_measures(signatures, end, pickup)
 
         repeat = find_repeat(parts, measures, intro, loop, voice_loops)
         if repeat:
-            measures, tempos = self._apply_repeat(parts, signatures, tempos, *repeat)
+            measures, tempos = self._apply_repeat(parts, signatures, tempos, pickup, *repeat)
         if self.patch_based_tracks:
             # After the search for the repeat, so that both loops can't be shared out differently
             parts = arrange_parts(parts, [measure.start for measure in measures])
@@ -841,7 +848,7 @@ class MusicXmlGenerator:
 
     @staticmethod
     def _apply_repeat(parts: List[Part], signatures: List[Tuple[int, int, int]], tempos: List[Tuple[int, int]],
-                      start: int, end: int) -> Tuple[List[Measure], List[Tuple[int, int]]]:
+                      pickup: bool, start: int, end: int) -> Tuple[List[Measure], List[Tuple[int, int]]]:
         """Cut the song after the first loop and mark the repeated section.
 
         Shortens the notes of the parts in place.
@@ -852,7 +859,7 @@ class MusicXmlGenerator:
         for part in parts:
             part.notes = [span._replace(end=min(span.end, end)) for span in part.notes if span.start < end]
 
-        measures = build_measures([s for s in signatures if s[0] < end - SHIFT], end)
+        measures = build_measures([s for s in signatures if s[0] < end - SHIFT], end, pickup)
         last = measures[-1]
         measures[-1] = replace(last, length=end - last.start, repeat_end=True)
         first = next(i for i, m in enumerate(measures) if m.start == start)
@@ -955,7 +962,9 @@ class MusicXmlGenerator:
         song_end = measures[-1].start + measures[-1].length
 
         for number, measure in enumerate(measures, 1):
-            elem = ET.SubElement(part_elem, 'measure', number=str(number))
+            elem = ET.SubElement(part_elem, 'measure', number=str(number - measures[0].pickup))
+            if measure.pickup:
+                elem.set('implicit', 'yes')
             if measure.repeat_start:
                 self._write_repeat(elem, 'left', 'heavy-light', 'forward')
             if number == 1 or measure.new_metre or number in clef_changes:
