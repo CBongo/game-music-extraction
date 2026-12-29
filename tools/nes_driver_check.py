@@ -102,9 +102,10 @@ STOP = 0xFFFF  # Return address of a call from outside
 
 
 class Cpu:
-    """The NES's 6502 with 64 KB of memory and no other devices. Writes to the sound chip stay in memory."""
+    """A 6502 with 64 KB of memory and no other devices. Writes to the sound chip stay in memory, those from rom on do nothing."""
 
-    def __init__(self, hooks: dict):
+    def __init__(self, hooks: dict, rom: int = 0x8000):
+        self.rom = rom
         self.ram = bytearray(0x10000)
         self.a = self.x = self.y = 0
         self.s = 0xFF
@@ -190,7 +191,7 @@ class Cpu:
             elif op == "ldy":
                 self.y = self.flags(ram[at])
             elif op in ("sta", "stx", "sty"):
-                if at < 0x8000:
+                if at < self.rom:
                     ram[at] = getattr(self, op[2])
             elif op == "adc":
                 self.add(ram[at])

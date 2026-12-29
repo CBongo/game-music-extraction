@@ -7,6 +7,9 @@
 # lasting about a decade...)
 #
 
+# Checked against the game's own code with tools/c64_driver_check.py (gme-cq9.20).
+# Songs 00 to 0C are sound effects without notes, and give no file.
+
 use MIDI;
 
 $infilename = "ACS1/M.PRG";
@@ -65,10 +68,10 @@ for ($song = 0; $song < 0x1e; $song++) {
   my @dur;
   my @durpct;
   my @state;
-  my @tying;
+  @held = @offtime = ();  # each voice's sounding note, and when its gate goes off
 
   # shorthand array to access track events
-  my @e;
+  @e = ();
   for ($v = 0; $v < 3; $v++) {
     @{$e[$v]} = [];
     push @{$e[$v]}, ['track_name', 0, "Voice $v"];
@@ -91,25 +94,18 @@ for ($song = 0; $song < 0x1e; $song++) {
       my $dur = (($op1 >> 2) & 0xf);
       my $no_release = $op1 & 0x40;
       my $cmds_done = $op1 & 0x80;
-      my $notedur = $no_release ? $dur : $dur > 0 ? $dur - 1 : 0;
+      # the gate goes off a step before the end. A length of 0 or 1 never
+      # gets there, so the note goes on until the voice's next one
+      my $gatedur = $no_release ? 255 : $dur > 0 ? $dur - 1 : 0;
       $dur *= 12;
-      $notedur *= 12;
-      #printf "  NOTE dur=%02x ndur=%02x\n", $dur, $notedur;
-      if ($tying[$v]) {
-        my ($last_ev) = grep {$_->[0] eq 'note'} reverse @{$e[$v]};
-        # make prev note last right up till now
-       	$last_ev->[2] = $totaltime - $last_ev->[1];
-       	if ($last_ev->[4] == $mnote) {
-          $last_ev->[2] += $dur;  # already did notedur
-       	} else {
-       	  push @{$e[$v]}, ['note', $totaltime, $notedur, $v,
-                           $mnote, $volume];
-       	}
-      } else {
-        push @{$e[$v]}, ['note', $totaltime, $notedur, $v,
-                         $mnote, $volume];
+      #printf "  NOTE dur=%02x gate=%02x\n", $dur, $gatedur;
+      if (!$held[$v] || $offtime[$v] && $offtime[$v] <= $totaltime
+          || $held[$v]->[4] != $mnote) {
+        end_note($v, $totaltime);
+        $held[$v] = ['note', $totaltime, 0, $v, $mnote, $volume];
+        push @{$e[$v]}, $held[$v];
       }
-      $tying[$v] = $no_release;
+      $offtime[$v] = $gatedur && $totaltime + $gatedur * 12;
       $nextevent = $dur;
       $cmds_done ? next : redo;
     } elsif ($cmd == 0x66) {
@@ -132,15 +128,26 @@ for ($song = 0; $song < 0x1e; $song++) {
       next;
     } elsif ($cmd == 0x03) {
       # terminate song
-      $nextevent = 0;
       last;
     } elsif ($cmd == 0x13) {
       # go to nice termination routine if $8242 <> 0
       #printf "  TERM_IF_8242 8242=%02x\n", $state[8];
-      $p = 0x8276 if $state[8];
+      if ($state[8]) {
+        foreach (0..2) {
+          $offtime[$_] = $totaltime + $state[8] * 12
+            unless $offtime[$_] && $offtime[$_] <= $totaltime;
+        }
+        $p = 0x8276;
+      }
+      redo;
+    } elsif ($cmd == 0x0f) {
+      # nice termination routine
+      $p = 0x8276;
       redo;
     } elsif ($cmd == 0x07) {
-      # reset SID
+      # reset SID and state
+      end_note($_, $totaltime) foreach (0..2);
+      @state = ();
       redo;
     } elsif ($cmd == 0x0b) {
       # repeat/goto
@@ -159,6 +166,8 @@ for ($song = 0; $song < 0x1e; $song++) {
       if (($cmd & 3) == 0) {
       	#printf "  SHADOW.b %04x=%02x\n", 0xd400 + $reg, $op1;
       	$p++;
+      	# control register without the gate bit
+      	end_note(int($reg / 7), $totaltime) if $reg % 7 == 4 && !($op1 & 1);
       }
       if (($cmd & 3) == 2) {
       	if ($reg >= 0x17) {
@@ -180,6 +189,13 @@ for ($song = 0; $song < 0x1e; $song++) {
     $totaltime += $nextevent;
   }
   
+  end_note($_, $totaltime) foreach (0..2);
+  unless (grep { $_->[0] eq 'note' } map { @$_ } @e) {
+    # made with direct writes to the SID
+    print STDERR " (sound effect, no notes)";
+    next;
+  }
+
   $ctrack->events_r(MIDI::Score::score_r_to_events_r($cevents));
   for ($v = 0; $v < 3; $v++) {
     push @{$opus->tracks_r},
@@ -192,3 +208,14 @@ for ($song = 0; $song < 0x1e; $song++) {
 }
 
 print STDERR "\n";
+
+# end the note of voice $v at time $t, or earlier if its gate went off
+sub end_note {
+  my ($v, $t) = @_;
+  my $ev = $held[$v] or return;
+  $t = $offtime[$v] if $offtime[$v] && $offtime[$v] < $t;
+  $ev->[2] = $t - $ev->[1];
+  # another note in the same step has replaced it
+  @{$e[$v]} = grep { $_ != $ev } @{$e[$v]} unless $ev->[2];
+  $held[$v] = undef;
+}

@@ -4,7 +4,8 @@
 # Christopher Bongaarts - 10 Feb 2016
 #
 
-use Data::Dumper;
+# Checked against the game's own code with tools/c64_driver_check.py (gme-cq9.21).
+
 use MIDI;
 
 open IN, "< rdsloader-90.prg" or die;
@@ -55,6 +56,7 @@ sub decompile_voice {
     #printf "Voice %d (%04x)\n", $v, $start;
     my $notemode = 0;
     my $totaltime = 0;
+    my ($held, $gateoff);  # the last note, and when its gate goes off (0: never)
     my $ticks = 0;
     for ($addr = $start; $addr < $end; $addr++) {
 	if ($notemode) {
@@ -67,16 +69,18 @@ sub decompile_voice {
 		my $b2 = getmem($addr+1, 1);
 		my $dur = $b2 & 0xf;
 		my $noteoff = $b2 >> 4;
-		if ($mnote == 0x7f) {  # tie
-#print "TIE before: ", Dumper($e[$v]),"\n";
-        	    my ($last_ev) = grep {$_->[0] eq 'note'} reverse @{$e[$v]};
-        	    # make prev note last right up till now
-        	    #$last_ev->[2] = $totaltime - $last_ev->[1];
-          	    $last_ev->[2] += $dur;  # already did notedur
-#print "TIE  after: ", Dumper($e[$v]),"\n";
+		if ($mnote == 0x7f) {
+		    # a tie, or a rest if the note's gate is off already
+		    $held = undef if $gateoff && $gateoff <= $totaltime;
 		} else {
-        	    push @{$e[$v]}, ['note', $totaltime, $noteoff, $v,
-				     $mnote+12, $velocity];
+		    $held = ['note', $totaltime, 0, $v, $mnote+12, $velocity];
+        	    push @{$e[$v]}, $held;
+		}
+		if ($held) {
+		    $gateoff = $noteoff && $totaltime + $noteoff;
+		    my $end = $totaltime + $dur;
+		    $end = $gateoff if $gateoff && $gateoff < $end;
+		    $held->[2] = $end - $held->[1];
 		}
 		#printf "%04x  %02x %02x  %s (%d/%d)\n",
 			#$addr, $b1, $b2, $notetext, $noteoff, $len;

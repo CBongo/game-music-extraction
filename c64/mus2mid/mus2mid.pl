@@ -8,6 +8,8 @@
 #   https://github.com/CBongo/ComputeSidPlayerC64Source/blob/main/notes/musFileFormat.md
 #   https://modland.com/pub/documents/format_documentation/Sidplayer%20type%20B%20%28.mus%29.txt
 #
+# Checked against the player's own code with tools/c64_driver_check.py on 405 songs of the CGSC (gme-cq9.22).
+#
 # Usage: perl mus2mid.pl [--quiet|-q] file.mus [file2.mus ...]
 
 use strict;
@@ -21,7 +23,7 @@ use POSIX qw(log10);
 
 my $TICKS_PER_QUARTER = 480;
 
-# MIDI ticks for each duration value (index = bits 2-4 of command byte)
+# MIDI ticks at any tempo for each duration value (index = bits 2-4 of command byte)
 # Index: 0=64th, 1=utility(placeholder), 2=whole, 3=half, 4=quarter,
 #        5=8th, 6=16th, 7=32nd
 my @DUR_TICKS = (30, 0, 1920, 960, 480, 240, 120, 60);
@@ -47,7 +49,7 @@ sub master_volume_sysex {
 
 # Portamento pitch-bend range (semitones, +/-). Set via RPN at the start of
 # each voice track; the ramp generator clamps slides to this range.
-my $POR_BEND_RANGE = 12;
+my $POR_BEND_RANGE = 24;
 
 sub sid_freq_for_pitch {
     # Compute the SID frequency-register value for a MIDI pitch.
@@ -222,8 +224,9 @@ sub process_file {
     # Shared state: values that affect all voices (tempo, jiffy rate, UTL)
     my $shared = {
         tempo       => $DEFAULT_TEMPO,
+        tempo_map   => [[0, 0, $DEFAULT_TEMPO]],  # [jiffy, tick, tempo] of each change
         jiffy_usec  => 1_000_000 / 60,   # default ~16667 usec/jiffy
-        utl_jiffies => 0,                 # UTL affects all voices
+        utl_jiffies => 12,                # UTL affects all voices
         ms_times    => {},                # MS# num => first totaltime seen
         vol         => 8,                 # SID master volume 0-15 (default 8)
     };
@@ -252,9 +255,10 @@ sub process_file {
             vstart       => $vstarts[$v],
             vend         => $vstarts[$v] + $vlens[$v],
             totaltime    => 0,
-            transpose    => 0,
+            transpose    => 0,      # TPS and all RTPs since
+            tps          => 0,      # TPS alone
             velocity     => $DEFAULT_VELOCITY,
-            utv_jiffies  => 0,
+            utv_jiffies  => 1,
             pnt_jiffies  => 4,
             hld_jiffies  => 0,
             repeat_pos   => undef,
@@ -294,9 +298,20 @@ sub process_file {
     }
 
     for my $v (0..2) {
-        vprintf("  Voice %d: %d notes, %d MIDI ticks total\n",
+        vprintf("  Voice %d: %d notes, %g jiffies total\n",
                 $v, $vs[$v]{note_count}, $vs[$v]{totaltime});
     }
+
+    # From jiffies to ticks
+    for my $ev (map { @$_ } \@cevents, @e) {
+        my $tick = int(jiffies_to_ticks($shared, $ev->[1]) + 0.5);
+        $ev->[2] = int(jiffies_to_ticks($shared, $ev->[1] + $ev->[2]) + 0.5) - $tick if $ev->[0] eq 'note';
+        $ev->[1] = $tick;
+    }
+
+    # Of several tempos at one time only the last counts
+    my %last_tempo = map { $_->[1] => $_ } grep { $_->[0] eq 'set_tempo' } @cevents;
+    @cevents = grep { $_->[0] ne 'set_tempo' || $_ == $last_tempo{$_->[1]} } @cevents;
 
     # Build MIDI tracks
     $ctrack->events_r((MIDI::Score::score_r_to_events_r(\@cevents))[0]);
@@ -340,6 +355,7 @@ sub advance_voice {
             $vel = 1 if $vel < 1;
             $s->{abs_pitch}    = $pitch;
             $s->{abs_velocity} = $vel;
+            $s->{last_pitch}   = $pitch;  # the next slide starts here
             vprintf("    [v%d pos=%04X]  ABS %s oct=%d pitch=%d vel=%d\n",
                     $v, $s->{pos}, note_name($note_idx, $accidental, $octave, $s->{transpose}),
                     $octave, $pitch, $vel);
@@ -360,24 +376,27 @@ sub advance_voice {
             my $accidental = ($opt >> 6) & 0x03;
             my $octave     = $oct_enc ^ 0x07;
 
-            # Compute duration in MIDI ticks
-            my $dur_ticks;
+            # Compute duration in jiffies
+            my $dur;   # in jiffies, as everything in the voices until the end of process_file
             if ($dur_idx == 1) {
                 # Utility duration: bit 5 selects UTL(0) vs UTV(1)
-                my $jiffies = $dotted ? $s->{utv_jiffies} : $shared->{utl_jiffies};
-                $dur_ticks = jiffies_to_ticks($jiffies, $shared->{tempo}, $shared->{jiffy_usec});
-                vprintf("    [v%d pos=%04X]  UTL-note %s (%.1f jiffies = %d ticks)\n",
+                $dur = $dotted ? $s->{utv_jiffies} : $shared->{utl_jiffies};
+                $dur ||= 256;
+                vprintf("    [v%d pos=%04X]  UTL-note %s (%d jiffies)\n",
                         $v, $s->{pos}, note_name($note_idx, $accidental, $octave, $s->{transpose}),
-                        $jiffies, $dur_ticks) unless $note_idx == 0;
+                        $dur) unless $note_idx == 0;
             } else {
-                $dur_ticks = $DUR_TICKS[$dur_idx];
-                if ($dotted && $dbl_or_t) {
-                    $dur_ticks = int($dur_ticks * 7 / 4);  # double-dotted
+                $dur = $DUR_TICKS[$dur_idx] * $shared->{tempo} / $DUR_TICKS[2];
+                if ($dur_idx == 0) {
+                    $dur *= 2 / 3 if $dbl_or_t;  # a 64th has no dots
+                } elsif ($dotted && $dbl_or_t) {
+                    $dur *= 7 / 4;  # double-dotted
                 } elsif ($dotted) {
-                    $dur_ticks = int($dur_ticks * 3 / 2);  # dotted
+                    $dur *= 3 / 2;  # dotted
                 } elsif ($dbl_or_t) {
-                    $dur_ticks = int($dur_ticks * 2 / 3);  # triplet
+                    $dur *= 2 / 3;  # triplet
                 }
+                $dur = sprintf('%.6f', $dur) + 0;   # voices must meet again
             }
 
             if ($note_idx == 0) {
@@ -394,38 +413,91 @@ sub advance_voice {
                     if (@{$e->[$v]} && $e->[$v][-1][0] eq 'note'
                             && $e->[$v][-1][4] == $pitch) {
                         # Same pitch as current abs note: extend it (tie-like)
-                        $e->[$v][-1][2] += $dur_ticks;
-                        vprintf("    [v%d pos=%04X]  ABS-REST (extend pitch=%d) +%d ticks\n",
-                                $v, $s->{pos}, $pitch, $dur_ticks);
+                        $e->[$v][-1][2] += $dur;
+                        vprintf("    [v%d pos=%04X]  ABS-REST (extend pitch=%d) +%g jiffies\n",
+                                $v, $s->{pos}, $pitch, $dur);
                     } else {
                         # New pitch: emit a new note
-                        vprintf("    [v%d pos=%04X]  ABS-REST pitch=%d vel=%d dur=%d ticks\n",
-                                $v, $s->{pos}, $pitch, $vel, $dur_ticks);
-                        push @{$e->[$v]}, ['note', $s->{totaltime}, $dur_ticks, $v, $pitch, $vel];
+                        vprintf("    [v%d pos=%04X]  ABS-REST pitch=%d vel=%d dur=%g jiffies\n",
+                                $v, $s->{pos}, $pitch, $vel, $dur);
+                        push @{$e->[$v]}, ['note', $s->{totaltime}, $dur, $v, $pitch, $vel];
                         $s->{note_count}++;
                     }
                     # Keep abs_pitch alive so subsequent rests continue extending
                 } else {
-                    vprintf("    [v%d pos=%04X]  REST %d ticks\n", $v, $s->{pos}, $dur_ticks);
+                    vprintf("    [v%d pos=%04X]  REST %g jiffies\n", $v, $s->{pos}, $dur);
                 }
             } else {
                 my $pitch = note_to_midi($note_idx, $accidental, $octave, $s->{transpose});
                 $s->{abs_pitch}    = undef;
                 $s->{abs_velocity} = undef;
 
+                # The gate goes off PNT jiffies before the end, but not before HLD jiffies.
+                # A tied note keeps it on.
+                my $sound = $dur;
+                unless ($tie) {
+                    $sound = $dur - $s->{pnt_jiffies};
+                    $sound = $s->{hld_jiffies} if $sound < $s->{hld_jiffies};
+                    $sound = 1    if $sound < 1;
+                    $sound = $dur if $sound > $dur;
+                }
+                # Without a release it goes on into the next note, as if it was tied
+                my $tie_on = $sound == $dur;
+
+                # Portamento: emit a pitch-bend ramp that mirrors the SID
+                # player's "add por_val to the 16-bit freq register per jiffy"
+                # behavior, sliding from last_pitch's freq toward pitch's freq.
+                # When portamento is inactive, snap any leftover bend to center.
+                if ($s->{por_val} > 0 && defined $s->{last_pitch} && $s->{last_pitch} != $pitch) {
+                    my $start_freq  = sid_freq_for_pitch($s->{last_pitch});
+                    my $target_freq = sid_freq_for_pitch($pitch);
+                    my $cur_freq = $start_freq;
+                    my $por = $s->{por_val};
+                    my $direction = ($target_freq > $start_freq) ? 1 : -1;
+                    # Initial bend at the note start (offset = full slide span).
+                    my $bend = bend_value_for_freq($cur_freq, $pitch);
+                    push @{$e->[$v]}, ['pitch_wheel_change', $s->{totaltime}, $v, $bend - 8192];
+                    $s->{bend_active} = 1;
+                    my $step_time = $s->{totaltime};
+                    my $max_steps = int($dur) + 2;
+                    my $steps = 0;
+                    while ($steps++ < $max_steps) {
+                        $cur_freq += $direction * $por;
+                        if (($direction > 0 && $cur_freq >= $target_freq)
+                         || ($direction < 0 && $cur_freq <= $target_freq)) {
+                            $cur_freq = $target_freq;
+                            $step_time++;
+                            push @{$e->[$v]}, ['pitch_wheel_change', $step_time, $v, 0];
+                            $s->{bend_active} = 0;
+                            last;
+                        }
+                        $step_time++;
+                        last if $step_time >= $s->{totaltime} + $dur;
+                        my $b = bend_value_for_freq($cur_freq, $pitch);
+                        push @{$e->[$v]}, ['pitch_wheel_change', $step_time, $v, $b - 8192];
+                    }
+                    vprintf("    [v%d pos=%04X]  POR ramp last=%d new=%d rate=%d steps=%d\n",
+                            $v, $s->{pos}, $s->{last_pitch}, $pitch, $por, $steps);
+                } elsif ($s->{bend_active}) {
+                    # Stale bend from a prior portamento — recenter at note start.
+                    push @{$e->[$v]}, ['pitch_wheel_change', $s->{totaltime}, $v, 0];
+                    $s->{bend_active} = 0;
+                }
+                $s->{last_pitch} = $pitch;
+
                 if (defined $s->{tie_note_ev}) {
                     if ($pitch == $s->{tie_pitch}) {
-                        # Same pitch: true tie — extend the pending note's duration and sound
-                        $s->{tie_note_ev}[2] += $dur_ticks;
-                        vprintf("    [v%d pos=%04X]  TIE (same pitch=%d) +%d ticks\n",
-                                $v, $s->{pos}, $pitch, $dur_ticks);
-                        if ($tie) {
+                        # Same pitch: true tie — extend the pending note
+                        $s->{tie_note_ev}[2] += $sound;
+                        vprintf("    [v%d pos=%04X]  TIE (same pitch=%d) +%g jiffies\n",
+                                $v, $s->{pos}, $pitch, $dur);
+                        if ($tie_on) {
                             # Still tied; keep pending
                         } else {
                             $s->{tie_note_ev} = undef;
                             $s->{tie_pitch}   = undef;
                         }
-                        $s->{totaltime} += $dur_ticks;
+                        $s->{totaltime} += $dur;
                         $s->{pos} = $next_pos;
                         return;
                     } else {
@@ -439,73 +511,19 @@ sub advance_voice {
                 }
 
                 # Emit note (with or without tie)
-                my $pnt_ticks = jiffies_to_ticks($s->{pnt_jiffies}, $shared->{tempo}, $shared->{jiffy_usec});
-                my $hld_ticks = jiffies_to_ticks($s->{hld_jiffies}, $shared->{tempo}, $shared->{jiffy_usec});
-                $hld_ticks = $dur_ticks if $hld_ticks > $dur_ticks;
-                my $sound_ticks;
-                if ($tie) {
-                    # Tied note: hold for full duration; next note will adjust if slur
-                    $sound_ticks = $dur_ticks;
-                } else {
-                    $sound_ticks = $dur_ticks - $pnt_ticks;
-                    $sound_ticks = $hld_ticks if $sound_ticks < $hld_ticks;
-                    $sound_ticks = 1          if $sound_ticks < 1;
-                }
-                vprintf("    [v%d pos=%04X]  %s %s oct=%d pitch=%d sound=%d dur=%d ticks\n",
+                vprintf("    [v%d pos=%04X]  %s %s oct=%d pitch=%d sound=%g dur=%g jiffies\n",
                         $v, $s->{pos}, ($tie ? 'NOTE(tie)' : 'NOTE'),
                         note_name($note_idx, $accidental, $octave, $s->{transpose}),
-                        $octave, $pitch, $sound_ticks, $dur_ticks);
-                # Portamento: emit a pitch-bend ramp that mirrors the SID
-                # player's "add por_val to the 16-bit freq register per jiffy"
-                # behavior, sliding from last_pitch's freq toward pitch's freq.
-                # When portamento is inactive, snap any leftover bend to center.
-                if ($s->{por_val} > 0 && defined $s->{last_pitch} && $s->{last_pitch} != $pitch) {
-                    my $start_freq  = sid_freq_for_pitch($s->{last_pitch});
-                    my $target_freq = sid_freq_for_pitch($pitch);
-                    my $cur_freq = $start_freq;
-                    my $por = $s->{por_val};
-                    my $jiffy_ticks = jiffies_to_ticks(1, $shared->{tempo}, $shared->{jiffy_usec});
-                    $jiffy_ticks = 1 if $jiffy_ticks < 1;
-                    my $direction = ($target_freq > $start_freq) ? 1 : -1;
-                    # Initial bend at the note start (offset = full slide span).
-                    my $bend = bend_value_for_freq($cur_freq, $pitch);
-                    push @{$e->[$v]}, ['pitch_wheel_change', $s->{totaltime}, $v, $bend - 8192];
-                    $s->{bend_active} = 1;
-                    my $step_time = $s->{totaltime};
-                    my $max_steps = int($sound_ticks / $jiffy_ticks) + 2;
-                    my $steps = 0;
-                    while ($steps++ < $max_steps) {
-                        $cur_freq += $direction * $por;
-                        if (($direction > 0 && $cur_freq >= $target_freq)
-                         || ($direction < 0 && $cur_freq <= $target_freq)) {
-                            $cur_freq = $target_freq;
-                            $step_time += $jiffy_ticks;
-                            push @{$e->[$v]}, ['pitch_wheel_change', $step_time, $v, 0];
-                            $s->{bend_active} = 0;
-                            last;
-                        }
-                        $step_time += $jiffy_ticks;
-                        last if $step_time >= $s->{totaltime} + $sound_ticks;
-                        my $b = bend_value_for_freq($cur_freq, $pitch);
-                        push @{$e->[$v]}, ['pitch_wheel_change', $step_time, $v, $b - 8192];
-                    }
-                    vprintf("    [v%d pos=%04X]  POR ramp last=%d new=%d rate=%d steps=%d\n",
-                            $v, $s->{pos}, $s->{last_pitch}, $pitch, $por, $steps);
-                } elsif ($s->{bend_active}) {
-                    # Stale bend from a prior portamento — recenter at note start.
-                    push @{$e->[$v]}, ['pitch_wheel_change', $s->{totaltime}, $v, 0];
-                    $s->{bend_active} = 0;
-                }
-                my $ev = ['note', $s->{totaltime}, $sound_ticks, $v, $pitch, $s->{velocity}];
+                        $octave, $pitch, $sound, $dur);
+                my $ev = ['note', $s->{totaltime}, $sound, $v, $pitch, $s->{velocity}];
                 push @{$e->[$v]}, $ev;
                 $s->{note_count}++;
-                $s->{last_pitch} = $pitch;
-                if ($tie) {
+                if ($tie_on) {
                     $s->{tie_note_ev} = $ev;
                     $s->{tie_pitch}   = $pitch;
                 }
             }
-            $s->{totaltime} += $dur_ticks;
+            $s->{totaltime} += $dur;
             $s->{pos} = $next_pos;
             return;  # yield to scheduler after each note/rest
         }
@@ -541,7 +559,7 @@ sub advance_voice {
                                 $v, $s->{pos}, $s->{repeat_count});
                         $s->{pos} = $s->{repeat_pos};
                     } else {
-                        vprintf("    [v%d pos=%04X]  TAL (done) t=%d\n", $v, $s->{pos}, $s->{totaltime});
+                        vprintf("    [v%d pos=%04X]  TAL (done) t=%g\n", $v, $s->{pos}, $s->{totaltime});
                         $s->{repeat_pos} = undef;
                         $s->{pos} = $next_pos;
                     }
@@ -587,9 +605,9 @@ sub advance_voice {
                 handle_call($hi4, $s, $next_pos);
                 next;
 
-            } elsif ($opt == 0x0B || (($opt & 0x0F) == 0x0B && ($opt & 0x80))) {
+            } elsif ($opt == 0x03 || $opt == 0x0B) {
                 # BMP - bump master volume up/down
-                my $down = ($opt >> 2) & 0x01;
+                my $down = $opt == 0x0B;
                 if ($down) { $shared->{vol}-- if $shared->{vol} > 0; }
                 else        { $shared->{vol}++ if $shared->{vol} < 15; }
                 vprintf("    [v%d pos=%04X]  BMP %s -> vol=%d (master)\n",
@@ -629,8 +647,8 @@ sub advance_voice {
                 my $cc  = sid_time_to_cc($atk);
                 vprintf("    [v%d pos=%04X]  ATK %d (CC73=%d)\n", $v, $s->{pos}, $atk, $cc);
                 push @{$e->[$v]}, ['control_change', $s->{totaltime}, $v, 73, $cc];
-            } elsif ($lo4 == 0x00 && $hi4 > 0) {
-                # DCY: aaan0000, aaa != 0
+            } elsif ($lo4 == 0x00) {
+                # DCY: aaaa0000
                 my $dcy = $hi4;
                 my $cc  = sid_time_to_cc($dcy);
                 vprintf("    [v%d pos=%04X]  DCY %d (CC75=%d)\n", $v, $s->{pos}, $dcy, $cc);
@@ -714,6 +732,8 @@ sub advance_voice {
             my $usec = calc_tempo_usec($T, $shared->{jiffy_usec});
             vprintf("    [v%d pos=%04X]  TEM \$%02X (MM %d)\n", $v, $s->{pos}, $opt, int(14400/$T));
             push @$cevents, ['set_tempo', $s->{totaltime}, $usec];
+            push @{$shared->{tempo_map}},
+                [$s->{totaltime}, jiffies_to_ticks($shared, $s->{totaltime}), $T];
 
         } elsif ($cmd == 0x16) {
             # UTL - utility duration (all voices)
@@ -735,18 +755,19 @@ sub advance_voice {
             }
             $s->{repeat_pos}   = $next_pos;
             $s->{repeat_count} = $count;
-            vprintf("    [v%d pos=%04X]  HED count=%d t=%d\n", $v, $s->{pos}, $count, $s->{totaltime});
+            vprintf("    [v%d pos=%04X]  HED count=%d t=%g\n", $v, $s->{pos}, $count, $s->{totaltime});
 
         } elsif ($cmd == 0xA6) {
             # TPS - transpose
-            $s->{transpose} = decode_tps($opt);
+            $s->{transpose} = $s->{tps} = decode_tps($opt);
             vprintf("    [v%d pos=%04X]  TPS \$%02X -> %+d semitones\n",
                     $v, $s->{pos}, $opt, $s->{transpose});
 
         } elsif ($cmd == 0x2E) {
             # RTP - relative transpose
             my $rtp = decode_rtp($opt);
-            $s->{transpose} += $rtp;
+            # RTP 0 goes back to the TPS value
+            $s->{transpose} = $rtp ? $s->{transpose} + $rtp : $s->{tps};
             vprintf("    [v%d pos=%04X]  RTP \$%02X -> %+d (total %+d)\n",
                     $v, $s->{pos}, $opt, $rtp, $s->{transpose});
 
@@ -761,7 +782,7 @@ sub advance_voice {
             } else {
                 my $expected = $ms_times->{$msnum};
                 if ($s->{totaltime} != $expected) {
-                    warn sprintf("  WARNING: MS# %d on voice %d at tick %d; first seen at tick %d (diff %+d)\n",
+                    warn sprintf("  WARNING: MS# %d on voice %d at jiffy %g; first seen at jiffy %g (diff %+g)\n",
                                  $msnum, $v, $s->{totaltime}, $expected, $s->{totaltime} - $expected);
                 }
             }
@@ -772,8 +793,8 @@ sub advance_voice {
             my $jif_lo  = ($cmd >> 6) & 0x03;
             my $jif_val = ($jif_hi << 2) | $jif_lo;
             $jif_val -= 1024 if $jif_val >= 512;  # sign-extend from 10 bits
-            my $new_timer = $CIA_BASE_NTSC + $jif_val;
-            $shared->{jiffy_usec} = $new_timer * 1_000_000 / $CLOCK_NTSC;
+            my $new_timer = ($CIA_BASE_NTSC + $jif_val * 64) & 0xFFFF;
+            $shared->{jiffy_usec} = $new_timer / $CIA_BASE_NTSC * 1_000_000 / 60;
             my $usec = calc_tempo_usec($shared->{tempo}, $shared->{jiffy_usec});
             vprintf("    [v%d pos=%04X]  JIF %d (timer=\$%04X, jiffy=%.1f usec)\n",
                     $v, $s->{pos}, $jif_val, $new_timer, $shared->{jiffy_usec});
@@ -867,10 +888,11 @@ sub calc_tempo_usec {
 }
 
 sub jiffies_to_ticks {
-    my ($jiffies, $tempo, $usec_per_jiffy) = @_;
-    $usec_per_jiffy //= 1_000_000 / 60;
-    # quarter note = tempo/4 jiffies = TICKS_PER_QUARTER ticks
-    return int($jiffies * 4 * $TICKS_PER_QUARTER / $tempo + 0.5);
+    # MIDI tick of a time in jiffies: a whole note has as many jiffies as the tempo of the moment.
+    # Not rounded, so that the voices don't drift apart.
+    my ($shared, $jiffies) = @_;
+    my ($change) = grep { $_->[0] <= $jiffies } reverse @{$shared->{tempo_map}};
+    return $change->[1] + ($jiffies - $change->[0]) * $DUR_TICKS[2] / $change->[2];
 }
 
 # -------------------------------------------------------------------------
@@ -887,7 +909,8 @@ sub note_to_midi {
                    :                          0;   # natural (0x02)
     my $midi = 12 * ($octave + 1) + $semitone + $acc_offset + $transpose;
     $midi = 0   if $midi < 0;
-    $midi = 127 if $midi > 127;
+    # The player has no notes above B7: it plays them in its top octave
+    $midi -= 12 while $midi > 107;
     return $midi;
 }
 
