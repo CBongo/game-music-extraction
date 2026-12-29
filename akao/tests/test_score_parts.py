@@ -5,7 +5,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from musicxml_generator import QUARTER, build_measures, estimate_key, mark_dynamics, mark_staccato  # noqa: E402
+from musicxml_generator import QUARTER, build_measures, estimate_key, mark_dynamics, mark_staccato, restate_tempos, tempo_unit  # noqa: E402
 from score_parts import SHIFT, Part, ScoreNote, Span, align_strums, arrange_parts, choose_clefs, divide, drop_echoes, mark_instruments, two_voices  # noqa: E402
 
 
@@ -201,6 +201,16 @@ class ScorePartsTest(unittest.TestCase):
                              sorted((s, p) for line in lines for s, _, p in line))
             for voice in voices:
                 self.assertTrue(all(a[1] <= b[0] for a, b in zip(voice, voice[1:])))
+
+    def test_slow_six_eight_is_counted_in_eighths(self):
+        measures = build_measures([(0, 6, 8)], 288 * 8)
+        self.assertEqual(tempo_unit(measures, [(0, 90)]), ('quarter', 1.5))
+        self.assertEqual(tempo_unit(measures, [(0, 38)]), ('eighth', 0.5))
+        self.assertEqual(tempo_unit(measures, [(0, 90), (288 * 7, 40)]), ('quarter', 1.5))  # Slows down at the end
+
+    def test_tempo_again_where_the_beat_changes(self):
+        measures = build_measures([(0, 4, 4), (384, 6, 8), (384 + 288 * 6, 4, 4)], 384 * 3 + 288 * 6)
+        self.assertEqual(restate_tempos(measures, [(0, 90)]), [(0, 90), (384, 90)])  # Two bars of 4/4 at the end are too few
 
     @staticmethod
     def swelling_marks(lengths, fade, levels=(20, 60)):

@@ -29,6 +29,8 @@ TRIPLET = {ticks * 2 // 3: value for ticks, value in STRAIGHT.items() if ticks %
 # Major scale position of each pitch class on the line of fifths (C = 0)
 STEPS = 'FCGDAEB'
 
+COUNT_EIGHTHS = 45  # In 6/8 and the like, slower dotted quarters than this are counted in eighths
+NEW_BEAT = 4  # Bars. A change to or from 6/8 and the like that lasts this long gets a tempo mark
 STACCATO_RUN = 3  # Fewer short notes in a row are written as they are
 
 # Levels are counted in dynamic marks from f, and each is this part of the game's forte_level
@@ -68,6 +70,10 @@ class Measure:
         self.group = self.cell
         if self.beat_type >= 8:
             self.group *= 3 if self.beats % 3 == 0 else 2
+
+    @property
+    def compound(self) -> bool:
+        return self.beat_type == 8 and self.beats % 3 == 0
 
 
 def build_measures(signatures: List[Tuple[int, int, int]], end: int) -> List[Measure]:
@@ -547,6 +553,25 @@ def mark_dynamics(part: Part, forte: float, repeat: Optional[int]):
         part.marks.append(Mark(stop, 0, 'stop'))
 
 
+def tempo_unit(measures: List[Measure], tempos: List[Tuple[int, int]]) -> Tuple[str, float]:
+    """The note value that the tempo counts in 3/8, 6/8, 9/8 and 12/8, and its length in quarters. One for the song, so that it stays in a fade."""
+    usual = [next((bpm for time, bpm in reversed(tempos) if time <= measure.start), tempos[0][1])
+             for measure in measures if measure.compound]
+    return ('eighth', 0.5) if usual and median_low(usual) / 1.5 < COUNT_EIGHTHS else ('quarter', 1.5)
+
+
+def restate_tempos(measures: List[Measure], tempos: List[Tuple[int, int]]) -> List[Tuple[int, int]]:
+    """Add the tempo in force where the note value that it counts changes."""
+    result = dict(tempos)
+    for _, group in groupby(measures, lambda measure: measure.compound):
+        run = list(group)
+        if len(run) >= NEW_BEAT and run[0].start not in result:
+            bpm = next((bpm for time, bpm in reversed(tempos) if time <= run[0].start), None)
+            if bpm is not None:
+                result[run[0].start] = bpm
+    return sorted(result.items())
+
+
 def split_duration(start: int, end: int, measure: Measure,
                    triplet_cells: Dict[int, int]) -> List[Tuple[int, int, Optional[int]]]:
     """Split a span inside one bar into writable note values.
@@ -903,6 +928,9 @@ class MusicXmlGenerator:
     def _write_part(self, part_elem: ET.Element, part_id: str, part: Part, measures: List[Measure],
                     key: Optional[int], tempos: List[Tuple[int, int]]):
         """Write all measures of one part."""
+        compound_unit = tempo_unit(measures, tempos) if tempos else ('', 1)
+        tempos = restate_tempos(measures, tempos)
+        shown: Optional[Tuple[str, float, int]] = None
         interval, sharps = part.transposition
         if key is not None and sharps:
             key += sharps
@@ -960,10 +988,17 @@ class MusicXmlGenerator:
             stop = measure.start + measure.length
             for time, bpm in tempos:
                 if measure.start <= time < stop:
+                    unit, quarters = compound_unit if measure.compound else ('quarter', 1)
+                    count = round(bpm / quarters)
+                    if (unit, quarters, count) == shown:
+                        continue
+                    shown = unit, quarters, count
                     direction = ET.SubElement(elem, 'direction', placement='above')
                     metronome = ET.SubElement(ET.SubElement(direction, 'direction-type'), 'metronome')
-                    ET.SubElement(metronome, 'beat-unit').text = 'quarter'
-                    ET.SubElement(metronome, 'per-minute').text = str(bpm)
+                    ET.SubElement(metronome, 'beat-unit').text = unit
+                    if quarters == 1.5:
+                        ET.SubElement(metronome, 'beat-unit-dot')
+                    ET.SubElement(metronome, 'per-minute').text = str(count)
                     if time > measure.start:
                         ET.SubElement(direction, 'offset').text = str(time - measure.start)
                     ET.SubElement(direction, 'sound', tempo=str(bpm))
