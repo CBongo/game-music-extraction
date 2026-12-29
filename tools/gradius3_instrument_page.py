@@ -2,7 +2,8 @@
 """Make a page for naming the instruments of Gradius III (arcade) by ear, with the game's own sound (gme-cq9.17).
 
 For each FM patch and pitched PCM sample in the given songs, it finds a busy passage there and records it in MAME: the longest note, the voice
-alone, and the whole band. If a patch has only short notes there, a held note at its median pitch takes the place of the longest one. The page saves the choices as gradius3arc_labels.json: patch (6b) or start of the sample (07fda) -> General MIDI
+alone, and the whole band. If a patch has only short notes there, a held note at its median pitch takes the place of the longest one. The page saves the choices as gradius3arc_labels.json, if PAGE is
+instruments_gradius3arc.html: patch (6b) or start of the sample (07fda) -> General MIDI
 program (0-127), and a comment. Instruments that g3arcmus.pl already names are left out. Those
 that it gets from the SNES version (%portpatch) have that as a hint.
 
@@ -138,7 +139,8 @@ def main() -> None:
     with zipfile.ZipFile(args.roms / "gradius3.zip") as archive:
         rom = archive.read("945_r05.d9")
     script = (SCRIPT.parent / "g3arcmus.pl").read_text(encoding="utf-8")
-    named = {int(n, 16) for n in re.findall(r"^\s*0x(\w+) => \d+", re.search(r"%patchmap = \((.*?)\);", script, re.S)[1], re.M)}
+    named = {(kind == "sample", int(n, 16)) for kind in ("patch", "sample")
+             for n in re.findall(r"^\s*0x(\w+) => \d+", re.search(rf"^%{kind}map = \((.*?)^ *\);", script, re.S | re.M)[1], re.M)}
     titles = {0x80 + n: title for n, title in enumerate(re.findall(r'"([^"]+)"', re.search(r"@songtitles = \((.*?)\);", script, re.S)[1]))}
     hints = {(kind == "sample", int(n, 16)): int(sample, 16) for kind in ("patch", "sample")
              for n, sample in re.findall(r"0x(\w+) => 0x(\w+)", re.search(rf"%port{kind} = \((.*?)\);", script, re.S)[1])}
@@ -158,7 +160,7 @@ def main() -> None:
             keys = {n: MIDDLE_C for n in range(256) if PATCHES < int.from_bytes(rom[PATCHES + 2 * n:PATCHES + 2 * n + 2], "little") < 0x3A44}
         else:
             logs = dict(zip(args.songs, (events for _, events in pool.map(lambda song: record(song, "", LONGEST), args.songs))))
-            passages = find_passages(logs, lambda key: key[0] or key[1] not in named)
+            passages = find_passages(logs, lambda key: key not in named)
             played = defaultdict(list)
             for voices in logs.values():
                 for voice, events in voices.items():
@@ -215,7 +217,7 @@ def main() -> None:
                     f'<p><b>{"Held note" if held else "One note"}</b> {clips[0]}</p><p><b>Alone</b> {clips[1]}</p><p><b>With the band</b> {clips[2]} '
                     f'{html.escape(titles[song])}</p><p><select>{OPTIONS}</select> <input placeholder="Comment, if any"></p></section>')
         print(f"{kind} {text}: {len(mine)} notes in song {song:02x} voice {voice}; {songs.total()} in all, {span}")
-    args.page.write_text(PAGE.format(game="gradius3arc", rows="\n".join(rows)), encoding="utf-8")
+    args.page.write_text(PAGE.format(game=args.page.stem.removeprefix("instruments_"), rows="\n".join(rows)), encoding="utf-8")
     print(f"{len(rows)} instruments in {args.page}, {os.path.getsize(args.page) / 1e6:.0f} MB")
 
 

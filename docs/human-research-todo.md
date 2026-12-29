@@ -28,18 +28,16 @@ Paths below that are gitignored exist only on the owner's machine.
 
 ## 1. Listen and look
 
-- [ ] **What instruments are these Gradius III arcade sounds?** (`gme-cq9.17`, asked 2026-12-28; ~20 minutes, and any part helps.) Open
-  `akao/mid/review/instruments_gradius3arc.html` (gitignored): 37 sounds from Sand Storm (`81`, first on the page), Cosmo Plant (`8B`) and A Long Time Ago
-  (`8F`). It works like the Chrono Trigger page. Press Save and tell an agent where `gradius3arc_labels.json` is.
-  - **Short on time?** `1D`, `1C` and `25`: with the bass that is named already, they play a third of all synthesizer notes. Then the rest of Sand Storm.
-  - For 14 of them the page says which instrument the SNES version uses. That is only a hint, because the SNES has fewer sounds: is it right?
-  - "Held note" is one we made the driver play, for patches with only short notes in the song.
-  - Many are synthesizer sounds without a real counterpart: pick what you would give a player, or say so in the comment.
+- [ ] **What instruments are these Gradius III arcade sounds? (page 2)** (`gme-cq9.17`, asked 2026-12-28; ~15 minutes, and any part helps.) Open
+  `akao/mid/review/instruments_gradius3arc_2.html` (gitignored): 32 sounds from `91`, `9D`, `99`, `A1`, `8E`, `82` and `92`. It works like the first page and saves
+  `gradius3arc_2_labels.json`.
+  - **Short on time?** `84`, `85`, `9C` and `87` have the most notes.
 
 - [ ] **Do the Gradius III arcade files sound right?** (`gme-cq9.15`, asked 2026-12-28; ~5 minutes.) They are in `arcade/gradius3/mid/` (gitignored). Notes,
-  lengths, tempo and levels match the game's driver; the drums are my reading of each sound's pitch and spectrum. About 60% of the notes have an instrument, mostly taken
-  from the SNES version; the others play as piano.
+  lengths, tempo and levels match the game's driver; the drums are my reading of each sound's pitch and spectrum. About 80% of the notes have an instrument, mostly yours; the others play as piano.
   - Only say if something is plainly wrong. Good ones for the drums: `80`, `8E` (other kit) and `92`, `93` (synthesized drums).
+  - Four instruments are my choice from your comments. Say if one is wrong: `16` glockenspiel (`8B`; it plays a melody, so a triangle can't), `68` agogo (`8F`), `3F` choir like `61` (`81`),
+    `92` polysynth pad (`8B`).
   - Least sure: a long noise written as a hand clap, often in `8D`, `8E` and `94`.
   - Volumes were measured and corrected later the same day. Are the drums too loud or too soft next to the rest, in `81` for example?
 
@@ -242,6 +240,7 @@ Tell an agent when that happens, or when a maintainer comments.
 
 | question | answer | bead |
 |---|---|---|
+| What instruments are the Gradius III arcade sounds on page 1? | 2026-12-28: all 37 named or described; see `%patchmap` and `%samplemap` in `arcade/gradius3/g3arcmus.pl`. The arcade often differs from the SNES version: `1D` is an electric piano, too pure for a clavinet. | `gme-cq9.17` |
 | Do the new Mega Man 2 drums sound right? | 2026-12-28: "Flashman" is fine. The "snare" of "Airman" sounds like a high or high-mid tom, and "Powerup" is mainly a melodic tom, not a bass drum. Both changed, with a rule for all songs of this driver (`docs/nes-driver-check.md`). Second round: both toms were still too low, and are higher now. The high tom with snare in "Powerup" is reasonable, and a floor tom is fine in "Credits", though it works as a bass drum. | `gme-cq9.10` |
 | Are the quarter notes of Super Mario Bros. the right length? | 2026-12-28: yes. "Castle Complete" is in 6/8. "Water World" could be 3/4 or 6/8: it feels like a waltz, but the notes line up in 6. It stays in 3/4, because the bass repeats every 3 quarters; the 6 is the drums' two-bar pattern. | `gme-cq9.13` |
 | What instruments are the unnamed SNES Gradius III samples? | 2026-12-28: `03` synth brass, `07` an electric piano with filtering, `0C` viola (its start is more like a percussive synth), `0E` synth bass, `10` harmonica, `11` a pad (could be a square lead, but it is arpeggiated in the background), `12` clavinet ("buzzy synth"), `04` stays a choir. `06` has no answer; only 81 notes use it. | `gme-cq9.8` |

@@ -34,7 +34,7 @@ RATE = 32000  # Of recordings
 BEAT = 150  # Updates, a little more than a quarter note
 SAMPLE_KEYS = {0x07FDA: -37, 0x23C0F: -37}  # Sample -> MIDI key of the table's first step, as in g3arcmus.pl. -25 for the others
 
-PATCH_KEYS = dict.fromkeys((0x11, 0x1C, 0x65, 0x69, 0x6B), -12)  # Patches that sound an octave below their notes, as in g3arcmus.pl
+PATCH_KEYS = dict.fromkeys((0x11, 0x1C, 0x2C, 0x65, 0x69, 0x6B, 0x95), -12)  # Patches that sound an octave below their notes, as in g3arcmus.pl
 
 
 def play(mame: Path, roms: Path, songs: list[tuple[int, float]], log: Path, sound: Path | None = None, **settings: str) -> None:

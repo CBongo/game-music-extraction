@@ -35,13 +35,60 @@ $songcount = 35;
          2,3,1,0,1,0,3,0,   # f0-f7
          3,0,0,0,0,0,0);    # f8-fe
 
+# General MIDI programs of the FM patches, by the owner's ear.  an agent chose those
+# of 16, 3f, 68 and 92 from a description, and of patches with nearly the settings of
+# another one
 %patchmap = (
+  0x0c => 52,  # choir aahs: nearly the settings of 61
+  0x16 => 9,  # glockenspiel: a very high, pure tone, with a melody
+  0x17 => 8,  # celesta
+  0x18 => 62,  # synth brass, harsher than a trumpet
+  0x1a => 90,  # polysynth pad, brash
+  0x1c => 34,  # elec bass picked
+  0x1d => 4,  # elec piano, too pure for a clavinet
+  0x1e => 57,  # trombone
+  0x25 => 84,  # charang lead, like a synth trumpet with heavy delayed vibrato
+  0x2a => 84,  # like 25
+  0x2c => 39,  # synth bass 2
+  0x36 => 62,  # synth brass
+  0x37 => 50,  # synth strings
+  0x39 => 51,  # like 37
+  0x3a => 84,  # like 25
+  0x3f => 52,  # abrasive modulated synth, similar to 61
+  0x40 => 5,  # smoother than 1d
+  0x4d => 84,  # like 25, or a synth brass or trumpet
+  0x4f => 56,  # like 50 with more vibrato
+  0x50 => 56,  # trumpet
+  0x54 => 57,  # trombone, a mid-bass line
+  0x55 => 56,  # trumpet
+  0x61 => 52,  # choir aahs
+  0x68 => 113,  # agogo: like the bell of a cymbal, but at several pitches
   0x6b => 34,  # elec bass picked
+  0x77 => 84,  # like 25
+  0x81 => 57,  # nearly the settings of 1e
+  0x82 => 56,  # trumpet
+  0x83 => 57,  # trombone
+  0x92 => 90,  # a synth, not very like a choir
+  0x95 => 26,  # jazz guitar, or a muted one
+  0x9f => 62,  # synth brass
+  0xa0 => 29,  # overdriven guitar
+  0xa4 => 62,  # nearly the settings of a5
+  0xa5 => 62,  # synth brass
+  0xa8 => 56,  # nearly the settings of 50
+  0xb0 => 56,  # trumpet
+    );
+# the same for the pitched samples
+%samplemap = (
+  0x00000 => 38,  # like 07fda
+  0x07fda => 38,  # synth bass, with a ring modulation
+  0x10000 => 91,  # choir pad, the "synth of doom"
+  0x2ab20 => 18,  # rock organ
+  0x389b8 => 55,  # orchestra hit
     );
 
 # the SNES sample that plays a patch's or sample's part in the ported songs, from
 # tools/gradius3_ports.py --map.  a port has fewer sounds, so this is a hint for
-# those that %patchmap doesn't name
+# those that %patchmap and %samplemap don't name
 %portpatch = (
   0x11 => 0x0b,  # 56 of 56 notes
   0x13 => 0x13,  # 116 of 158 notes
@@ -89,8 +136,9 @@ $songcount = 35;
             0x07 => 4, 0x08 => 68, 0x09 => 33, 0x0b => 80, 0x0c => 41, 0x0e => 39,
             0x0f => 62, 0x10 => 22, 0x11 => 90, 0x12 => 7, 0x13 => 50);
 
-# patches that sound an octave below their notes: measured, and the port agrees
-%patchkeys = map {$_ => -12} (0x11, 0x1c, 0x65, 0x69, 0x6b);
+# patches that sound an octave below their notes: measured, and the port agrees, or for
+# 2c and 95 the owner's name (a bass and a guitar)
+%patchkeys = map {$_ => -12} (0x11, 0x1c, 0x2c, 0x65, 0x69, 0x6b, 0x95);
 
 # FM drum sounds as kit << 4 | sound => General MIDI drum, from their pitch and
 # spectrum when played alone.  a sound that isn't here is silent
@@ -325,11 +373,11 @@ sub read_voice {
           $sample = &sample_start(@props);
           ($patchgate, $release) = @props[7, 8];
           push @events, ['text_event', $time, sprintf "Sample %05x", $sample];
-          push @events, ['patch_change', $time, $snes_gm{$portsample{$sample} // -1} || 0];
+          push @events, ['patch_change', $time, $samplemap{$sample} // $snes_gm{$portsample{$sample} // -1} // 0];
         } else {
           $patch = $op[0];
           push @events, ['text_event', $time, sprintf "Patch %02x", $patch];
-          push @events, ['patch_change', $time, $patchmap{$patch} || $snes_gm{$portpatch{$patch} // -1} || 0];
+          push @events, ['patch_change', $time, $patchmap{$patch} // $snes_gm{$portpatch{$patch} // -1} // 0];
         }
       } elsif ($cmd == 0xe3) {
         $level = $op[0];

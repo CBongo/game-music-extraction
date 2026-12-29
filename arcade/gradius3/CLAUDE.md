@@ -58,7 +58,7 @@ start, volume, address step, gate, release) share 13 samples, in another order i
 ## Scripts
 
 ### [g3arcmus.pl](g3arcmus.pl) — MIDI extractor
-Reads the audio ROM and writes MIDI files to `mid/`. Executes repeat/loop/subroutine control flow to produce playable output. A voice has looped when it is back at a command with the same repeat counters; the file ends when the longest voice has, and shorter loops go on until then. Drums are on channel 10, in tracks of their own; which drum each sound is comes from its measured pitch and spectrum. Text events name the patches. `%patchmap` has the owner's GM instruments (only `0x6b` so far). Others get the instrument of the SNES sample that plays their part in the port (`%portpatch`, `%portsample`), if there is a clear one.
+Reads the audio ROM and writes MIDI files to `mid/`. Executes repeat/loop/subroutine control flow to produce playable output. A voice has looped when it is back at a command with the same repeat counters; the file ends when the longest voice has, and shorter loops go on until then. Drums are on channel 10, in tracks of their own; which drum each sound is comes from its measured pitch and spectrum. Text events name the patches. `%patchmap` and `%samplemap` have the owner's GM instruments (42 so far). Others get the instrument of the SNES sample that plays their part in the port (`%portpatch`, `%portsample`), if there is a clear one.
 
 ```bash
 perl g3arcmus.pl           # extract all songs
@@ -76,8 +76,8 @@ loudness: a hihat is softer than a kick at the same velocity.
 The game plays 0.2 to 4% slower than the MIDI files, because the driver misses timer ticks when it is busy.
 
 `GME_G3_VOICES` mutes the other voices in a recording. `tools/gradius3_instrument_page.py` uses that for a page to name the instruments by ear, and
-measures each patch's octave: five of these play an octave lower in the MIDI files
-(`%patchkeys`), because the SNES version agrees. In all, 29 of the 101 patches in use have a component an octave below the written pitch, 1 sounds an octave above, 5 have no clear pitch. Sand Storm (`81`) is the owner's preferred song
+measures each patch's octave: seven of these play an octave lower in the MIDI files
+(`%patchkeys`), because the SNES version agrees or, for `2c` and `95`, the owner's name. In all, 29 of the 101 patches in use have a component an octave below the written pitch, 1 sounds an octave above, 5 have no clear pitch. Sand Storm (`81`) is the owner's preferred song
 for testing scores.
 
 `tools/gradius3_ports.py` finds which SNES sample plays each instrument's part: 17 of the songs are also in the SNES game, in the same key.
