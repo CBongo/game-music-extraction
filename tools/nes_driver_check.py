@@ -9,7 +9,7 @@ the choice of drums aren't compared.
 
 Usage: python tools/nes_driver_check.py GAME FILE MIDI_FOLDER [--songs 0 a ...] [--jobs 8] [--show 5]
   GAME is mm1 (Mega Man, .nes), mm2 (Mega Man 2, NSF), bionic (Bionic Commando, .nes), lwings (Legendary Wings, .nes),
-  smb (Super Mario Bros., .nes) or wizwarr (Wizards & Warriors, .nes). The NSF must take the game's own song numbers. MIDI_FOLDER holds the extractor's mid files.
+  smb (Super Mario Bros., .nes), wizwarr (Wizards & Warriors, .nes), tetris (Nintendo's, .nes) or drmario (Dr. Mario, .nes). The NSF must take the game's own song numbers. MIDI_FOLDER holds the extractor's mid files.
 """
 import argparse
 from collections import Counter, defaultdict
@@ -25,7 +25,7 @@ from vgmtrans_compare import midi_events  # noqa: E402
 
 CPU_CLOCK = 1789773
 FRAME = 1 / 60
-VOICES = ("Square 1", "Square 2", "Triangle", "Noise")
+VOICES = ("Square 1", "Square 2", "Triangle", "Noise", "Samples")
 TOM_SLIDE = 14  # Triangle notes whose period grows this much per frame are drums, on a track "Toms"
 
 # start: function(cpu, song) for a driver without an entry to start a song.
@@ -33,6 +33,7 @@ TOM_SLIDE = 14  # Triangle notes whose period grows this much per frame are drum
 # rest, how much the note's period changes per frame).
 # bank, init, update: for a .nes file, the 16 KB bank with the sound code, seen at $8000, and the two entries.
 # last: the bank at $C000, if it isn't the last one.
+# delay: frames from the start of a note until the driver writes its pitch, if not 1.
 
 
 def capcom(note: int, rest: int, ram: int = 0xE0) -> dict:
@@ -66,6 +67,22 @@ def wizards(cpu) -> tuple | None:
     return cpu.x >> 2, cpu.word(0xC1) + cpu.y, bool(note and not (square and volume & 0x1F == 0x10)), 0
 
 
+def tanaka(note: int, drums: int, sample: int) -> dict:
+    """The hook for Tetris and Dr. Mario, where A is the byte of the note and X the voice. In drums is the volume of each noise.
+    The bits of sample say which sample sounds with it, as voice 4."""
+    def hook(cpu) -> None:
+        address = cpu.word(0xE6) + cpu.ram[0x6AC + cpu.x] - 1 & 0xFFFF
+        cpu.log.append((cpu.x, address, cpu.a != 2 if cpu.x < 3 else cpu.ram[drums + (cpu.a & ~sample)] != 0x10, 0))
+        if cpu.x == 3:
+            cpu.log.append((4, address, bool(cpu.a & sample), 0))
+    return {note: hook}
+
+
+def tanaka_start(cpu, song: int) -> None:
+    """The game puts the number of the song in $6F5."""
+    cpu.ram[0x6F5] = song
+
+
 GAMES = {
     "mm1": {"notes": capcom(0x9789, 0x9923), "bank": 4, "init": 0x9003, "update": 0x9000},
     "mm2": {"notes": capcom(0x877D, 0x8917)},
@@ -75,6 +92,8 @@ GAMES = {
                       0xF83E: mario(2, 0xF9, lambda a: a != 4), 0xF893: mario(3, 0x7B0, lambda a: a == 0x20 or bool(a & 0x10)),
                       0xF86A: lambda c: None if c.a else (2, c.word(0xF5) + c.ram[0xF9] - 1, False, 0)},
             "bank": 0, "start": mario_start, "update": 0xF2D0},
+    "tetris": {"notes": tanaka(0xE91B, 0xE5AB, 0xC0), "bank": 0, "last": 1, "start": tanaka_start, "update": 0xE000, "delay": 0},
+    "drmario": {"notes": tanaka(0xDECD, 0xDB3A, 0xE0), "bank": 0, "last": 1, "start": tanaka_start, "update": 0xD470, "delay": 0},
     "wizwarr": {"notes": {0xEDD8: wizards}, "bank": 0, "last": 1, "init": 0xECEF, "update": 0xEE55},
 }
 
@@ -286,11 +305,11 @@ def play(game: str, path: Path, song: int, frames: int) -> list[list[tuple]]:
         for voice, notes in enumerate(voices):
             if voice in started:
                 notes.append((frame, *started[voice]))
-            # The driver silences the voice on the frame of a new note, and writes the pitch on the next one
-            elif notes and notes[-1][0] == frame - 1 and notes[-1][2] is True:
-                period = cpu.word(0x4002 + voice * 4) & (0x0F if voice == 3 else 0x7FF)
+            # Most drivers silence the voice on the frame of a new note, and write the pitch on the next one
+            if notes and notes[-1][0] == frame - info.get("delay", 1) and notes[-1][2] is True:
+                period = cpu.word(0x4002 + voice * 4) & (0x0F if voice >= 3 else 0x7FF)
                 hertz = CPU_CLOCK / (32 if voice == 2 else 16) / max(1, period - notes[-1][3] + 1)
-                notes[-1] = (*notes[-1][:2], period if voice == 3 else round(69 + 12 * math.log2(hertz / 440)), notes[-1][3])
+                notes[-1] = (*notes[-1][:2], period if voice >= 3 else round(69 + 12 * math.log2(hertz / 440)), notes[-1][3])
     return [[(frame, at, None if key is False else key, slide) for frame, at, key, slide in notes] for notes in voices]
 
 
@@ -357,7 +376,7 @@ def check(game: str, rom: Path, item: tuple[int, Path]) -> tuple[str, dict]:
                 if near(voices.get(track, []), frame) or not near(partners.get(track, []), frame):
                     theirs[track].append((frame, min(following[0], end) if following else None, key, address))
         for track in (name, "Toms") if voice == 2 else (name,):
-            report[track] = compare(theirs[track], voices.get(track, []), track in ("Noise", "Toms"))
+            report[track] = compare(theirs[track], voices.get(track, []), track in ("Noise", "Toms", "Samples"))
     return path.stem, report
 
 

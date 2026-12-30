@@ -9,6 +9,8 @@ pitch from the sound chip's registers, and compares that with the extractor's MI
     python tools/nes_driver_check.py lwings nes/lwings/lwings.nes nes/lwings/mid
     python tools/nes_driver_check.py smb nes/smb/smb.nes nes/smb/mid
     python tools/nes_driver_check.py wizwarr nes/wizwarr/wizwarr.nes nes/wizwarr/mid
+    python tools/nes_driver_check.py tetris nes/tetris/tetris.nes nes/tetris/mid
+    python tools/nes_driver_check.py drmario nes/drmario/drmario.nes nes/drmario/mid
 
 Another game needs an entry in `GAMES`: the addresses where its driver starts a note and a rest, and for a .nes file the bank and entries of the
 sound code. An NSF must take the game's own song numbers
@@ -107,3 +109,20 @@ All 3420 notes of 15 songs match (once through the longest voice). Of the old fi
 - **Titles:** from OC ReMix's list, where the game code or the length shows which song it is: `86` is started for the title screen, `8e` and `96` head the table of songs by area (`C9CD`),
   `a6` plays when health is below 4, `e6` lasts 16 seconds and `ae` 25. The others wait for the owner. `d6` is silent and gets no file.
 - **Not in the MIDI files:** most square notes fade within half a second, and many triangle notes sound for 6 or 16 frames only.
+
+## Tetris and Dr. Mario (`gme-55b.2`, 2026-12-29)
+
+Nintendo's Tetris and Dr. Mario have one driver (music by Hirokazu Tanaka), at other addresses. `nes/TanakaSound.pm` reads both and explains the song format; `tetris_mid.pl` and
+`drmario_mid.pl` give it the addresses, titles and drums. The game puts the song number, from 1, in `06F5`; the driver runs at `E000` (Tetris) and `D470` (Dr. Mario).
+All notes of 10 and 11 songs match in start, length and pitch, and so do the drums.
+
+- **Commands for all voices:** transposition (`9C`) and the table of note lengths (`9E`) act on every voice at once, so the module plays the song a frame at a time, as the driver does.
+- **Tempo:** entry 2 of the table of note lengths is taken as a quarter note. The fast versions of Tetris's Music 1 to 3 are the same patterns with another table.
+- **Tetris titles:** `02` starts after a finished B-type game, `09` on the high score screen, `0a` in the ending. No code starts `01`, which TCRF takes for a title theme.
+- **Dr. Mario titles:** the tables at `A264` and `A261` give the songs of a level and of its end by the chosen music. `0b` starts when a two-player match is won, `0c` in the scene with
+  the UFO. `08` and `01` are in a table of scenes (`A095`). Which of the two is which is a guess, as is `05`, "Game Over". The names are those of the published soundtrack.
+- **Tetris drums:** only noise, with three pitches (4, 7, 0A) that all fade within 4 frames: hi-hat, and snare for the two lower ones, mostly on beats 2 and 4 or off the beat.
+- **Dr. Mario drums:** two samples at two speeds each. `40` (180 Hz) on beats 1 and 3 is a bass drum and `80` (540 Hz, 78 ms) on 2 and 4 a snare. "Fever", "Options", "Title",
+  "Fever Clear" and "VS Game Over" mostly have `20` (540 Hz, 36 ms) and `60` (720 Hz, 58 ms) instead, written as low and high bongo: a guess. They come with the highest noise (0).
+  All noise is hi-hat.
+- **Not in the MIDI files:** vibrato and pitch slides, the fade of the squares (velocity is the loudest level of the first frames), and triangle notes that stop early.

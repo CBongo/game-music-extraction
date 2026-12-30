@@ -41,6 +41,11 @@ Paths below that are gitignored exist only on the owner's machine.
   - Least sure: a long noise written as a hand clap, often in `8D`, `8E` and `94`.
   - Volumes were measured and corrected later the same day. Are the drums too loud or too soft next to the rest, in `81` for example?
 
+- [ ] **Do the Tetris and Dr. Mario files sound right?** (`gme-55b`, asked 2026-12-29; ~5 minutes.) They are in `nes/tetris/mid/` and `nes/drmario/mid/` (gitignored).
+  Notes, lengths, pitch and tempo match the games' driver; the drums are my reading. Only say if something is plainly wrong.
+  - `04-Fever` has two short, high drum samples, written as low bongo on beats 2 and 4 and high bongo on 1 and 3. What are they? Try `06-Options` and `07-Title` too.
+  - Dr. Mario `01`, `05` and `08`: are "Level 20 Clear", "Game Over" and "Cutscene" the right names?
+
 - [ ] **Do the Legendary Wings files sound right, and what is song `0d`?** (`gme-55b`, asked 2026-12-29; ~5 minutes.) They are in `nes/lwings/mid/` (gitignored).
   Notes, lengths and tempo match the game's driver; the titles come from the game code and the drums are my reading. Only say if something is plainly wrong.
   - `0d` starts in the Danger part after a pause. Is it a boss, or getting away?
