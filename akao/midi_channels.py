@@ -10,6 +10,7 @@ from typing import Dict, List, Tuple
 
 DRUM_CHANNEL = 9
 MELODIC_CHANNELS = [c for c in range(16) if c != DRUM_CHANNEL]
+BENT = 4  # Notes lose their pitch bends where they sound together with others of the channel, so sharing costs more
 CONTROLLER_DEFAULTS = {7: 100, 10: 64, 11: 127}  # The others start at 0
 
 Span = Tuple[int, int]  # start, end
@@ -76,7 +77,8 @@ def _share(tracks: List[Dict], spans: List[List[Span]]) -> List[List[int]]:
     if len(groups) <= len(MELODIC_CHANNELS):
         return groups
     instruments = [{e['instrument'] for e in track['events'] if e['type'] == 'note' and not e['percussion']} for track in tracks]
-    costs = {(a, b): (_overlap(spans[a], spans[b]), int(instruments[a] != instruments[b]))
+    bent = [any(e.get('bends') for e in track['events']) for track in tracks]
+    costs = {(a, b): (_overlap(spans[a], spans[b]) * (BENT if bent[a] or bent[b] else 1), int(instruments[a] != instruments[b]))
              for b in range(len(spans)) for a in range(b)}
 
     def cost(pair: Tuple[int, int]) -> Tuple[int, ...]:

@@ -14,6 +14,7 @@ from midiutil.MidiFile import GenericEvent, writeVarLength
 from format_base import instrument_name, merge_tempos
 from ir_events import IREventType
 from midi_channels import DRUM_CHANNEL, assign_channels
+from midi_slides import BEND_RANGE, split_notes, unbend_chords, write_bends
 
 
 # Note names for text output
@@ -328,6 +329,10 @@ class MidiGenerator:
 
             merge_tempos([track['events'] for track in parsed_tracks], self.format_handler.default_tempo)
 
+            by_velocity = self.format_handler.config.get('midi_render', {}).get('strategy', 'velocity') == 'velocity'
+            for track in parsed_tracks:
+                track['events'] = split_notes(track['events'], by_velocity)
+
             if self.patch_based_tracks:
                 # Organize by patch
                 tracks_to_write, conductor_events = organize_by_patch(parsed_tracks)
@@ -340,6 +345,8 @@ class MidiGenerator:
                     conductor_events.extend([e for e in track['events'] if e['type'] == 'tempo'])
 
             assign_channels(tracks_to_write)
+            unbend_chords(tracks_to_write)
+            write_bends(tracks_to_write)
 
             # Create MIDI file
             # Use 96 ticks per quarter note to match Perl MIDI module default
@@ -468,5 +475,11 @@ class MidiGenerator:
                 # Used for: CC7 (volume fade), CC10 (pan fade), CC11 (expression), CC68 (legato)
                 midi.addControllerEvent(track_num, channel, time_beats,
                                       event['controller'], event['value'])
+
+            elif event['type'] == 'bend_range':
+                midi.makeRPNCall(track_num, channel, time_beats, 0, 0, event['semitones'], 0)
+
+            elif event['type'] == 'pitch_bend':
+                midi.addPitchWheelEvent(track_num, channel, time_beats, max(-8192, min(8191, round(event['semitones'] * 8192 / BEND_RANGE))))
 
             # Tempo events are now handled on track 0, not per-track

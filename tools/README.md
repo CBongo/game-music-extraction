@@ -16,6 +16,7 @@ root. Paths come from arguments; the usage is at the top of each file.
 | What do the unnamed samples of an SNES game (also F-Zero, Mario World, Lemmings and Gradius III) sound like (a page for naming them)? | `snes_instrument_page.py` |
 | What do the unnamed FM patches and samples of Gradius III (arcade) sound like (a page for naming them), and in which octave? | `gradius3_instrument_page.py` |
 | What does a PSX song sound like with the game's own samples (MIDI, SF2, WAV)? | `akao_soundfonts.py` |
+| Do the pitch slides in the MIDI files of an AKAO game follow the song data? | `akao_slide_check.py` |
 | Which PSX samples sound an octave (or more) from the written note? | `akao_octaves.py` |
 | The same for the instruments of the SNES games? | `snes_octaves.py` |
 | Which PSX drum samples are clearly bass drums, toms, closed hi-hats or shakers? | `akao_drums.py` |

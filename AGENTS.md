@@ -119,7 +119,7 @@ There is no build step. From the repository root:
 ```bash
 python -m unittest discover -s instrument_analysis/tests -p 'test_*.py'   # about 45 seconds
 python akao/tests/regression.py                                           # about 30 seconds
-python -m unittest akao/tests/test_score_parts.py akao/tests/test_midi_channels.py akao/tests/test_part_scores.py   # about a second
+python -m unittest akao/tests/test_score_parts.py akao/tests/test_midi_channels.py akao/tests/test_part_scores.py akao/tests/test_midi_slides.py   # about a second
 ruff check .
 ```
 

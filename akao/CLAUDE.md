@@ -31,6 +31,7 @@ The extractor is organized into focused modules for maintainability:
 - **akao/ir_events.py** - Intermediate representation event definitions
 - **akao/output_generators.py** - MIDI and text output generators
 - **akao/midi_channels.py** - Which voices share a MIDI channel in songs with more than 15
+- **akao/midi_slides.py** - Pitch slides as notes and pitch bends in MIDI files
 - **akao/musicxml_generator.py** - MusicXML scores: quantizing, ties, rests, tuplets, clefs, estimated keys. `write_score()` is also used by `tools/nspc_scores.py` for other SNES games and two arcade games, and `tools/midi_scores.py` for NES games
 - **akao/score_parts.py** - Parts for players: shares the notes of each instrument among as few players as can play them
 - **akao/*.yaml** - Song configuration files (ff2.yaml, ff3.yaml, ff9.yaml, etc.)
@@ -114,7 +115,9 @@ The AKAO extractor uses a two-pass architecture:
   FF2, FF5 and SoM songs have no slurs. The roll isn't written: it only closes the gaps between notes
 - **Pitch slides in scores**: `PitchSlides` (format_base.py) gives Pass 2 notes their `slides` or `glide`. Most slides begin at a tie and are over at
   once, so they are notes without a new attack: FF7 "You Can Hear the Cry of the Planet" has an arpeggio of 583 of them in one held note. `split_slides()`
-  makes them notes; slower slides get a line, or a scoop, fall or the like at the edge of a note. Not in the MIDI files yet (`gme-9rr.64`)
+  makes them notes; slower slides get a line, or a scoop, fall or the like at the edge of a note. In MIDI files, `midi_slides.py`
+  does the same with quick slides and writes the others as pitch bends (range 24 semitones; a wider slide is a jump). A slide that interrupts another
+  goes on from the pitch of the moment (FF7 `800317A8`). Where a sliding note sounds together with another on its channel, it jumps too. Check with `tools/akao_slide_check.py`
 - **Trills in scores**: `merge_trills()` writes six or more notes faster than sixteenths that alternate by a semitone or whole tone as a trill on the lower one
 - **Keys in scores**: estimated by `estimate_key()`; `key: "D major"` on a song in the YAML file replaces the estimate. Where two keys
   fit about equally, the tonic chord with more weight decides, unless C fits best. That choice is uncertain: on songs with a clear key it is right in 64%,
