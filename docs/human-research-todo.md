@@ -28,12 +28,11 @@ Paths below that are gitignored exist only on the owner's machine.
 
 ## 1. Listen and look
 
-- [ ] **Are these shortened parts good to read from?** (`gme-9rr.62`, asked 2026-12-30; ~5 minutes.) Eight PDFs are in
-  `akao/xml/review/2026-12-30-short-parts/` (gitignored). Start with the Terra drums and guitar, the Battle with Magus trumpet and "Music Box 1".
-  - Is "Play 24 times" fine for one bar, or do you prefer percent signs, or a limit such as 8 at a time?
-  - Repeats within the song's main loop turn that loop into "D.S. with repeats". Is that clear enough?
-  - Sections have at least four bars, two or three bars must come three times, and one bar four times. Too eager, or not enough?
-  - "Also bars 12–18" tells which bars of the full score the second time is. Useful, or clutter?
+- [ ] **Are these key changes where you would write them?** (`gme-9rr.57`, asked 2026-12-30; ~5 minutes.) Five PDFs are in `akao/xml/review/2026-12-30-keys/`
+  (gitignored). Keys are given as major; any may be the relative minor.
+  - FF7 "Main Theme": C, E from bar 19, G from 71. CT "To Far Away Times": Db, F from 82. FF8 "Force Your Way": G, B from 37, D from 65.
+  - FF9 "Hunter's Chance" has six keys in 130 bars, and SoM "The Boy Aims for Wild Fields" goes C, Db, C, Db, C. Too many, or right?
+  - A key lasts at least 8 bars. Would you change for less, or not for so little?
 
 - [ ] **What instruments are these Gradius III arcade sounds? (page 2)** (`gme-cq9.17`, asked 2026-12-28; ~15 minutes, and any part helps.) Open
   `akao/mid/review/instruments_gradius3arc_2.html` (gitignored): 32 sounds from `91`, `9D`, `99`, `A1`, `8E`, `82` and `92`. It works like the first page and saves
@@ -285,6 +284,7 @@ Tell an agent when that happens, or when a maintainer comments.
 
 | question | answer | bead |
 |---|---|---|
+| Are the shortened parts good to read from? | 2026-12-30: "Play 24 times" is fine for a single bar, and so is "D.S. with repeats" (D.C. where the loop goes back to the beginning). A section played twice needs no "Also bars 12-18"; those labels are gone. Which sections get folded was not commented on and stays. | `gme-9rr.62` |
 | Are the FF4 songs in the list really in three? | 2026-12-28: "Illusionary World" in 6/8, "Calbrena", "Into the Darkness" and "Toroian Beauty" in 3/4. "Cecil becomes a Paladin" isn't: 2/4 or 4/4, with the first drum roll as a pickup. Written in 4/4, because the chords change every four beats. | `gme-9rr.4` |
 | Are the Chrono Trigger songs in the list really in three? | 2026-12-28: all six. "Guardia Millenial Fair", "Battle with Magus" and "Silent Light" are best in 6/8; "Manoria Cathedral", "Undersea Palace" and "The Brink of Time" in 3/4. The other games are still open. | `gme-9rr.4` |
 | Do the dynamics and slurs in the scores help? | 2026-12-28: slurs look good. Levels should reflect the source; an arranger adapts them. Hairpins stay where they are accurate, and "Tyran Castle" may need a more specific text. Its hairpins were too long on long notes, which is fixed for all songs, and equal swells get a text. | `gme-9rr.49` |

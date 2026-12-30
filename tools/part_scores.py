@@ -8,7 +8,7 @@ MusicXML files of all extractors here, best on those made with --patch-based-tra
 
 writes "akao/xml/parts/06 Terra/1 Grand Piano.musicxml" and so on. Bars keep the numbers of the full score.
 
-Folded are sections of whole bars that come again at once with the same notes, marks, clefs, metre and tempo:
+Folded are sections of whole bars that come again at once with the same notes, marks, clefs, key, metre and tempo:
 
 - of four bars or more, played at least twice
 - of two or three bars, at least three times, and single bars, at least four times
@@ -41,7 +41,7 @@ STAFF_MM = 7.0
 ECHO = ("with echo", "no echo")
 QUARTERS = """<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>100</per-minute>
 </metronome></direction-type><sound tempo="100"/></direction>"""
-LASTING = ("clef", "time", "tempo")  # Written even in a bar of rests. The other kinds of marks wait for the next note
+LASTING = ("clef", "key", "time", "tempo")  # Written even in a bar of rests. The other kinds of marks wait for the next note
 
 
 class Fold(NamedTuple):
@@ -61,7 +61,7 @@ class Bar:
     implicit: bool
     content: list[ET.Element]
     setup: list[ET.Element]  # Attributes that stand only in the first bar
-    marks: dict[str, ET.Element]  # Written at the start of the bar: the clefs, metre, tempo, dynamic in force from there
+    marks: dict[str, ET.Element]  # Written at the start of the bar: the clefs, key, metre, tempo, dynamic in force from there
     after: dict[str, ET.Element]  # In force at its end
     rest: bool
     forward: bool
@@ -124,8 +124,8 @@ def read_bars(part: ET.Element, first_part: ET.Element) -> list[Bar]:
         for elem in elements:
             if elem.tag == "attributes" and not started:
                 for child in elem:
-                    if child.tag in ("clef", "time"):
-                        bar.marks[f"clef {child.get('number', '1')}" if child.tag == "clef" else "time"] = child
+                    if child.tag in ("clef", "key", "time"):
+                        bar.marks[f"clef {child.get('number', '1')}" if child.tag == "clef" else child.tag] = child
                     else:
                         bar.setup.append(child)
                 continue
@@ -290,11 +290,8 @@ def write_bars(bars: list[Bar], folds: list[Fold], loop: Optional[tuple[int, int
             begins[last] = [barline("left", ending=(str(passes), "start"))]
             ends.setdefault(end - 1, []).append(barline("right", ending=(str(passes), "discontinue")))
             played_after.setdefault(last, []).append(back - ending)
-        first, final = bars[start + length].number, bars[last - 1].number
         if passes > 2:
             texts[start] = f"Play {passes} times (bars {bars[start].number}\u2013{bars[end - 1].number})"
-        else:
-            texts[start] = f"Also bar {first}" if first == final else f"Also bars {first}\u2013{final}"
     if loop:
         turn = max(i for i in written if i < loop[1])  # The loop's last bar may be a folded one
         played_after.setdefault(loop[0], []).append(turn)
@@ -322,8 +319,7 @@ def write_bars(bars: list[Bar], folds: list[Fold], loop: Optional[tuple[int, int
                  if kind in bar.marks or any(state.get(kind) != text for state in arriving[i])}
         clefs = [mark for kind, mark in sorted(marks.items()) if kind.startswith("clef")]
         attributes = ET.Element("attributes")
-        head = [e for e in bar.setup if e.tag in ("divisions", "key")]
-        attributes.extend(head + ([marks["time"]] if "time" in marks else []))
+        attributes.extend([e for e in bar.setup if e.tag == "divisions"] + [marks[kind] for kind in ("key", "time") if kind in marks])
         attributes.extend([e for e in bar.setup if e.tag == "staves"] + clefs + [e for e in bar.setup if e.tag == "transpose"])
         if resting:
             resting -= 1
@@ -409,7 +405,7 @@ def check(bars: list[Bar], measures: list[ET.Element], loop: Optional[tuple[int,
         if any(force.get(kind) != text for kind, text in needed(bar)):
             return False
         extra = [e for e in read.content if e.find("sound[@dalsegno]") is None and e.find("sound[@dacapo]") is None
-                 and e.find("sound[@segno]") is None and not (e.findtext("direction-type/words") or "").startswith(("Also bar", "Play "))]
+                 and e.find("sound[@segno]") is None and not (e.findtext("direction-type/words") or "").startswith("Play ")]
         if list(map(text_of, extra)) != list(map(text_of, bar.content)):
             return False
         force |= {kind: value(kind, elem) for kind, elem in read.after.items()}

@@ -115,6 +115,8 @@ The AKAO extractor uses a two-pass architecture:
 - **Keys in scores**: estimated by `estimate_key()`; `key: "D major"` on a song in the YAML file replaces the estimate. Where two keys
   fit about equally, the tonic chord with more weight decides, unless C fits best. That choice is uncertain: on songs with a clear key it is right in 64%,
   the first or most common bass note in about 60% (`gme-9rr.41`)
+- **Key changes in scores**: `set_keys()` divides a song without a `key` in the YAML file. `find_key_changes()` weighs accidentals against changes; a key
+  lasts 8 bars or more, and the changes stay only if at least 15% of the song's accidentals go away. In 85 of 906 songs they do, by more than half in total
 - **Parts for players** (`--patch-based-tracks`): `arrange_parts()` gives each instrument as many parts as it has notes at the same time.
   An instrument is a sample of the game: two samples with the same `gm_patch` stay apart, in scores and MIDI files. Names hold the sample's number,
   not the song's slot (`instrument_name()`): "Flute 2 (17)". A PSX key split instrument has the numbers of its samples, "20-2B".

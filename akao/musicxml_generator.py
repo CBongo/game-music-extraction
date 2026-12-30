@@ -14,7 +14,7 @@ from dataclasses import dataclass, replace
 from itertools import groupby
 from pathlib import Path
 from statistics import median_low
-from typing import Dict, List, NamedTuple, Optional, Set, Tuple
+from typing import Callable, Dict, List, NamedTuple, Optional, Set, Tuple
 
 from format_base import GM_DRUMS, GM_INSTRUMENTS, instrument_name, merge_tempos
 from output_generators import time_signatures
@@ -29,6 +29,12 @@ TRIPLET = {ticks * 2 // 3: value for ticks, value in STRAIGHT.items() if ticks %
 # Major scale position of each pitch class on the line of fifths (C = 0)
 STEPS = 'FCGDAEB'
 
+KEYS = range(-5, 7)  # Numbers of sharps to choose from
+KEY_CHANGE = 2.0  # A change of key must save this much, in bars of nothing but accidentals
+KEY_CHANGE_ODD = 0.25  # And this much more if it doesn't come 4, 8, ... bars after the start of the loop
+KEY_BARS = 8  # A key lasts at least this long
+KEYS_WORTH = 0.85  # All changes of a song together must leave no more than this part of its accidentals
+NO_KEY = 0.2  # Without a key signature if more of the notes than this would need accidentals in every key
 COUNT_EIGHTHS = 45  # In 6/8 and the like, slower dotted quarters than this are counted in eighths
 TEMPO_STEP = 192  # Tempo changes in one direction, at most this far apart, are a ritardando or accelerando
 TEMPO_HOLD = 192  # The tempo at its end is written if it lasts longer than this
@@ -72,6 +78,9 @@ class Measure:
     pickup: bool = False
     cell: int = 0  # Unit that is either straight or a triplet
     group: int = 0  # Beamed beat; short notes don't cross it
+    key: Optional[int] = None  # Number of sharps, negative for flats
+    flat_sixth: bool = False  # See has_flat_sixth()
+    new_key: bool = False
 
     def __post_init__(self):
         self.cell = QUARTER if self.beat_type <= 4 else QUARTER * 4 // self.beat_type
@@ -752,6 +761,105 @@ def estimate_key(parts: List[Part]) -> Optional[int]:
     return key and max((k for score, _, k in scores if best - score < 0.01), key=tonic_chord)
 
 
+def scale(key: int) -> Set[int]:
+    """Pitch classes of the major scale with this many sharps."""
+    return {fifths * 7 % 12 for fifths in range(key - 1, key + 6)}
+
+
+def pitches_by_bar(parts: List[Part], measures: List[Measure]) -> List[Set[Tuple[int, int]]]:
+    """The different notes of each bar, as (part, pitch). Each needs one accidental at most."""
+    starts = [measure.start for measure in measures]
+    bars: List[Set[Tuple[int, int]]] = [set() for _ in measures]
+    for number, part in enumerate(parts):
+        if not part.percussion:
+            for voice in part.voices:
+                for note in voice:
+                    bars[bisect_right(starts, note.start) - 1] |= {(number, pitch) for pitch in note.pitches}
+    return bars
+
+
+def find_key_changes(parts: List[Part], measures: List[Measure], anchor: int = 0) -> List[Tuple[int, Optional[int]]]:
+    """Find the bars at which a song changes its key, so that few accidentals are left.
+
+    Chooses the cheapest way through the song: every bar costs the share of its notes outside the scale, every change
+    KEY_CHANGE. In a passage that fits no key, the bars cost NO_KEY instead.
+
+    Args:
+        parts: Quantized parts
+        measures: Bars of the song
+        anchor: Index of the bar from which phrases are counted
+
+    Returns:
+        First bar (as index) and key of all sections, beginning with 0; the key is None where none fits
+    """
+    bars = pitches_by_bar(parts, measures)
+    options: List[Optional[int]] = [None, *KEYS]
+    scales = {key: scale(key) for key in KEYS}
+    spent = {key: [0.0] for key in options}  # Cost of all bars up to each
+    for notes in bars:
+        for key in options:
+            share = NO_KEY if key is None else sum(pitch % 12 not in scales[key] for _, pitch in notes) / max(1, len(notes))
+            spent[key].append(spent[key][-1] + (share if notes else 0))
+
+    total = len(bars)
+    least = [0.0] + [float('inf')] * total
+    begins: List[Tuple[int, Optional[int]]] = [(0, None)] * (total + 1)  # The section that ends at each
+    best = {key: (0.0, 0) for key in options}  # Cost before the section, less that of its key up to there
+    for end in range(1, total + 1):
+        start = end - KEY_BARS
+        if start >= KEY_BARS:
+            change = least[start] + KEY_CHANGE + KEY_CHANGE_ODD * ((start - anchor) % 4 > 0)
+            for key in options:
+                best[key] = min(best[key], (change - spent[key][start], start))
+        if end >= KEY_BARS or end == total:
+            key = min(options, key=lambda key: best[key][0] + spent[key][end])
+            least[end], begins[end] = best[key][0] + spent[key][end], (best[key][1], key)
+    sections, end = [], total
+    while end:
+        sections.append(begins[end])
+        end = begins[end][0]
+    return sections[::-1]
+
+
+def set_keys(parts: List[Part], measures: List[Measure]):
+    """Give the bars their estimated keys, with changes if they save enough accidentals."""
+    repeat = next((idx for idx, measure in enumerate(measures) if measure.repeat_start), 0)
+    sections = find_key_changes(parts, measures, repeat or int(measures[0].pickup))
+    edges = [*(measures[first].start for first, _ in sections), measures[-1].start + measures[-1].length]
+    # Of two keys that fit about equally, take the one with more of its tonic chord
+    sections = [(first, key and (estimate_key(cut_parts(parts, start, end)) or key) or 0)
+                for (first, key), start, end in zip(sections, edges, edges[1:])]
+    whole = estimate_key(parts)
+    if len(sections) > 1:
+        bars = pitches_by_bar(parts, measures)
+
+        def accidentals(changes: List[Tuple[int, int]]) -> int:
+            return sum(pitch % 12 not in scale(key) for (first, key), (last, _) in zip(changes, [*changes[1:], (len(bars), 0)])
+                       for notes in bars[first:last] for _, pitch in notes)
+
+        if accidentals(sections) > KEYS_WORTH * accidentals([(0, whole or 0)]):
+            sections = sections[:1]
+    if len(sections) == 1:
+        sections, edges = [(0, whole)], [edges[0], edges[-1]]
+    previous = None
+    for idx, (first, key) in enumerate(sections):
+        if key == 6 and previous is not None and previous < 0:
+            key = -6
+        flat_sixth = has_flat_sixth(cut_parts(parts, edges[idx], edges[idx + 1]), key or 0)
+        for measure in measures[first:]:
+            measure.key, measure.flat_sixth = key, flat_sixth
+        measures[first].new_key = idx > 0 and key != previous
+        previous = key
+    if measures[-1].repeat_end and measures[repeat].key != measures[-1].key:
+        measures[repeat].new_key = True
+
+
+def cut_parts(parts: List[Part], start: int, end: int) -> List[Part]:
+    """The notes of the parts that begin within a time."""
+    return [replace(part, notes=[note for note in part.notes if start <= note.start < end],
+                    voices=[[note for note in voice if start <= note.start < end] for voice in part.voices]) for part in parts]
+
+
 def has_flat_sixth(parts: List[Part], key: int) -> bool:
     """Whether the key between the 5th and 6th of the major scale is mostly a flat 6th (in C: Ab), not a sharp 5th (G#).
 
@@ -800,7 +908,6 @@ class MusicXmlGenerator:
         """
         self.format_handler = format_handler
         self.patch_based_tracks = patch_based_tracks
-        self.flat_sixth = False  # Of the song being written, see has_flat_sixth()
 
     def generate(self, song, track_data: Dict, loop_analysis: Dict, output_path: Path):
         """Generate MusicXML from sequence data.
@@ -867,8 +974,12 @@ class MusicXmlGenerator:
         if dropped:
             print(f"WARNING: MusicXML {output_path.stem.split()[0]}: {dropped} notes too short or duplicated, "
                   f"left out of the score", file=sys.stderr)
-        key = parse_key(key_name) if key_name else estimate_key(staves)
-        self.flat_sixth = has_flat_sixth(staves, key or 0)
+        if key_name:
+            key = parse_key(key_name)
+            flat_sixth = has_flat_sixth(staves, key)
+            measures = [replace(measure, key=key, flat_sixth=flat_sixth) for measure in measures]
+        elif measures:
+            set_keys(staves, measures)
         repeat_start = next((measure.start for measure in measures if measure.repeat_start), None)
         for part in parts:
             whole = replace(part, voices=[voice for staff in part.staves for voice in staff.voices])  # Shares the marks
@@ -909,7 +1020,7 @@ class MusicXmlGenerator:
 
         for idx, part in enumerate(parts, 1):
             part_elem = ET.SubElement(root, 'part', id=f"P{idx}")
-            self._write_part(part_elem, f"P{idx}", part, measures, key, tempos if idx == 1 else [], texts)
+            self._write_part(part_elem, f"P{idx}", part, measures, tempos if idx == 1 else [], texts)
 
         ET.indent(root, '  ')
         ET.ElementTree(root).write(output_path, encoding='utf-8', xml_declaration=True)
@@ -1020,16 +1131,29 @@ class MusicXmlGenerator:
         return marks
 
     def _write_part(self, part_elem: ET.Element, part_id: str, part: Part, measures: List[Measure],
-                    key: Optional[int], tempos: List[Tuple[int, int]], texts: Dict[int, str]):
+                    tempos: List[Tuple[int, int]], texts: Dict[int, str]):
         """Write all measures of one part."""
         compound_unit = tempo_unit(measures, tempos) if tempos else ('', 1)
         tempo_marks = write_tempos(tempos, measures[-1].start + measures[-1].length, texts) if tempos else []
         tempo_marks = sorted(tempo_marks + [TempoMark(*t) for t in restate_tempos(measures, tempos) if t not in tempos])
         shown: Optional[Tuple[str, float, int]] = None
         interval, sharps = part.transposition
-        if key is not None and sharps:
-            key += sharps
-            key -= 12 if key > 7 else 0
+
+        def written_key(measure: Measure) -> int:
+            """The key as the player sees it."""
+            key = measure.key or 0
+            if measure.key is not None and sharps:
+                key += sharps
+                key -= 12 if key > 7 else 0
+            return key
+
+        starts = [measure.start for measure in measures]
+
+        def spelling(time: int) -> Tuple[int, bool]:
+            """Key by which to spell a note that starts at a time. A tied note keeps its spelling in a new key."""
+            measure = measures[bisect_right(starts, time) - 1]
+            return written_key(measure), measure.flat_sixth
+
         clefs = [staff.clef or choose_clef([p - interval for voice in staff.voices for note in voice for p in note.pitches])
                  for staff in part.staves]
         clef_changes: Dict[int, List[Tuple[int, Tuple[str, str, int]]]] = defaultdict(list)  # Bar -> staff, clef
@@ -1055,13 +1179,14 @@ class MusicXmlGenerator:
                 elem.set('implicit', 'yes')
             if measure.repeat_start:
                 self._write_repeat(elem, 'left', 'heavy-light', 'forward')
-            if number == 1 or measure.new_metre or number in clef_changes:
+            new_key = (measure.key is not None if number == 1 else measure.new_key) and not part.percussion
+            if number == 1 or measure.new_metre or new_key or number in clef_changes:
                 attributes = ET.SubElement(elem, 'attributes')
+            if number == 1:
+                ET.SubElement(attributes, 'divisions').text = str(QUARTER)
+            if new_key:
+                ET.SubElement(ET.SubElement(attributes, 'key'), 'fifths').text = str(written_key(measure))
             if number == 1 or measure.new_metre:
-                if number == 1:
-                    ET.SubElement(attributes, 'divisions').text = str(QUARTER)
-                    if key is not None and not part.percussion:
-                        ET.SubElement(ET.SubElement(attributes, 'key'), 'fifths').text = str(key)
                 time_elem = ET.SubElement(attributes, 'time')
                 ET.SubElement(time_elem, 'beats').text = str(measure.beats)
                 ET.SubElement(time_elem, 'beat-type').text = str(measure.beat_type)
@@ -1131,7 +1256,7 @@ class MusicXmlGenerator:
                     spans.append((pos, stop, None))
                 if written:
                     ET.SubElement(ET.SubElement(elem, 'backup'), 'duration').text = str(measure.length)
-                self._write_voice(elem, part_id, staff, measure, spans, str(voice_number), key or 0,
+                self._write_voice(elem, part_id, staff, measure, spans, str(voice_number), spelling,
                                   [] if written else marks, (2 if staff is part.lower else 1) if part.lower else None)
                 written = True
             if measure.repeat_end:
@@ -1170,7 +1295,7 @@ class MusicXmlGenerator:
             ET.SubElement(direction, 'offset').text = str(mark.time - position)
 
     def _write_voice(self, elem: ET.Element, part_id: str, part: Part, measure: Measure,
-                     spans: List[Tuple[int, int, Optional[ScoreNote]]], voice: str, key: int, marks: List[Mark],
+                     spans: List[Tuple[int, int, Optional[ScoreNote]]], voice: str, spelling: Callable, marks: List[Mark],
                      staff: Optional[int]):
         """Write one voice of one measure, with the marks of the part before the notes they belong to."""
         marks = list(marks)
@@ -1206,7 +1331,7 @@ class MusicXmlGenerator:
                     ET.SubElement(unpitched, 'display-step').text = step
                     ET.SubElement(unpitched, 'display-octave').text = str(octave)
                 else:
-                    step, alter, octave = spell(pitch - part.transposition[0], key, self.flat_sixth)
+                    step, alter, octave = spell(pitch - part.transposition[0], *spelling(note.start))
                     pitch_elem = ET.SubElement(note_elem, 'pitch')
                     ET.SubElement(pitch_elem, 'step').text = step
                     if alter:

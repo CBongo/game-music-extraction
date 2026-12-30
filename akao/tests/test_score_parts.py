@@ -3,9 +3,10 @@ from pathlib import Path
 import random
 import sys
 import unittest
+import xml.etree.ElementTree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from musicxml_generator import QUARTER, MusicXmlGenerator, build_measures, estimate_key, mark_dynamics, mark_staccato, restate_tempos, tempo_unit, write_tempos  # noqa: E402
+from musicxml_generator import QUARTER, MusicXmlGenerator, build_measures, estimate_key, mark_dynamics, mark_staccato, restate_tempos, set_keys, tempo_unit, write_tempos  # noqa: E402
 from score_parts import SHIFT, Part, ScoreNote, Span, align_strums, arrange_parts, choose_clefs, divide, drop_echoes, mark_instruments, two_voices  # noqa: E402
 
 
@@ -38,6 +39,36 @@ class ScorePartsTest(unittest.TestCase):
         self.assertEqual(key(*shared, 67, 71, 62), 1)
         self.assertEqual(key(60, 62, 64, 65, 67, 69, 65), 0)  # C fits as well as F
         self.assertIsNone(key(*range(60, 72)))
+
+    def keys(self, *sections, repeat=None):
+        """Bar and key of each signature, for sections of (bars, tonic of a major scale). The tonic None is all twelve notes."""
+        pitches = [(p + (tonic or 0)) for bars, tonic in sections for _ in range(bars)
+                   for p in ((0, 2, 4, 5, 7, 9, 11, 12) if tonic is not None else (0, 1, 3, 4, 6, 8, 10, 11))]
+        voice = [ScoreNote(i * 48, i * 48 + 48, [60 + p]) for i, p in enumerate(pitches)]
+        measures = build_measures([(0, 4, 4)], len(pitches) * 48)
+        if repeat:
+            measures[repeat[0]].repeat_start = measures[repeat[1]].repeat_end = True
+        set_keys([Part('', [note(n.start, n.end, n.pitches[0]) for n in voice], voices=[voice])], measures)
+        return [(0, measures[0].key)] + [(i, m.key) for i, m in enumerate(measures) if m.new_key]
+
+    def test_key_changes(self):
+        self.assertEqual(self.keys((16, 0)), [(0, 0)])
+        self.assertEqual(self.keys((12, 0), (12, 4)), [(0, 0), (12, 4)])
+        self.assertEqual(self.keys((12, 0), (4, 4), (12, 0)), [(0, 0)])  # Too short
+        self.assertEqual(self.keys((12, 8), (12, 6)), [(0, -4), (12, -6)])  # Gb rather than F# after flats
+
+    def test_key_again_where_the_song_repeats(self):
+        self.assertEqual(self.keys((12, 0), (12, 4), repeat=(4, 23)), [(0, 0), (4, 0), (12, 4)])
+
+    def test_tied_note_keeps_its_spelling(self):
+        # G# in E major held into Ab major, where it would be Ab
+        voice = [ScoreNote(0, 768, [68])]
+        part = Part('', [note(0, 768, 68)], voices=[voice])
+        measures = build_measures([(0, 4, 4)], 768)
+        measures[0].key, measures[1].key, measures[1].new_key = 4, -4, True
+        elem = ET.Element('part')
+        MusicXmlGenerator(None, True)._write_part(elem, 'P1', part, measures, [], {})
+        self.assertEqual([step.text for step in elem.iter('step')], ['G', 'G'])
 
     def test_player_keeps_to_a_voice(self):
         spans = [note(t, t + 48, 60 + t // 48 % 3 * 9, 0) for t in range(0, 960, 48)]
