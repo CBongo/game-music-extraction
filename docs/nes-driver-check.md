@@ -6,6 +6,7 @@ pitch from the sound chip's registers, and compares that with the extractor's MI
     python tools/nes_driver_check.py mm2 nes/megaman2/megaman2b.nsf nes/megaman2/mid
     python tools/nes_driver_check.py mm1 nes/megaman/megaman.nes nes/megaman/mid
     python tools/nes_driver_check.py bionic nes/bionic/bionic.nes nes/bionic/mid
+    python tools/nes_driver_check.py lwings nes/lwings/lwings.nes nes/lwings/mid
     python tools/nes_driver_check.py smb nes/smb/smb.nes nes/smb/mid
     python tools/nes_driver_check.py wizwarr nes/wizwarr/wizwarr.nes nes/wizwarr/mid
 
@@ -64,6 +65,18 @@ are present, with the right start and length. Of the old output, 6511 of 8211 no
 - **Vibrato:** 4 notes of "Area 5,6,10" measure a semitone low, as in Mega Man.
 - **Drums:** no triangle drums. Most songs have one noise, in the rhythm of a marching snare drum. In the mixed songs, period 3 is hi-hat, 5 is snare and the
   others, mostly in falling fills, are toms. In "Area 5,6,10" a steady noise with accents is written as closed and open hi-hat, which is a guess.
+
+## Legendary Wings (`gme-55b.1`, 2026-12-29)
+
+The driver is that of Mega Man 2, `0x1000` bytes later (bank 5, `9000` per frame, `9003` starts a song, song table `9A50`), with its variables from `DA` on.
+`nes/lwings/lwings_mid.pl` uses `nes/CapcomSound.pm`. All notes of 15 songs are present but one of 14017, at the very end of "Lucky".
+
+- **"Ending" (left):** square 2 plays square 1's part later as an echo, so it also slows down later. A MIDI file has one tempo, so its last 12 notes or so are up to 3 frames off.
+- **"Lucky" (left):** fast triplets of the squares are up to 1.3 frames off, because the driver counts whole frames. The check then pairs some with their neighbours.
+- **Titles:** from the code that starts the songs. `02` plays with the text "WE HAVE CLEARED THIS AREA", `01` with "GAME OVER", `00` with the high scores after it. The areas start song 4 + area
+  (`D32F`). The side-scrolling parts take theirs from `AE7A` (bank 3) by their kind: palace, danger, lucky. `03` starts where the vertical part stops scrolling, `0e` near the end of
+  the side-scrolling one. `04` belongs to the scrolling text at `F8D7`. `0d` starts in the danger kind after a pause, and waits for the owner.
+- **Drums:** a guess from pitch and rhythm: noise periods 1 to 5 are hi-hat and 7 to 10 snare. In "Palace" period 1 is on beats 1 and 3 (open hi-hat), and 5 is the snare.
 
 ## Super Mario Bros. (`gme-cq9.13`, 2026-12-28)
 

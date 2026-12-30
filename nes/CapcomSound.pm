@@ -1,6 +1,6 @@
 package CapcomSound;
 #
-# Reads songs of the sound driver in Capcom's NES games (Mega Man, Mega Man 2, Bionic Commando) and writes txt/ and mid/ files.
+# Reads songs of the sound driver in Capcom's NES games (Mega Man, Mega Man 2, Bionic Commando, Legendary Wings) and writes txt/ and mid/ files.
 # Started as mm2mid.pl by chris bongaarts, 1 April 2002.  Checked against the driver: docs/nes-driver-check.md
 #
 

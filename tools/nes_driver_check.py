@@ -8,7 +8,7 @@ or rest; volume, slides and
 the choice of drums aren't compared.
 
 Usage: python tools/nes_driver_check.py GAME FILE MIDI_FOLDER [--songs 0 a ...] [--jobs 8] [--show 5]
-  GAME is mm1 (Mega Man, .nes), mm2 (Mega Man 2, NSF), bionic (Bionic Commando, .nes),
+  GAME is mm1 (Mega Man, .nes), mm2 (Mega Man 2, NSF), bionic (Bionic Commando, .nes), lwings (Legendary Wings, .nes),
   smb (Super Mario Bros., .nes) or wizwarr (Wizards & Warriors, .nes). The NSF must take the game's own song numbers. MIDI_FOLDER holds the extractor's mid files.
 """
 import argparse
@@ -70,6 +70,7 @@ GAMES = {
     "mm1": {"notes": capcom(0x9789, 0x9923), "bank": 4, "init": 0x9003, "update": 0x9000},
     "mm2": {"notes": capcom(0x877D, 0x8917)},
     "bionic": {"notes": capcom(0x877D, 0x8917, 0x00), "bank": 12, "init": 0x8003, "update": 0x8000},
+    "lwings": {"notes": capcom(0x977D, 0x9917, 0xDA), "bank": 5, "init": 0x9003, "update": 0x9000},
     "smb": {"notes": {0xF78A: mario(1, 0xF7, lambda a: a != 4), 0xF7E9: mario(0, 0xF8, lambda a: a != 4),
                       0xF83E: mario(2, 0xF9, lambda a: a != 4), 0xF893: mario(3, 0x7B0, lambda a: a == 0x20 or bool(a & 0x10)),
                       0xF86A: lambda c: None if c.a else (2, c.word(0xF5) + c.ram[0xF9] - 1, False, 0)},

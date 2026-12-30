@@ -41,6 +41,11 @@ Paths below that are gitignored exist only on the owner's machine.
   - Least sure: a long noise written as a hand clap, often in `8D`, `8E` and `94`.
   - Volumes were measured and corrected later the same day. Are the drums too loud or too soft next to the rest, in `81` for example?
 
+- [ ] **Do the Legendary Wings files sound right, and what is song `0d`?** (`gme-55b`, asked 2026-12-29; ~5 minutes.) They are in `nes/lwings/mid/` (gitignored).
+  Notes, lengths and tempo match the game's driver; the titles come from the game code and the drums are my reading. Only say if something is plainly wrong.
+  - `0d` starts in the Danger part after a pause. Is it a boss, or getting away?
+  - "Palace" has the least certain drums: a snare on beat 2 and in the second half of the bar, an open hi-hat on beats 1 and 3.
+
 - [ ] **Wizards & Warriors: which song is which?** (`gme-cq9.16`, asked 2026-12-28; ~10 minutes.) The files are in `nes/wizwarr/mid/` (gitignored). Notes, lengths and
   tempo match the game's driver; titles and drums are the open part.
   - Name these: `9e`, `be`, `c6`, `ee`, `f6`, `fe` (loops) and `b6`, `ce`, `de` (one or two seconds). Titles left on OC ReMix's list: "Black Magic Enemy" (boss), "Blue Caves ~ Pink

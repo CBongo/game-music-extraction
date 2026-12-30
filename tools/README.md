@@ -22,7 +22,7 @@ root. Paths come from arguments; the usage is at the top of each file.
 | Do the extracted FF6 songs match what the game's own driver plays (notes, times, octaves)? | `ff6_driver_check.py` |
 | The same for CT, FF2, FF5, SD3 and SoM songs (notes, times, lengths)? | `snes_driver_check.py` |
 | The same for F-Zero, Mario World, Lemmings and Gradius III (Nintendo's driver, Perl extractors), with pan, loudness and octaves? | `nspc_driver_check.py` |
-| The same for Mega Man, Mega Man 2, Bionic Commando, Super Mario Bros. and Wizards & Warriors (NES, from a .nes or NSF file)? | `nes_driver_check.py` |
+| The same for Mega Man, Mega Man 2, Bionic Commando, Legendary Wings, Super Mario Bros. and Wizards & Warriors (NES, from a .nes or NSF file)? | `nes_driver_check.py` |
 | Scores (MusicXML) of the F-Zero, Mario World, Lemmings and Gradius III songs? Settings in `snes/scores.yaml` | `nspc_scores.py` |
 | The same for Gradius III arcade (Z80, run in MAME), with levels? | `gradius3_driver_check.py` |
 | The same for Pac-Man arcade (Z80, run in MAME)? | `pacman_driver_check.py` |
