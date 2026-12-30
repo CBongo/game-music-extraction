@@ -6,8 +6,8 @@ import unittest
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from musicxml_generator import QUARTER, MusicXmlGenerator, build_measures, choose_clef, estimate_key, is_compound, make_compound, mark_dynamics, mark_staccato, restate_tempos, set_keys, tempo_unit, write_tempos  # noqa: E402
-from score_parts import SHIFT, Part, ScoreNote, Span, align_strums, arrange_parts, choose_clefs, divide, drop_echoes, find_graces, mark_instruments, merge_trills, split_slides, two_voices  # noqa: E402
+from musicxml_generator import QUARTER, MusicXmlGenerator, build_measures, choose_clef, choose_grid, estimate_key, is_compound, make_compound, mark_dynamics, mark_staccato, restate_tempos, set_keys, tempo_unit, write_tempos  # noqa: E402
+from score_parts import SHIFT, Part, ScoreNote, Span, align_strums, arrange_parts, choose_clefs, divide, drop_echoes, find_graces, mark_instruments, merge_tremolos, merge_trills, split_slides, two_voices  # noqa: E402
 
 
 def note(start, end, pitch, voice=0, program=73, instrument='17', named=True):
@@ -112,6 +112,44 @@ class ScorePartsTest(unittest.TestCase):
                            (((0, 12, 61), (12, 36, 60)), 120),
                            ([(i * 12, i * 12 + 12, 60 + i) for i in range(4)] + [(48, 192, 64)], 120)):  # A run
             self.assertFalse(any(n[3] for n in self.graced(*notes, bpm=bpm)))
+
+    @staticmethod
+    def tremolos(starts, levels=None, boundary=None, unit=24, percussion=True, last=None):
+        """Merge the strokes of one drum or pitch; (start, end, tremolo) of the notes that are left."""
+        part = Part("Drums", [note(s, s + 1 if percussion else s + 10, 38)._replace(levels=(v, v))
+                              for s, v in zip(starts, levels or [90] * len(starts))], percussion)
+        if last:
+            part.notes[-1] = part.notes[-1]._replace(end=last)
+        merge_tremolos(part, [0, 384], unit, boundary)
+        return [(n.start, n.end, n.tremolo) if n.tremolo else n.start for n in part.notes], part.notes
+
+    def test_drum_roll_and_its_last_hit(self):
+        self.assertEqual(self.tremolos(range(0, 97, 12))[0], [(0, 96, 12), 96])
+        self.assertEqual(self.tremolos([1, 13, 25, 37])[0], [(0, 48, 12)])  # A tick late
+        self.assertEqual(self.tremolos(range(12, 97, 12))[0], [12, (24, 96, 12), 96])
+        self.assertEqual(self.tremolos(range(0, 64, 8), unit=32)[0], [(0, 64, 8)])
+
+    def test_fast_roll_starts_on_the_beat(self):
+        self.assertEqual(self.tremolos(range(6, 100, 8))[0], [(0, 96, 8), 94])
+
+    def test_no_drum_roll(self):
+        for starts in ([0, 12, 24], range(0, 96, 24), range(0, 96, 16), [0, 12, 18, 30, 36, 48]):
+            self.assertEqual(self.tremolos(starts)[0], list(starts))
+
+    def test_drum_roll_is_divided(self):
+        self.assertEqual(self.tremolos(range(336, 432, 12), boundary=384)[0], [(336, 384, 12), (384, 432, 12)])
+        self.assertEqual(self.tremolos(range(0, 96, 12), [90, 60, 60, 60, 90, 60, 60, 60])[0], [(0, 48, 12), (48, 96, 12)])  # Accents
+
+    def test_drum_roll_gets_louder(self):
+        merged = self.tremolos(range(0, 96, 12), range(40, 120, 10))[1]
+        self.assertEqual([(n.levels, n.change) for n in merged], [((40, 110), (0, 96))])
+
+    def test_held_note_after_a_tremolo(self):
+        self.assertEqual(self.tremolos(range(0, 60, 12), percussion=False, last=96)[0], [(0, 48, 12), 48])
+
+    def test_beat_keeps_the_start_of_a_roll(self):
+        self.assertEqual(choose_grid([0, 32, 64], 96)[:2], (32, True))
+        self.assertEqual(choose_grid([0, 8, 24], 96, [24])[1:], (False, 0))
 
     def test_trills(self):
         def written(pitches, ticks=12):

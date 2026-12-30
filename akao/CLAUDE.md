@@ -120,6 +120,10 @@ The AKAO extractor uses a two-pass architecture:
   goes on from the pitch of the moment (FF7 `800317A8`). Where a sliding note sounds together with another on its channel, it jumps too. Check with `tools/akao_slide_check.py`
 - **Grace notes in scores**: `find_graces()` takes up to three notes of at most a 32nd and 0.08 s that lead into a note three times as long as all of
   them. The long note moves to the beat if the first grace note was on it. Not for drums (flams), and not in MIDI files
+- **Tremolos and drum rolls in scores**: `merge_tremolos()` writes four or more strokes of one pitch, 12 ticks (32nds) or less apart, as one note with
+  tremolo strokes, and a hairpin if they get louder or softer. It starts and ends on sixteenths (triplet eighths in 12/8); the hit after a roll stays a note.
+  Three strokes, counting the flags of the note, are 32nds; faster rolls have three whatever the note. Drums hit during a roll are a voice of their own.
+  MIDI files have every stroke, and MuseScore plays 32nds from the score
 - **Trills in scores**: `merge_trills()` writes six or more notes faster than sixteenths that alternate by a semitone or whole tone as a trill on the lower one
 - **Keys in scores**: estimated by `estimate_key()`; `key: "D major"` on a song in the YAML file replaces the estimate. Where two keys
   fit about equally, the tonic chord with more weight decides, unless C fits best. That choice is uncertain: on songs with a clear key it is right in 64%,

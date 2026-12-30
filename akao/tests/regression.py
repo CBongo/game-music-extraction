@@ -65,6 +65,7 @@ def check_score(path: Path) -> dict:
                 if note.find('grace') is not None:
                     counts['graces'] = counts.get('graces', 0) + 1
                     continue
+                counts['tremolos'] = counts.get('tremolos', 0) + (note.find('notations/ornaments/tremolo') is not None)
                 duration, voice = int(note.findtext('duration')), note.findtext('voice')
                 if duration <= 0:
                     raise ValueError(f"{where}: duration {duration}")

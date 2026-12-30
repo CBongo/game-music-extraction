@@ -28,6 +28,11 @@ Paths below that are gitignored exist only on the owner's machine.
 
 ## 1. Listen and look
 
+- [ ] **Do the tremolos and drum rolls read well?** (`gme-9rr.66`, asked 2026-12-30; ~5 minutes.) Five PDFs are in `akao/xml/review/2026-12-30-tremolo/`
+  (gitignored): "Gau" (from bar 9), "Monarch on the Shore", "Awakened Forest", "Wyvern" and "Courage and Pride".
+  - Four or more 32nds on one pitch become one note with strokes. Would you want fewer, or more, before that happens?
+  - Bass drum patterns that fast get strokes too, as in "Steel and Traps". Would you write those out instead?
+
 - [ ] **Do these songs belong in 12/8?** (`gme-9rr.59`, asked 2026-12-30; ~5 minutes.) Songs in 4/4 whose beats are nearly all triplets are now written in 12/8,
   46 in total. Seven PDFs are in `akao/xml/review/2026-12-30-score-check/` (gitignored). Name any song that should go back to 4/4 with triplets.
   - The ones I'm least sure of: "Opening - Bombing Mission" (FF7), "Kuja's Theme" (FF9) and "Kaeru's Theme" (CT).

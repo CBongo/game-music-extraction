@@ -55,6 +55,10 @@ GRACE_TICKS = 12  # Longest grace note: a 32nd,
 GRACE_SECONDS = 0.08  # or shorter in slow songs
 GRACE_RATIO = 3  # The note after them lasts this many times as long as all of them
 MOST_GRACES = 3
+TREMOLO_STEP = 12  # Notes of one pitch repeated this fast (32nds) are a tremolo or drum roll
+MEASURED_TREMOLO = 9  # Ticks. Slower strokes are 32nds, faster ones aren't counted
+TREMOLO_STROKES = 4  # Fewer are written as they are
+TREMOLO_ACCENT = 1.25  # A stroke this much louder than both neighbours starts another one
 TRILL_NOTES = 6  # Fewer notes that alternate are written as they are
 TRILL_TICKS = 16  # And so are longer ones: from sixteenths on it is a figure
 TRANSPOSITIONS: Dict[int, Tuple[int, int]] = {
@@ -100,6 +104,7 @@ class Span(NamedTuple):
     slide: int = 0  # Semitones by which the pitch slides up to the end, slowly enough to be written
     approach: int = 0  # Semitones by which the pitch slides into the note
     graces: Tuple[int, ...] = ()  # Pitches of the grace notes before it
+    tremolo: int = 0  # Ticks from stroke to stroke, if it is a tremolo or roll
 
 
 def split_slides(span: Span, slides: List[Tuple[int, int, int]]) -> List[Span]:
@@ -192,6 +197,71 @@ def find_graces(part: 'Part', tempos: List[Tuple[int, float]]) -> None:
         part.notes += result
 
 
+def merge_tremolos(part: 'Part', bars: List[int], unit: int, boundary: Optional[int] = None) -> None:
+    """Turn quick repetitions of a pitch into tremolos, or drum rolls, in place.
+
+    A tremolo starts and ends on multiples of `unit`. Strokes before and after that, such as the hit that ends a drum roll, stay notes.
+
+    Args:
+        part: Part with unquantized notes: one voice, or all drums
+        bars: Start of each bar
+        unit: Shortest note value, in ticks, that a tremolo starts or ends on
+        boundary: Time that no tremolo crosses, because the song repeats from there
+    """
+    slack = TREMOLO_STEP // 3  # Ticks that strokes can be off
+    lines: Dict[int, List[Span]] = defaultdict(list)
+    for span in sorted(part.notes, key=lambda span: span.start):
+        lines[span.pitch if part.percussion else 0].append(span)
+
+    def level(line: List[Span], idx: int) -> int:
+        return line[idx].levels[0] if idx < len(line) else 0
+
+    def follows(line: List[Span], idx: int, first: int) -> bool:
+        """Whether a note goes on with the tremolo that starts at `first`."""
+        before, span = line[idx - 1], line[idx]
+        step = span.start - before.start
+        accent = level(line, idx) > TREMOLO_ACCENT * max(level(line, idx - 1), level(line, idx + 1), 1)
+        return (span.pitch == before.pitch and 2 <= step <= TREMOLO_STEP + 1 and abs(step - (line[first + 1].start - line[first].start)) <= 1
+                and not (span.slide or span.approach or span.graces or before.slide or accent and idx > first + 1)
+                and (boundary is None or not before.start < boundary - slack <= span.start))
+
+    def as_tremolo(line: List[Span], first: int, stop: int) -> Optional[Tuple[Span, int]]:
+        """The tremolo that begins with a stroke, and the index of the first note after it."""
+        start = line[first].start
+        bar = bars[max(0, bisect_right(bars, start + slack) - 1)]
+        begin = bar + round((start - bar) / unit) * unit
+        step = (line[stop - 1].start - start) / (stop - 1 - first)
+        if abs(begin - start) > (slack if step > MEASURED_TREMOLO else SHIFT):
+            return None
+        last = line[stop - 1]
+        limit = last.start + (step if part.percussion or last.end - last.start <= step + 2 else 0) + slack
+        end = begin + int((limit - begin) // unit) * unit
+        after = next((idx for idx in range(first, stop) if line[idx].start >= end - slack), stop)
+        if after - first < TREMOLO_STROKES:
+            return None
+        levels = level(line, first), level(line, after - 1)
+        if levels[0] > TREMOLO_ACCENT * level(line, first + 1):
+            levels = levels[0], levels[0]  # Just the first stroke is loud
+        return line[first]._replace(start=begin, end=end, levels=levels, tremolo=round(step), slurred=False,
+                                    change=(begin, end) if levels[0] != levels[1] else None), after
+
+    part.notes = []
+    for line in lines.values():
+        first = 0
+        while first < len(line):
+            stop = first + 1
+            while stop < len(line) and follows(line, stop, first):
+                stop += 1
+            tremolo = as_tremolo(line, first, stop) if stop - first >= TREMOLO_STROKES else None
+            if tremolo:
+                part.notes.append(tremolo[0])
+                first = tremolo[1]
+            else:
+                part.notes.append(line[first])
+                first += 1
+    part.notes.sort(key=lambda span: span.start)
+
+
 def merge_trills(voice: List['ScoreNote']) -> List['ScoreNote']:
     """Write fast alternation between neighbouring notes as a trill on the lower one."""
     merged: List[ScoreNote] = []
@@ -248,6 +318,7 @@ class ScoreNote:
     approach: int = 0  # As in Span
     graces: List[List[int]] = field(default_factory=list)  # Pitches of the grace notes (or chords) before it
     trill: int = 0  # Semitones up to the other note, if it is a trill
+    tremolo: int = 0  # As in Span
     line_from: bool = False  # A slide line from the note before ends here
     line_to: bool = False  # And one to the next note begins here
 

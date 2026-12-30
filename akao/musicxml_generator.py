@@ -14,14 +14,15 @@ from dataclasses import dataclass, replace
 from itertools import groupby
 from pathlib import Path
 from statistics import median_low
-from typing import Callable, Dict, List, NamedTuple, Optional, Set, Tuple
+from typing import Callable, Dict, List, NamedTuple, Optional, Sequence, Set, Tuple
 
 from format_base import GM_DRUMS, GM_INSTRUMENTS, instrument_name, merge_tempos
 from output_generators import time_signatures
-from score_parts import LEDGER_READERS, QUARTER, SHIFT, Mark, Part, ScoreNote, Span, arrange_parts, choose_clefs, find_graces, link_slides, mark_echo, mark_instruments, mark_ringing, mark_strums, merge_trills, split_slides, two_voices
+from score_parts import LEDGER_READERS, MEASURED_TREMOLO, QUARTER, SHIFT, Mark, Part, ScoreNote, Span, arrange_parts, choose_clefs, find_graces, link_slides, mark_echo, mark_instruments, mark_ringing, mark_strums, merge_tremolos, merge_trills, split_slides, two_voices
 
 # Plain note values in ticks, and the same values inside a 3:2 tuplet
 TYPES = {384: 'whole', 192: 'half', 96: 'quarter', 48: 'eighth', 24: '16th', 12: '32nd', 6: '64th', 3: '128th'}
+FLAGS = {'eighth': 1, '16th': 2}
 STRAIGHT = {ticks: (name, 0) for ticks, name in TYPES.items()}
 STRAIGHT.update({ticks * 3 // 2: (name, 1) for ticks, name in TYPES.items() if ticks > 3})
 TRIPLET = {ticks * 2 // 3: value for ticks, value in STRAIGHT.items() if ticks % 3 == 0 and ticks >= 6}
@@ -187,12 +188,13 @@ def find_repeat(parts: List[Part], measures: List[Measure], intro: int, loop: in
     return start, start + length
 
 
-def choose_grid(points: List[int], cell: int) -> Tuple[int, bool, int]:
+def choose_grid(points: List[int], cell: int, fixed: Sequence[int] = ()) -> Tuple[int, bool, int]:
     """Pick the simplest grid that fits the note boundaries inside one cell.
 
     Args:
         points: Offsets within the cell
         cell: Cell length in ticks
+        fixed: Offsets that must stay where they are, if any grid allows it
 
     Returns:
         Tuple of (grid step in ticks, True if it is a triplet grid, shift of the
@@ -205,14 +207,17 @@ def choose_grid(points: List[int], cell: int) -> Tuple[int, bool, int]:
     best = None
     for divisor, penalty in grids:
         step = cell // divisor
-        if step < 6:
+        if step < 6 or step not in STRAIGHT and any(p % 32 and p % 48 for p in fixed):  # Inside a triplet
             continue
         for shift in range(-SHIFT, SHIFT + 1):
+            if any(round((p - shift) / step) * step != p for p in fixed):
+                continue
             errors = (abs(p - shift - round((p - shift) / step) * step) for p in points)
             cost = penalty + abs(shift) / 2 + sum(errors)
             if best is None or cost < best[0]:
                 best = (cost, step, step not in STRAIGHT, shift)
-    assert best is not None
+    if best is None:
+        return choose_grid(points, cell)
     return best[1:]
 
 
@@ -246,6 +251,7 @@ def quantize(part: Part, measures: List[Measure]) -> int:
         Number of notes too short to notate
     """
     cells: Dict[int, List[int]] = {}
+    fixed: Dict[int, List[int]] = defaultdict(list)  # Starts and ends of tremolos
     lengths: Dict[int, int] = {}
     starts: List[int] = []
     for measure in measures:
@@ -265,12 +271,14 @@ def quantize(part: Part, measures: List[Measure]) -> int:
         following = bisect_right(onsets, start + SHIFT)
         return bool(part.ring) and following < len(onsets) and onsets[following] < end - SHIFT
 
-    for start, end, *_ in part.notes:
-        # The end of a ringing note says nothing about the rhythm
-        for time in (start,) if part.percussion or rings(start, end) else (start, end):
+    for start, end, *_, tremolo in part.notes:
+        # The end of a ringing note or drum says nothing about the rhythm
+        for time in (start,) if not tremolo and (part.percussion or rings(start, end)) else (start, end):
             if time < final:
                 cells[cell_of(time)].append(time - cell_of(time))
-    grids = {start: choose_grid(points, lengths[start]) for start, points in cells.items()}
+                if tremolo:
+                    fixed[cell_of(time)].append(time - cell_of(time))
+    grids = {start: choose_grid(points, lengths[start], fixed[start]) for start, points in cells.items()}
 
     def snap(time: int) -> int:
         if time >= final:
@@ -279,17 +287,17 @@ def quantize(part: Part, measures: List[Measure]) -> int:
         step, _, shift = grids[start]
         return start + max(0, int((time - start - shift) / step + 0.5) * step)
 
-    chords: Dict[Tuple[int, ...], List[Span]] = defaultdict(list)
+    chords: Dict[Tuple[int, ...], List[Span]] = defaultdict(list)  # (start, end, tremolo[, line]) -> notes
     dropped = 0
     if part.percussion:
-        # One voice: a drum lasts to the next hit or beat, however long the game holds it
-        hits = sorted({snap(span.start) for span in part.notes} | {final})
+        # One voice: a drum lasts to the next hit or beat, however long the game holds it. A roll with hits against it needs a second one
+        hits = sorted({snap(span.start) for span in part.notes} | {snap(span.end) for span in part.notes if span.tremolo} | {final})
         for span in part.notes:
             first = snap(span.start)
             if first < final:
                 cell = cell_of(first)
-                last = min(hits[bisect_right(hits, first)], cell + lengths[cell])
-                chords[(first, last)].append(span)
+                last = snap(span.end) if span.tremolo else min(hits[bisect_right(hits, first)], cell + lengths[cell])
+                chords[(first, last, span.tremolo)].append(span)
     for span in [] if part.percussion else part.notes:
         first, last = snap(span.start), snap(span.end)
         if first == final:
@@ -299,10 +307,10 @@ def quantize(part: Part, measures: List[Measure]) -> int:
         if last <= first:
             dropped += 1
             continue
-        chords[(first, last, span.voice) if part.ring else (first, last)].append(span)
+        chords[(first, last, span.tremolo, span.voice) if part.ring else (first, last, span.tremolo)].append(span)
 
     notes: List[ScoreNote] = []
-    for (start, end, *line), spans in sorted(chords.items()):
+    for (start, end, tremolo, *line), spans in sorted(chords.items()):
         note = ScoreNote(start, end, sorted({span.pitch for span in spans}),
                          (max(span.levels[0] for span in spans), max(span.levels[1] for span in spans)),
                          any(span.slurred for span in spans), line=line[0] if line else 0,
@@ -310,7 +318,7 @@ def quantize(part: Part, measures: List[Measure]) -> int:
                          echoed=any(span.echoed for span in spans),
                          slide=next((span.slide for span in spans if span.slide), 0),
                          approach=next((span.approach for span in spans if span.approach), 0),
-                         change=merge_changes(spans),
+                         change=merge_changes(spans), tremolo=tremolo,
                          graces=[sorted(set(chord)) for chord in zip(*(span.graces for span in spans if span.graces))],
                          instrument=(spans[0].program, spans[0].instrument, spans[0].named))
         dropped += len(spans) - len(note.pitches)
@@ -349,7 +357,8 @@ def quantize(part: Part, measures: List[Measure]) -> int:
 def make_compound(part: Part):
     """Stretch the quantized notes of a part, in place, so that a beat of three triplet eighths becomes a dotted quarter."""
     part.voices = [[replace(note, start=note.start * 3 // 2, end=note.end * 3 // 2,
-                            change=note.change and (note.change[0] * 3 // 2, note.change[1] * 3 // 2)) for note in voice]
+                            change=note.change and (note.change[0] * 3 // 2, note.change[1] * 3 // 2),
+                            tremolo=note.tremolo * 3 // 2) for note in voice]
                    for voice in part.voices]
     part.triplet_cells = {}
 
@@ -363,7 +372,7 @@ def mark_staccato(voice: List[ScoreNote], measures: List[Measure]):
 
     def fits(note: ScoreNote, ticks: int) -> bool:
         """Whether one plain note of this length can stand here and is at least twice as long as the sound."""
-        if (note.end - note.start) * 2 > ticks or ticks > QUARTER:
+        if (note.end - note.start) * 2 > ticks or ticks > QUARTER or note.tremolo:
             return False
         measure = measures[bisect_right(bars, note.start) - 1]
         offset = note.start - measure.start
@@ -1026,6 +1035,9 @@ class MusicXmlGenerator:
         repeat = find_repeat(parts, measures, intro, loop, voice_loops)
         if repeat:
             measures, tempos = self._apply_repeat(parts, signatures, tempos, pickup, *repeat)
+        for part in parts:
+            # A beat in three parts is divided into eighths, others into sixteenths
+            merge_tremolos(part, [measure.start for measure in measures], QUARTER // 3 if compound else QUARTER // 4, repeat[0] if repeat else None)
         if self.patch_based_tracks:
             # After the search for the repeat, so that both loops can't be shared out differently
             parts = arrange_parts(parts, [measure.start for measure in measures])
@@ -1400,8 +1412,8 @@ class MusicXmlGenerator:
                 ET.SubElement(note_elem, 'staff').text = str(staff)
             return
 
-        # A drum hit is one note, with rests for any time left over
-        pieces = [(pos, ticks, triplet, None if note and part.percussion and pos > note.start else note)
+        # A drum hit is one note, with rests for any time left over. A roll lasts
+        pieces = [(pos, ticks, triplet, None if note and part.percussion and pos > note.start and not note.tremolo else note)
                   for start, end, note in spans
                   for pos, ticks, triplet in split_duration(start, end, measure, part.triplet_cells)]
 
@@ -1438,7 +1450,7 @@ class MusicXmlGenerator:
                 ET.SubElement(note_elem, 'duration').text = str(ticks)
 
                 ties = []
-                if note and not part.percussion:
+                if note and (note.tremolo or not part.percussion):
                     if pos > note.start:
                         ties.append('stop')
                     if pos + ticks < note.end:
@@ -1485,9 +1497,10 @@ class MusicXmlGenerator:
                     if note.slide and not note.line_to and ends:
                         articulations.append('doit' if note.slide > 0 else 'falloff')
                 trill = note.trill if note and not chord_idx else 0
+                tremolo = note.tremolo if note and not chord_idx else 0
                 strum = note.strum if note and pos == note.start else ''
                 after_grace = note and note.graces and pos == note.start and not chord_idx
-                if ties or tuplet or slur or after_grace or lines or articulations or strum or trill:
+                if ties or tuplet or slur or after_grace or lines or articulations or strum or trill or tremolo:
                     notations = ET.SubElement(note_elem, 'notations')
                     for tie in ties:
                         ET.SubElement(notations, 'tied', type=tie)
@@ -1511,6 +1524,10 @@ class MusicXmlGenerator:
                             ET.SubElement(ornaments, 'wavy-line', type='start', number=voice)
                         elif pos > note.start and pos + ticks == note.end:
                             ET.SubElement(ornaments, 'wavy-line', type='stop', number=voice)
+                    if tremolo:
+                        # Strokes and flags together say how fast: three for 32nds. Faster ones are just as fast as possible
+                        strokes = 3 - FLAGS.get(name, 0) if tremolo > MEASURED_TREMOLO else 3
+                        ET.SubElement(ET.SubElement(notations, 'ornaments'), 'tremolo', type='single').text = str(max(1, strokes))
                     if strum:
                         # Without an arrow, the sign means from the lowest note up
                         ET.SubElement(notations, 'arpeggiate', {'direction': 'down'} if strum == 'down' else {})
