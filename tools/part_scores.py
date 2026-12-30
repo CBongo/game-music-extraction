@@ -14,7 +14,7 @@ Folded are sections of whole bars that come again at once with the same notes, m
 - of two or three bars, at least three times, and single bars, at least four times
 - of four bars or more with another ending: voltas
 
-A tie, slur or hairpin never crosses a repeat sign. Repeats can't be nested, so if there are any within the main loop
+A tie, slur, slide or hairpin never crosses a repeat sign. Repeats can't be nested, so if there are any within the main loop
 of the song, that becomes a D.S. (or D.C.), "with repeats". MuseScore prints this, but plays the jump only if its import
 preference to infer text types is on, and then without the repeats.
 
@@ -159,6 +159,7 @@ def read_bars(part: ET.Element, first_part: ET.Element) -> list[Bar]:
             pitch, voice = text_of(elem.find("pitch")), elem.findtext("voice")
             # Stops first: a note can end one tie or slur and begin the next
             signs = sorted((*(("tie", pitch, voice, e.get("type")) for e in elem.findall("tie")),
+                            *(("slide", e.get("number"), voice, e.get("type")) for e in elem.iter("slide")),
                             *(("slur", e.get("number"), voice, e.get("type")) for e in elem.iter("slur")),
                             *(("wedge", "", "", e.get("type")) for e in elem.iter("wedge"))), key=lambda sign: sign[3] != "stop")
             for *sign, action in signs:

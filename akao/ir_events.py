@@ -29,6 +29,7 @@ class IREventType(Enum):
     VIBRATO_OFF = "vibrato_off"
     TREMOLO_ON = "tremolo_on"
     TREMOLO_OFF = "tremolo_off"
+    PITCH_SLIDE = "pitch_slide"  # Of the next note, or of the sounding one at a tie
     PORTAMENTO_ON = "portamento_on"
     PORTAMENTO_OFF = "portamento_off"
     SLUR_ON = "slur_on"
@@ -505,6 +506,11 @@ def make_tremolo_on(offset: int, operands: Optional[List[int]] = None) -> IREven
 def make_tremolo_off(offset: int) -> IREvent:
     """Create a tremolo off event."""
     return IREvent(type=IREventType.TREMOLO_OFF, offset=offset)
+
+
+def make_pitch_slide(offset: int, length: int, semitones: int, operands: Optional[List[int]] = None) -> IREvent:
+    """Create a slide of the next note's pitch, from its start, by a number of semitones."""
+    return IREvent(type=IREventType.PITCH_SLIDE, offset=offset, duration=length, value=semitones, operands=operands or [])
 
 
 def make_portamento_on(offset: int, operands: Optional[List[int]] = None) -> IREvent:

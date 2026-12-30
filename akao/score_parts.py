@@ -49,6 +49,11 @@ RINGING_NOTES = 3  # As many cut notes within a whole note get the direction
 SAME_RHYTHM = 0.6  # Guitar lines have one rhythm if this part of the shorter one's notes start together
 
 # GM program -> semitones from the written to the sounding note, and sharps added to the key signature
+QUICK_SLIDE = 24  # Ticks. Slides that take no longer are a change of note
+HEARD_SLIDE = 12  # Shorter ones into a note are part of its attack, and not written
+SHORTEST = 12  # Ticks. What a slide leaves of a note is not a note of its own if it is shorter
+TRILL_NOTES = 6  # Fewer notes that alternate are written as they are
+TRILL_TICKS = 16  # And so are longer ones: from sixteenths on it is a figure
 TRANSPOSITIONS: Dict[int, Tuple[int, int]] = {
     56: (-2, 2), 59: (-2, 2), 71: (-2, 2), 64: (-2, 2), 66: (-14, 2),  # Trumpets, clarinet, soprano and tenor sax in Bb
     65: (-9, 3), 67: (-21, 3),  # Alto and baritone sax in Eb
@@ -88,6 +93,90 @@ class Span(NamedTuple):
     strum: str = ''  # 'up' or 'down' if it belongs to a chord strummed from the lowest or highest note
     echoed: bool = False  # By a voice that is left out
     change: Optional[Tuple[int, int]] = None  # When the level begins and stops changing, if known
+    slide: int = 0  # Semitones by which the pitch slides up to the end, slowly enough to be written
+    approach: int = 0  # Semitones by which the pitch slides into the note
+
+
+def split_slides(span: Span, slides: List[Tuple[int, int, int]]) -> List[Span]:
+    """Divide a note whose pitch slides into the notes it is heard as.
+
+    Most slides start inside a held note and are over at once: a new note, played without a new attack. A slower one ends in the
+    new note, or at the end of the old one if nothing is left of it. A pitch that quickly moves on before it is steady is no note.
+
+    Args:
+        span: The note, with the pitch it starts at
+        slides: (start after that of the note, length, semitones) of the slides. They add up
+    """
+    pieces: List[Span] = []
+    current = span
+    moving: Optional[int] = None  # Start of quick slides that haven't come to rest
+    pitch = span.pitch
+    for idx, (after, length, semitones) in enumerate(slides):
+        start = span.start + after
+        limit = span.start + slides[idx + 1][0] if idx + 1 < len(slides) else span.end
+        if start >= span.end:
+            break
+        pitch = max(0, min(127, pitch + semitones))
+        if length <= QUICK_SLIDE and limit < span.end and limit - start - length < SHORTEST:
+            moving = start if moving is None else moving
+            continue
+        if moving is not None:
+            start, moving = moving, None
+        if length <= QUICK_SLIDE or limit - start <= SHORTEST:
+            if start - current.start < SHORTEST:
+                current = current._replace(pitch=pitch, approach=semitones if length >= HEARD_SLIDE else 0)
+            elif pitch != current.pitch:
+                pieces.append(current._replace(end=start, slurred=True))
+                current = current._replace(start=start, pitch=pitch, approach=0)
+        elif start + length <= limit - SHORTEST or limit < span.end:
+            arrival = min(start + length, limit)
+            pieces.append(current._replace(end=arrival, slurred=True, slide=semitones))
+            current = current._replace(start=arrival, pitch=pitch, approach=0)
+        else:
+            current = current._replace(slide=round(semitones * min(1, (limit - start) / length)))
+    pieces.append(current)
+    if len(pieces) == 1:
+        return pieces
+    first, last = span.levels
+
+    def level(time: int) -> int:
+        return round(first + (last - first) * (time - span.start) / max(1, span.end - span.start))
+
+    return [piece._replace(levels=(level(piece.start), level(piece.end)), change=None) for piece in pieces]
+
+
+def merge_trills(voice: List['ScoreNote']) -> List['ScoreNote']:
+    """Write fast alternation between neighbouring notes as a trill on the lower one."""
+    merged: List[ScoreNote] = []
+    first = 0
+    while first < len(voice):
+        last = first + 1  # After the passage
+        while last < len(voice) and voice[last].start == voice[last - 1].end and all(
+                len(note.pitches) == 1 and note.end - note.start <= TRILL_TICKS and not note.slide for note in voice[last - 1:last + 1]) \
+                and 1 <= abs(voice[last].pitches[0] - voice[last - 1].pitches[0]) <= 2 \
+                and (last < first + 2 or voice[last].pitches == voice[last - 2].pitches) \
+                and voice[last].instrument == voice[first].instrument:
+            last += 1
+        if last - first < TRILL_NOTES:
+            merged.append(voice[first])
+            first += 1
+            continue
+        run = voice[first:last]
+        low, high = sorted(note.pitches[0] for note in run[:2])
+        merged.append(replace(run[0], end=run[-1].end, pitches=[low], levels=(run[0].levels[0], run[-1].levels[1]),
+                              slurred=run[-1].slurred, change=None, trill=high - low))
+        first = last
+    return merged
+
+
+def link_slides(part: 'Part'):
+    """Find the notes between which slides are written as lines, in place."""
+    for staff in part.staves:
+        for voice in staff.voices:
+            for note, following in zip(voice, voice[1:]):
+                if note.slide and following.start == note.end and len(note.pitches) == len(following.pitches) == 1 \
+                        and (following.pitches[0] - note.pitches[0]) * note.slide > 0:
+                    note.line_to = following.line_from = True
 
 
 @dataclass
@@ -108,6 +197,11 @@ class ScoreNote:
     change: Optional[Tuple[int, int]] = None  # As in Span
     instrument: Tuple[int, str, bool] = (0, '', True)  # Program, instrument and named, as in Span
     slur: str = ''  # 'start' or 'stop' if a written slur begins or ends here
+    slide: int = 0  # As in Span
+    approach: int = 0  # As in Span
+    trill: int = 0  # Semitones up to the other note, if it is a trill
+    line_from: bool = False  # A slide line from the note before ends here
+    line_to: bool = False  # And one to the next note begins here
 
 
 class Mark(NamedTuple):

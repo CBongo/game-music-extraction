@@ -53,7 +53,7 @@ opcodes:
   0xC5: {semantic: "volume_fade"}     # Volume fade (per ff3mus.pl line 43)
   0xC6: {semantic: "pan"}             # Balance/Pan (per ff3mus.pl line 44)
   0xC7: {semantic: "pan_fade"}        # Balance/Pan fade (per ff3mus.pl line 44)
-  0xC8: {semantic: "portamento_on"}   # Portamento settings
+  0xC8: {semantic: "pitch_slide"}   # Portamento settings
   0xC9: {semantic: "vibrato_on"}      # Vibrato settings
   0xCA: {semantic: "vibrato_off"}     # Vibrato off
   0xCB: {semantic: "tremolo_on"}      # Tremolo settings

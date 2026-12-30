@@ -60,7 +60,7 @@ opcodes:
   0xC5: {semantic: "volume_fade"}
   0xC6: {semantic: "pan"}
   0xC7: {semantic: "pan_fade"}
-  0xC8: {semantic: "portamento_on"}
+  0xC8: {semantic: "pitch_slide"}
   0xC9: {semantic: "vibrato_on"}
   0xCA: {semantic: "vibrato_off"}
   0xCB: {semantic: "tremolo_on"}

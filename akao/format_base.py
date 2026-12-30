@@ -746,6 +746,56 @@ def follow_level(note: Dict, first: int, last: int, start: int, stop: int) -> No
         note['change'] = (note.get('change', times)[0], times[-1])
 
 
+SLIDES = (IREventType.PITCH_SLIDE, IREventType.PORTAMENTO_ON, IREventType.PORTAMENTO_OFF)
+
+
+@dataclass
+class PitchSlides:
+    """Pitch slides of a voice. Notes get them as 'slides': (start after the note's, length, semitones), in MIDI ticks.
+
+    A note that portamento reaches from the one before has 'glide' instead: (length, semitones from that note).
+    """
+    tick_scale: int
+    pending: Optional[Tuple[int, int]] = None  # Length and semitones, for the next note or tie
+    every: Optional[Tuple[int, int, int]] = None  # Delay, length and semitones, for all notes
+    portamento: int = 0  # Length, for all notes
+    previous: Optional[int] = None  # Pitch at the end of the last note, unless a rest came after it
+
+    def command(self, event: IREvent) -> None:
+        """Take a slide command."""
+        if event.type == IREventType.PITCH_SLIDE:
+            self.pending = (event.duration or 0, int(event.value or 0))
+        elif event.type == IREventType.PORTAMENTO_OFF:
+            self.every, self.portamento = None, 0
+        elif len(event.operands) >= 3:
+            self.every = (event.operands[0], event.operands[1], event.operands[2] - (event.operands[2] & 0x80) * 2)
+        else:
+            self.portamento, self.previous = event.operands[0], None
+
+    def note(self, note: Dict) -> None:
+        """Give a new note its slides."""
+        if note['percussion']:
+            self.pending = None
+            return
+        if self.portamento and self.previous not in (None, note['note']):
+            note['glide'] = (self.portamento * self.tick_scale, note['note'] - self.previous)
+        if self.every and self.every[2]:
+            note['slides'] = [(self.every[0] * self.tick_scale, self.every[1] * self.tick_scale, self.every[2])]
+        self.previous = note['note']
+        self.add(note, 0)
+
+    def add(self, note: Optional[Dict], start: int) -> None:
+        """Give the waiting slide to a note, from a time after its start: 0, or where a tie extends it."""
+        if note and self.pending and self.pending[1]:
+            note.setdefault('slides', []).append((start, self.pending[0] * self.tick_scale, self.pending[1]))
+            self.previous = (self.previous or note['note']) + self.pending[1]
+        self.pending = None
+
+    def rest(self) -> None:
+        """Portamento starts anew after a rest."""
+        self.previous = None
+
+
 @dataclass
 class Pass2State:
     """Mutable state for Pass 2 MIDI event generation.

@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from extractor import SequenceExtractor
 
 # Import base classes
-from format_base import FadingLevel, SequenceFormat, NOTE_NAMES, Pass2State, create_render_strategy, follow_level, linear_to_midi
+from format_base import FadingLevel, SequenceFormat, NOTE_NAMES, SLIDES, Pass2State, PitchSlides, create_render_strategy, follow_level, linear_to_midi
 
 # Import IR event classes
 from ir_events import (
@@ -26,7 +26,7 @@ from ir_events import (
     make_volume, make_volume_fade, make_pan, make_pan_fade,
     make_patch_change, make_time_signature, make_loop_start, make_loop_end, make_loop_branch, make_loop_break, make_goto,
     make_call, make_return, make_game_jump,
-    make_vibrato_on, make_vibrato_off, make_tremolo_on, make_tremolo_off,
+    make_pitch_slide, make_portamento_off, make_portamento_on, make_vibrato_on, make_vibrato_off, make_tremolo_on, make_tremolo_off,
     make_slur_on, make_slur_off, make_roll_on, make_roll_off, make_utility_duration, make_fixed_duration, make_transpose, make_master_volume, make_percussion_mode_on, make_percussion_mode_off, make_halt, make_unknown
 )
 
@@ -407,6 +407,7 @@ class AKAOBase(SequenceFormat):
                 state.midi_events.append(self._make_controller_event(0, 93, self.DOUBLE_CHORUS))
 
         explicit_length = False  # Of the last note or tie: not from the duration table
+        slides = PitchSlides(state.tick_scale)
         expression = FadingLevel(self.default_velocity / 127.0)
         track_volume = FadingLevel(state.master_volume)
         pan = FadingLevel(float(state.current_pan))
@@ -543,6 +544,7 @@ class AKAOBase(SequenceFormat):
                     'velocity': 0,  # Set by advance(), with 'levels' at the start and end of the note
                     'slurred': state.slur_enabled,  # Into the next note
                 }
+                slides.note(note)
                 state.midi_events.append(note)
 
                 # ALWAYS advance time by FULL MIDI duration (unmodified by staccato/gate)
@@ -551,6 +553,7 @@ class AKAOBase(SequenceFormat):
 
             elif event.type == IREventType.REST:
                 assert event.duration is not None, "REST event must have duration"
+                slides.rest()
                 # The driver looks ahead to the next note (FF8 8001B1F4, FF9 8005DB40, CC 80052E64). A rest ends a
                 # slur, but FD doesn't: there only a note with an explicit length is released early
                 if not event.metadata.get('explicit_length'):
@@ -566,6 +569,7 @@ class AKAOBase(SequenceFormat):
                 assert event.duration is not None, "TIE event must have duration"
                 tie_dur = event.duration * state.tick_scale
                 note = state.tied_note()
+                slides.add(note, note['written_duration'] if note else 0)
                 if note:
                     # The note is held up to the tie, and the tie has a gate of its own
                     held = state.slur_enabled or state.roll_enabled
@@ -688,6 +692,10 @@ class AKAOBase(SequenceFormat):
                     'controller': 68,  # Legato pedal CC
                     'value': 0
                 })
+                state.i += 1
+
+            elif event.type in SLIDES:
+                slides.command(event)
                 state.i += 1
 
             elif event.type == IREventType.ROLL_ON:
@@ -1401,6 +1409,14 @@ class AKAONewStyle(AKAOBase):
                         event.metadata = {'semantic': 'pitch_bend', 'value': bend_delta, 'is_relative': True}
                         ir_events.append(event)
 
+                    elif semantic == "pitch_slide":
+                        # Slide of the next note (0xA4)
+                        ir_events.append(make_pitch_slide(p_start, operands[0] or 256, signed_byte(operands[1]), operands))
+
+                    elif semantic == "portamento_on":
+                        # Every note slides from the one before (0xDA)
+                        ir_events.append(make_portamento_on(p_start, [operands[0] or 256]))
+
                     elif semantic == "vibrato_on":
                         # Enable vibrato with parameters
                         event = make_vibrato_on(p_start, operands)
@@ -1449,6 +1465,8 @@ class AKAONewStyle(AKAOBase):
                         # Disable legato/slur mode
                         event = make_slur_off(p_start)
                         ir_events.append(event)
+                        if full_opcode == 0xDB:
+                            ir_events.append(make_portamento_off(p_start))
 
                     elif semantic == "percussion_mode_on":
                         # Enable percussion mode
@@ -1764,11 +1782,17 @@ class AKAOFF7(AKAOBase):
                     ir_events.append(make(p-oplen, operands[0] or 256, target, operands))
                 elif cmd == 0xCC:  # Slur on
                     ir_events.append(make_slur_on(p-oplen))
+                elif cmd == 0xA4 and len(operands) >= 2:  # Slide of the next note
+                    ir_events.append(make_pitch_slide(p-oplen, operands[0] or 256, signed_byte(operands[1]), operands))
+                elif cmd == 0xDA and operands:  # Portamento
+                    ir_events.append(make_portamento_on(p-oplen, [operands[0] or 256]))
                 elif cmd == 0xD0:  # Notes keep their full length, but each one starts anew
                     ir_events.append(make_roll_on(p-oplen))
                 elif cmd in (0xCB, 0xCD, 0xD1, 0xDB):  # The look-ahead (800318BC) ends CC and D0 at any of these
                     ir_events.append(make_slur_off(p-oplen))
                     ir_events.append(make_roll_off(p-oplen))
+                    if cmd == 0xDB:
+                        ir_events.append(make_portamento_off(p-oplen))
                 elif cmd == 0xE8 and len(operands) >= 2:  # Tempo
                     tempo_raw = operands[0] | (operands[1] << 8)
                     bpm = (60_000_000.0 * tempo_raw) / self.tempo_factor

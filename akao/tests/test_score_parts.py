@@ -7,7 +7,7 @@ import xml.etree.ElementTree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from musicxml_generator import QUARTER, MusicXmlGenerator, build_measures, estimate_key, mark_dynamics, mark_staccato, restate_tempos, set_keys, tempo_unit, write_tempos  # noqa: E402
-from score_parts import SHIFT, Part, ScoreNote, Span, align_strums, arrange_parts, choose_clefs, divide, drop_echoes, mark_instruments, two_voices  # noqa: E402
+from score_parts import SHIFT, Part, ScoreNote, Span, align_strums, arrange_parts, choose_clefs, divide, drop_echoes, mark_instruments, merge_trills, split_slides, two_voices  # noqa: E402
 
 
 def note(start, end, pitch, voice=0, program=73, instrument='17', named=True):
@@ -59,6 +59,37 @@ class ScorePartsTest(unittest.TestCase):
 
     def test_key_again_where_the_song_repeats(self):
         self.assertEqual(self.keys((12, 0), (12, 4), repeat=(4, 23)), [(0, 0), (4, 0), (12, 4)])
+
+    def slid(self, *slides, length=384):
+        """(start, end, pitch, slide, approach) of the notes that a C with slides is written as."""
+        return [(s.start, s.end, s.pitch, s.slide, s.approach) for s in split_slides(note(0, length, 60), list(slides))]
+
+    def test_quick_slides_are_notes(self):
+        self.assertEqual(self.slid((96, 6, 7), (192, 6, -3)), [(0, 96, 60, 0, 0), (96, 192, 67, 0, 0), (192, 384, 64, 0, 0)])
+
+    def test_slide_into_a_note(self):
+        self.assertEqual(self.slid((0, 6, 2)), [(0, 384, 62, 0, 0)])  # Too short to hear
+        self.assertEqual(self.slid((0, 16, 2)), [(0, 384, 62, 0, 2)])
+
+    def test_slow_slides(self):
+        self.assertEqual(self.slid((96, 96, 5)), [(0, 192, 60, 5, 0), (192, 384, 65, 0, 0)])
+        self.assertEqual(self.slid((192, 192, -12)), [(0, 384, 60, -12, 0)])
+        self.assertEqual(self.slid((192, 384, -12)), [(0, 384, 60, -6, 0)])  # Cut off halfway
+
+    def test_dip_is_no_note(self):
+        self.assertEqual(self.slid((0, 24, -1), (24, 24, 1)), [(0, 384, 60, 0, 1)])
+        self.assertEqual(self.slid((96, 24, -1), (120, 24, 1)), [(0, 384, 60, 0, 0)])
+
+    def test_trills(self):
+        def written(pitches, ticks=12):
+            voice = [ScoreNote(i * ticks, i * ticks + ticks, [p]) for i, p in enumerate(pitches)]
+            return [(n.start, n.end, n.pitches[0], n.trill) for n in merge_trills(voice)]
+
+        self.assertEqual(written([60, 62] * 4 + [64]), [(0, 96, 60, 2), (96, 108, 64, 0)])
+        self.assertEqual(written([62, 60] * 4), [(0, 96, 60, 2)])  # From above
+        self.assertEqual(len(written([60, 62] * 2)), 4)
+        self.assertEqual(len(written([60, 63] * 4)), 8)
+        self.assertEqual(len(written([60, 62] * 4, 24)), 8)
 
     def test_tied_note_keeps_its_spelling(self):
         # G# in E major held into Ab major, where it would be Ab

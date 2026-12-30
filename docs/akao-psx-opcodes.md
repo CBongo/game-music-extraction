@@ -27,7 +27,7 @@ that **ends the track**.
 | `A1` | 1 `8001CA74` | 1 `8005F370` | 1 `800545CC` | Select one sample. Ends drum mode and split mode |
 | `A2` | 1 `8001DA0C` | 1 `800604C4` | 1 `8005567C` | Length of the next note only. Clears `DC` |
 | `A3` | 1 `8001C65C` | 1 `8005F044` | 1 `800542A0` | Set track volume. A running `FE12` fade carries on |
-| `A4` | | | 2 `800547D8` | CC (the others not checked): slide the next note's pitch: length (0 = 256), then signed semitones |
+| `A4` | 2 `8001CCC8` | 2 `8005F5CC` | 2 `800547D8` | Slide the pitch of the next note, or of the sounding one at the next tie: length (0 = 256), then signed semitones. Slides add up. The same in VS (`8001BB50`) and FF7 (`8003252C`; sum at `80031634`) |
 | `A8` | 1 `8001C708` | 1 `8005F0F0` | 1 `8005434C` | Set expression, **signed** (negative inverts the phase). Ends a fade |
 | `A9` | 2 `8001C738` | 2 `8005F120` | 2 `8005437C` | Fade expression: length (0 = 256), then signed target |
 | `AA` | 1 `8001C968` | 1 `8005F264` | 1 `800544C0` | Set pan. The driver adds 64 and keeps 8 bits. Ends a fade |
@@ -40,7 +40,7 @@ that **ends the track**.
 | `CD`, `D1` | 0 | 0 | 0 | Handlers do nothing; the look-ahead code ends the slur |
 | `D0` | 0 `8001D4F8` | 0 `8005FF88` | 0 `80055140` | FF8: does nothing. FF9, CC: holds notes to their full length, in sound effects only |
 | `D8` / `D9` | 1 `8001CD50` | 1 `8005F654` | 1 `80054860` | Set / change detune. The pitch is multiplied by 1 + n/128, or by (256 + n)/256 if n is negative |
-| `DA` | | | 1 `80054820` | CC: portamento on, length (0 = 256). Each note slides from the one before it. A rest turns it off (`8005397C`) |
+| `DA` | 1 `8001CD10` | 1 `8005F614` | 1 `80054820` | Portamento on, length (0 = 256), the same in VS (`8001BB98`) and FF7 (`8003257C`). Each note slides from the one before it. A rest turns it off (`8005397C`) |
 | `DB` | 0 | 0 | 0 | Portamento off. The look-ahead ends the slur |
 | `DC` | 1 `8001DA34` | 1 `800604EC` | 1 `800556A4` | Fixed length for all following notes, ties and rests: last length + signed operand, limited to 1-255. 0 turns it off |
 | `E0` | 0 `8001DECC` | 0 `8006088C` | 0 `80055A04` | Sets a voice flag; purpose unknown |

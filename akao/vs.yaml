@@ -63,7 +63,7 @@ opcodes:
   0xA1: {semantic: "patch_change", params: 1}
   0xA2: {semantic: "utility_duration", params: 1}         # FF7/CC
   0xA3: {semantic: "track_volume", params: 1}
-  0xA4: {semantic: "unknown", params: 2}
+  0xA4: {semantic: "pitch_slide", params: 2}
   0xA5: {semantic: "set_octave", params: 1}
   0xA6: {semantic: "inc_octave", params: 0}
   0xA7: {semantic: "dec_octave", params: 0}
@@ -117,7 +117,7 @@ opcodes:
   0xD7: {semantic: "tremolo_inactive", params: 0}
   0xD8: {semantic: "pitch_bend", params: 1}
   0xD9: {semantic: "pitch_bend_add", params: 1}
-  0xDA: {semantic: "unknown", params: 1}
+  0xDA: {semantic: "portamento_on", params: 1}
   0xDB: {semantic: "slur_off", params: 0}  # Portamento off; the look-ahead ends the slur
   0xDC: {semantic: "fixed_duration", params: 1}
   0xDD: {semantic: "vibrato_fade", params: 2}             # FF7/CC

@@ -9,14 +9,14 @@ from dataclasses import dataclass, field
 from typing import List, Tuple, Dict, Optional
 
 # Import base classes
-from format_base import FadingLevel, SequenceFormat, NOTE_NAMES, Pass2State, create_render_strategy, follow_level, linear_to_midi
+from format_base import FadingLevel, SequenceFormat, NOTE_NAMES, SLIDES, Pass2State, PitchSlides, create_render_strategy, follow_level, linear_to_midi
 
 # Import IR event classes
 from ir_events import (
     IREvent, IREventType, make_adsr, make_echo_off, make_echo_on, make_goto, make_halt, make_loop_break,
     make_loop_counter_reset, make_loop_end, make_loop_mark, make_loop_start, make_master_volume, make_note,
     make_octave_dec, make_octave_inc, make_octave_set, make_pan, make_pan_fade, make_pan_sweep, make_patch_change,
-    make_percussion_mode_off, make_percussion_mode_on, make_portamento_off, make_portamento_on, make_rest,
+    make_percussion_mode_off, make_percussion_mode_on, make_pitch_slide, make_portamento_off, make_portamento_on, make_rest,
     make_roll_off, make_roll_on, make_slur_off, make_slur_on, make_staccato, make_tempo, make_tempo_fade,
     make_tie, make_transpose, make_tremolo_off, make_tremolo_on, make_utility_duration, make_vibrato_off,
     make_vibrato_on, make_volume, make_volume_fade, make_volume_multiplier
@@ -312,6 +312,7 @@ class SNESUnified(SequenceFormat):
             'vibrato_off': 'Vibrato Off',
             'tremolo_on': 'Tremolo',
             'tremolo_off': 'Tremolo Off',
+            'pitch_slide': 'Pitch Slide',
             'portamento_on': 'Portamento',
             'portamento_off': 'Portamento Off',
             'echo_on': 'Enable Echo',
@@ -902,6 +903,7 @@ class SNESUnified(SequenceFormat):
             ir_events=all_track_data['tracks'][start_voice_num]['ir_events']
         )
 
+        slides = PitchSlides(state.tick_scale)
         level = FadingLevel(self.default_velocity / 255)
         pan = VoicePan(self.config['pan_sweep'], self._sweep_updates_per_tick(all_track_data))
         first_update = 0 if self.config.get('updates_on_note_tick', True) else 1
@@ -1036,6 +1038,7 @@ class SNESUnified(SequenceFormat):
                     'velocity': note_velocity,
                     'slurred': state.slur_enabled  # Into the next note
                 })
+                slides.note(state.midi_events[-1])
 
                 # ALWAYS advance time by FULL MIDI duration (unmodified by staccato/gate)
                 advance(native_duration, state.midi_events[-1])
@@ -1046,9 +1049,14 @@ class SNESUnified(SequenceFormat):
                 if self.slur_lookahead:
                     state.end_slur()
                 # Rest just advances time
+                slides.rest()
                 assert event.duration is not None, "REST event must have duration"
                 advance(event.duration)
 
+                state.i += 1
+
+            elif event.type in SLIDES:
+                slides.command(event)
                 state.i += 1
 
             elif event.type == IREventType.TIE:
@@ -1058,6 +1066,7 @@ class SNESUnified(SequenceFormat):
                 native_duration = event.duration
                 tie_dur = native_duration * state.tick_scale
                 note = state.tied_note()
+                slides.add(note, note['written_duration'] if note else 0)
                 if note:
                     earlier = note['written_duration'] // state.tick_scale
                     note['duration'] = self._sounding_ticks(state, native_duration, earlier) * state.tick_scale
@@ -1934,8 +1943,13 @@ class SNESUnified(SequenceFormat):
                         event.metadata = {'semantic': 'reverb_depth'}
                         ir_events.append(event)
 
+                elif semantic == "pitch_slide" and len(operands) >= 2:
+                    # Slide of the next note
+                    semitones = operands[1] - (operands[1] & 0x80) * 2
+                    ir_events.append(make_pitch_slide(p, operands[0], semitones, operands))
+
                 elif semantic == "portamento_on" and len(operands) >= 3:
-                    # Portamento settings
+                    # Slide of every note: delay, length, semitones
                     event = make_portamento_on(p, operands)
                     ir_events.append(event)
 

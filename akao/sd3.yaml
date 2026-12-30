@@ -104,7 +104,7 @@ opcodes:
   0xE2: {semantic: "volume"}          # Set voice volume (variant)
   0xE3: {semantic: "volume_change"}   # Add to the voice volume (12A3)
   0xE4: {semantic: "volume_fade"}     # Volume fade over time
-  0xE5: {semantic: "portamento_on"}   # Portamento (pitch bend)
+  0xE5: {semantic: "pitch_slide"}   # Portamento (pitch bend)
   0xE6: {semantic: "nop"}             # Toggle portamento (not implemented)
   0xE7: {semantic: "pan"}             # Set pan/balance
   0xE8: {semantic: "pan_fade"}        # Pan/balance fade

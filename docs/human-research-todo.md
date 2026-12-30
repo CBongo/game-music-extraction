@@ -28,6 +28,11 @@ Paths below that are gitignored exist only on the owner's machine.
 
 ## 1. Listen and look
 
+- [ ] **Do the slides and trills read well?** (`gme-9rr.60`, asked 2026-12-30; ~5 minutes.) Seven PDFs of single parts are in `akao/xml/review/2026-12-30-slides/` (gitignored).
+  - Slides: the bass of "Secret of the Forest", the oboe of "Schala's Theme" (a dip of a semitone at the start of a note, written as a scoop).
+  - "You Can Hear the Cry of the Planet" (FF7) has an arpeggio D A D Bb G A that was missing before. Do you hear it in the game?
+  - Trills: from six notes on, faster than sixteenths. "Run!", "Orphan of the Storm", "Axe Bring Storm", "Ending 1".
+
 - [ ] **Are these key changes where you would write them?** (`gme-9rr.57`, asked 2026-12-30; ~5 minutes.) Five PDFs are in `akao/xml/review/2026-12-30-keys/`
   (gitignored). Keys are given as major; any may be the relative minor.
   - FF7 "Main Theme": C, E from bar 19, G from 71. CT "To Far Away Times": Db, F from 82. FF8 "Force Your Way": G, B from 37, D from 65.
@@ -284,6 +289,7 @@ Tell an agent when that happens, or when a maintainer comments.
 
 | question | answer | bead |
 |---|---|---|
+| Where does ACS "Endless Fantasy" change key? | 2026-12-30: it is a fugue. The owner's transcription has the answer (English horn, bar 4) in C minor (as written or as it sounds is still open, see `gme-9rr.63`) and goes back to F minor where the subject returns in the bass (bassoon, bar 10). Leaving all of it in F minor, as the detector does, can be argued for too, so nothing was changed. | `gme-9rr.57` |
 | Are the shortened parts good to read from? | 2026-12-30: "Play 24 times" is fine for a single bar, and so is "D.S. with repeats" (D.C. where the loop goes back to the beginning). A section played twice needs no "Also bars 12-18"; those labels are gone. Which sections get folded was not commented on and stays. | `gme-9rr.62` |
 | Are the FF4 songs in the list really in three? | 2026-12-28: "Illusionary World" in 6/8, "Calbrena", "Into the Darkness" and "Toroian Beauty" in 3/4. "Cecil becomes a Paladin" isn't: 2/4 or 4/4, with the first drum roll as a pickup. Written in 4/4, because the chords change every four beats. | `gme-9rr.4` |
 | Are the Chrono Trigger songs in the list really in three? | 2026-12-28: all six. "Guardia Millenial Fair", "Battle with Magus" and "Silent Light" are best in 6/8; "Manoria Cathedral", "Undersea Palace" and "The Brink of Time" in 3/4. The other games are still open. | `gme-9rr.4` |

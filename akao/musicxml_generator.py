@@ -18,7 +18,7 @@ from typing import Callable, Dict, List, NamedTuple, Optional, Set, Tuple
 
 from format_base import GM_DRUMS, GM_INSTRUMENTS, instrument_name, merge_tempos
 from output_generators import time_signatures
-from score_parts import QUARTER, SHIFT, Mark, Part, ScoreNote, Span, arrange_parts, choose_clefs, mark_echo, mark_instruments, mark_ringing, mark_strums, two_voices
+from score_parts import QUARTER, SHIFT, Mark, Part, ScoreNote, Span, arrange_parts, choose_clefs, link_slides, mark_echo, mark_instruments, mark_ringing, mark_strums, merge_trills, split_slides, two_voices
 
 # Plain note values in ticks, and the same values inside a 3:2 tuplet
 TYPES = {384: 'whole', 192: 'half', 96: 'quarter', 48: 'eighth', 24: '16th', 12: '32nd', 6: '64th', 3: '128th'}
@@ -279,6 +279,8 @@ def quantize(part: Part, measures: List[Measure]) -> int:
                          any(span.slurred for span in spans), line=line[0] if line else 0,
                          strum=next((span.strum for span in spans if span.strum), ''),
                          echoed=any(span.echoed for span in spans),
+                         slide=next((span.slide for span in spans if span.slide), 0),
+                         approach=next((span.approach for span in spans if span.approach), 0),
                          change=merge_changes(spans),
                          instrument=(spans[0].program, spans[0].instrument, spans[0].named))
         dropped += len(spans) - len(note.pitches)
@@ -295,6 +297,7 @@ def quantize(part: Part, measures: List[Measure]) -> int:
         else:
             part.voices.append([note])
     if not part.percussion:
+        part.voices = [merge_trills(voice) for voice in part.voices]
         for voice in part.voices:
             mark_staccato(voice, measures)
 
@@ -896,6 +899,12 @@ def spell(pitch: int, key: int, flat_sixth: bool = False) -> Tuple[str, int, int
     return step, alter, (pitch - alter) // 12 - 1
 
 
+def signature_alter(step: str, key: int) -> int:
+    """1 or -1 if the key signature has a sharp or flat on a step, else 0."""
+    place = STEPS.index(step)
+    return 1 if place < key else -1 if 7 - place <= -key else 0
+
+
 class MusicXmlGenerator:
     """Generates MusicXML files from parsed track data."""
 
@@ -984,6 +993,7 @@ class MusicXmlGenerator:
         for part in parts:
             whole = replace(part, voices=[voice for staff in part.staves for voice in staff.voices])  # Shares the marks
             mark_slurs(whole)
+            link_slides(part)
             mark_echo(whole)
             if not self.patch_based_tracks and not part.percussion:
                 mark_instruments(part, repeat_start)
@@ -1075,9 +1085,8 @@ class MusicXmlGenerator:
     def _make_parts(self, parsed_tracks: List[Dict]) -> List[Part]:
         """Collect notes into parts: one per voice, and one for all drums."""
         def spans(events: List[Dict]) -> List[Span]:
-            return [Span(e['time'], e['time'] + e['written_duration'], e['note'], e['levels'], e['slurred'],
-                         track['voice_num'], e['program'], e['instrument'], e['named'], change=e.get('change'))
-                    for e in events]
+            return [span for e in events for span in split_slides(Span(e['time'], e['time'] + e['written_duration'], e['note'], e['levels'], e['slurred'],
+                         track['voice_num'], e['program'], e['instrument'], e['named'], change=e.get('change')), e.get('slides', []))]
 
         parts = []
         drums: Dict[Tuple[int, int], Tuple[int, int]] = {}  # (time, drum) -> levels
@@ -1378,8 +1387,17 @@ class MusicXmlGenerator:
                         articulations.append('accent')
                     if note.staccato:
                         articulations.append('staccato')
+                lines = []
+                if note and not chord_idx:
+                    starts, ends = pos == note.start, pos + ticks == note.end
+                    lines = ['stop'] * (note.line_from and starts) + ['start'] * (note.line_to and ends)
+                    if note.approach and starts:
+                        articulations.append('scoop' if note.approach > 0 else 'plop')
+                    if note.slide and not note.line_to and ends:
+                        articulations.append('doit' if note.slide > 0 else 'falloff')
+                trill = note.trill if note and not chord_idx else 0
                 strum = note.strum if note and pos == note.start else ''
-                if ties or tuplet or slur or articulations or strum:
+                if ties or tuplet or slur or lines or articulations or strum or trill:
                     notations = ET.SubElement(note_elem, 'notations')
                     for tie in ties:
                         ET.SubElement(notations, 'tied', type=tie)
@@ -1387,6 +1405,20 @@ class MusicXmlGenerator:
                         ET.SubElement(notations, 'tuplet', type=kind)
                     if slur:
                         ET.SubElement(notations, 'slur', type=slur, number=voice)
+                    for kind in lines:
+                        ET.SubElement(notations, 'slide', {'line-type': 'solid', 'number': voice, 'type': kind})
+                    if trill:
+                        ornaments = ET.SubElement(notations, 'ornaments')
+                        if pos == note.start:
+                            ET.SubElement(ornaments, 'trill-mark')
+                            sharps, flat_sixth = spelling(note.start)
+                            other, alter, _ = spell(pitch + trill - part.transposition[0], sharps, flat_sixth)
+                            if alter != signature_alter(other, sharps):
+                                ET.SubElement(ornaments, 'accidental-mark').text = {-1: 'flat', 0: 'natural', 1: 'sharp'}.get(alter, 'double-sharp')
+                        if pos == note.start and pos + ticks < note.end:
+                            ET.SubElement(ornaments, 'wavy-line', type='start', number=voice)
+                        elif pos > note.start and pos + ticks == note.end:
+                            ET.SubElement(ornaments, 'wavy-line', type='stop', number=voice)
                     if strum:
                         # Without an arrow, the sign means from the lowest note up
                         ET.SubElement(notations, 'arpeggiate', {'direction': 'down'} if strum == 'down' else {})

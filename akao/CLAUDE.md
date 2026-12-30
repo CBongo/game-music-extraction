@@ -112,6 +112,10 @@ The AKAO extractor uses a two-pass architecture:
   than a beat is the note's attack and isn't written
 - **Slurs in scores**: `mark_slurs()` follows the driver's slur command (`slurred` on Pass 2 notes). Over 16 beats it writes "legato" instead.
   FF2, FF5 and SoM songs have no slurs. The roll isn't written: it only closes the gaps between notes
+- **Pitch slides in scores**: `PitchSlides` (format_base.py) gives Pass 2 notes their `slides` or `glide`. Most slides begin at a tie and are over at
+  once, so they are notes without a new attack: FF7 "You Can Hear the Cry of the Planet" has an arpeggio of 583 of them in one held note. `split_slides()`
+  makes them notes; slower slides get a line, or a scoop, fall or the like at the edge of a note. Not in the MIDI files yet (`gme-9rr.64`)
+- **Trills in scores**: `merge_trills()` writes six or more notes faster than sixteenths that alternate by a semitone or whole tone as a trill on the lower one
 - **Keys in scores**: estimated by `estimate_key()`; `key: "D major"` on a song in the YAML file replaces the estimate. Where two keys
   fit about equally, the tonic chord with more weight decides, unless C fits best. That choice is uncertain: on songs with a clear key it is right in 64%,
   the first or most common bass note in about 60% (`gme-9rr.41`)
