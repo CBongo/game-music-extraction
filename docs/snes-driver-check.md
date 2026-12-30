@@ -71,8 +71,8 @@ their "before" is too high; and volume was compared at the start of the note, no
 - **CT drum notes:** the second byte is the drum's note, which replaces the voice's octave. We used to add the two, so drums without a GM drum key
   were written up to four octaves too high (483 notes in `04`, `0B`, `1F`, `27`, `3F`, `49`) (`gme-8lo.6.7`).
 - **FF6 octaves beyond the register:** the driver takes any octave and doubles the pitch for each one (`0554`), and the DSP keeps 14 bits. Octaves 10
-  and 18 in `29` Slam Shuffle set pitches `3060` and `2000`, a hiss that sounds at E7 and A6. We wrote G9 for both, and vgmtrans writes note
-  numbers above 127, which is not valid MIDI (`gme-8lo.6.7`).
+  and 18 in `29` Slam Shuffle set pitches `3060` and `2000`, a hiss. We wrote G9 for both, and vgmtrans writes note
+  numbers above 127, which is not valid MIDI (`gme-8lo.6.7`). The sample is a wave of 96 points without tuning, so they sound at B5 and E5 (`gme-9rr.68`).
 - **SD3 `E3`:** adds to the voice volume (`12A3`), so a loop can make a crescendo. Only one song's MIDI changed (`gme-9rr.21`).
 - **Pan sweeps (`gme-9rr.22`):** a triangle wave around the voice's pan, played as CC10 (`PanSweep` in `akao/format_snes.py`, `pan_sweep` in the YAML files).
   FF6 (`13F4`) and CT (`1998`) round the period to an even number of ticks; FF5 (`07E3`) and Secret of Mana (`0763`) don't. SD3 (`0DAF`) moves

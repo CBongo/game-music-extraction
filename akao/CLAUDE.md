@@ -135,6 +135,9 @@ The AKAO extractor uses a two-pass architecture:
 - **Swing**: if at least 90% of those triplets are just long-short pairs, `straighten_swing()` writes the pairs as plain eighths, and the score says
   "Swing". Beats with other triplets stay triplets. The score gives the ratio as 3:2, because MuseScore 4.7 reads it the wrong way round and plays that
   as 2:1; it crashes if one `<sound>` has both a tempo and `<swing>`
+- **Low samples** (`patch_map_low`): FF5, FF6 and CT keep single cycles of synth waveforms in sound memory from `4800` on, mostly the same ones. Sound
+  effects use them, and a few songs. Two have no tuning in the driver's table, so they sound 14 semitones above and 5 below the key: `tune` in the
+  YAML file is an offset in semitones on top of the octaves of `transpose`
 - **Clefs with an 8**: below for low parts, above for parts with at least 25% of their notes over three ledger lines (`is_high()`), but not for strings
   and woodwinds, whose players read those. Xylophone, celesta and glockenspiel are written where they sound if the game plays them below the real one's range
 - **Checking all scores**: `tools/score_check.py` validates the scores of whole folders and ranks them by signs of bad notation (12 s for all games)

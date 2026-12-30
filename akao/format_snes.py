@@ -27,8 +27,11 @@ from ir_events import (
 PITCH_TABLE = (0x879, 0x8FA, 0x983, 0xA14, 0xAAD, 0xB50, 0xBFC, 0xCB2, 0xD74, 0xE41, 0xF1A, 0x1000)
 
 
+OVERFLOW = 108  # From this note on, the pitch has more than 14 bits whatever the sample's tuning
+
+
 def overflowed_note(note: int, transpose: int) -> int:
-    """MIDI note that sounds for one above 127, before its patch's transpose.
+    """MIDI note that sounds for one whose pitch overflows.
 
     The driver keeps the key in 8 bits and doubles the pitch for each octave (0554). The sound chip only gets the
     lowest 14 bits, so what is left is an ordinary pitch. The sample's own tuning is not included.
@@ -989,15 +992,16 @@ class SNESUnified(SequenceFormat):
                 # Calculate MIDI note
                 assert event.note_num is not None, "NOTE event must have note_num"
                 assert event.duration is not None, "NOTE event must have duration"
-                midi_note = 12 * (state.octave + state.transpose_octaves) + event.note_num + state.transpose_notes
+                transpose = round(12 * state.transpose_octaves)
+                midi_note = 12 * state.octave + transpose + event.note_num + state.transpose_notes
 
                 # Check if we're in percussion mode
                 if state.perc_key:
                     midi_note = state.perc_key
                 elif event.metadata.get('table_note'):
-                    midi_note = event.metadata['table_note'] + 12 * state.transpose_octaves
-                elif midi_note > 127 and self.config.get('pitch_overflows'):
-                    midi_note = overflowed_note(midi_note, 12 * state.transpose_octaves)
+                    midi_note = event.metadata['table_note'] + transpose
+                elif midi_note - transpose >= OVERFLOW and self.config.get('pitch_overflows'):
+                    midi_note = overflowed_note(midi_note, transpose)
                 midi_note = min(midi_note, 127)  # A few sound effects go higher
 
                 native_duration = event.duration
@@ -1483,7 +1487,7 @@ class SNESUnified(SequenceFormat):
         Returns:
             Tuple of (gm_patch, transpose_octaves, perc_key, sample, named)
             - gm_patch: General MIDI patch number (negative = percussion GM key)
-            - transpose_octaves: Octave transpose for this instrument
+            - transpose_octaves: Octave transpose for this instrument, with twelfths if it has a `tune` in semitones
             - perc_key: Percussion key (0 if not percussion, abs(gm_patch) if percussion)
             - sample: Number of the sample that inst_id stands for, as text
             - named: False if the sample has no gm_patch yet
@@ -1524,7 +1528,10 @@ class SNESUnified(SequenceFormat):
         gm_patch = patch_info.get('gm_patch', 0)
         sample = f"{'low ' if patch_map_to_use is self.patch_map_low else ''}{actual_inst_id:02X}"
         perc_key = max(0, -gm_patch)
-        return gm_patch, patch_info.get('transpose', 0), perc_key, sample, 'gm_patch' in patch_info
+        transpose = patch_info.get('transpose', 0)
+        if patch_info.get('tune'):
+            transpose += patch_info['tune'] / 12
+        return gm_patch, transpose, perc_key, sample, 'gm_patch' in patch_info
 
     def _parse_track_pass1(self, data: bytes, offset: int, track_num: int,
                           instrument_table: List[int], vaddroffset: int = 0,

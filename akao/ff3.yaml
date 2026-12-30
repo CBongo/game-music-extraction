@@ -44,7 +44,7 @@ loop_rules:
 # A rest or patch change ends the slur too.
 slur_lookahead: true
 
-pitch_overflows: true  # Notes above the MIDI range sound at what is left of their pitch (0554)
+pitch_overflows: true  # Notes too high for the sound chip sound at what is left of their pitch (0554)
 
 # PHASE 2: Opcode dispatch table - maps opcode bytes to semantic meanings
 # FF3 uses different opcode values than FF2
@@ -241,16 +241,17 @@ patch_map:
   0x43: {transpose: 0}
   0x44: {transpose: 0}
 
-# Low patch variants (patches 0x00-0x1F when accessed directly)
+# Low patch variants (patches 0x00-0x1F when accessed directly): single cycles of synth waveforms, always in sound memory
+# from 4800 on. FF5 and CT have most of them too. 04 and 07 have no tuning in the driver's table at 1A00, hence `tune` (semitones)
 patch_map_low:
-  0x00: {transpose: 0}
+  0x00: {gm_patch: 80, transpose: 0, name: "Square Lead"}
   0x01: {gm_patch: 6, transpose: 0, name: "Harpsichord"}
   0x02: {gm_patch: 59, transpose: 0, name: "Muted Trumpet"}
   0x03: {gm_patch: 26, transpose: 0, name: "Electric Guitar (jazz)"}
-  0x04: {gm_patch: 127, transpose: 3, name: "Gunshot"}
+  0x04: {gm_patch: 81, transpose: 1, tune: 2, name: "Sawtooth Lead"}  # Bright. Often short, as a synth drum
   0x05: {gm_patch: 98, transpose: 1, name: "FX 3 (crystal)"}
   0x06: {gm_patch: 33, transpose: 1, name: "Acoustic Bass"}
-  0x07: {gm_patch: 122, transpose: 0, name: "Seashore"}
+  0x07: {gm_patch: 82, transpose: 0, tune: -5, name: "Calliope Lead"}  # Nearly a sine. Whooshes and hisses
 
 # Songs list
 # time_signature, pickup: the data has none, so 4/4 is assumed. The ones given here are estimates from

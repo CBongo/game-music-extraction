@@ -169,9 +169,16 @@ patch_map:
   0x22: {gm_patch: -74, transpose: 0, name: "Long Guiro"}
   0x23: {gm_patch: -39, transpose: 0, name: "Hand Clap"}
 
-# Low patch variants (patches 0x00-0x1F when accessed directly)
+# Low patch variants (patches 0x00-0x1F when accessed directly): the synth waveforms of ff3.yaml, except 07
 patch_map_low:
-  0x00: {transpose: 0}
+  0x00: {gm_patch: 80, transpose: 0, name: "Square Lead"}
+  0x01: {gm_patch: 80, transpose: 0, name: "Square Lead"}
+  0x02: {gm_patch: 81, transpose: 0, name: "Sawtooth Lead"}
+  0x03: {gm_patch: 82, transpose: 0, name: "Calliope Lead"}
+  0x04: {gm_patch: 81, transpose: 1, tune: 2, name: "Sawtooth Lead"}
+  0x05: {gm_patch: 81, transpose: 1, name: "Sawtooth Lead"}
+  0x06: {gm_patch: 81, transpose: 1, name: "Sawtooth Lead"}
+  0x07: {gm_patch: 81, transpose: 1, name: "Sawtooth Lead"}
 
 # Songs list
 # time_signature, pickup: the data has none, so 4/4 is assumed. The ones given here are estimates from

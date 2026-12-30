@@ -28,6 +28,11 @@ Paths below that are gitignored exist only on the owner's machine.
 
 ## 1. Listen and look
 
+- [ ] **What is this FF5 instrument?** (`gme-9rr.69`, asked 2026-12-30; ~2 minutes.) Open `akao/mid/review/instruments_ff5.html` (gitignored). It has one sound, sample `13`,
+  and saves `ff5_labels.json`. We call it an electric bass, but in "Harvest" it holds a high drone under the tune. A bagpipe or hurdy-gurdy?
+  - Also, by ear from "Slam Shuffle" (FF6): five of its instruments are plain synth waveforms that we call harpsichord (`low 01`), muted trumpet (`low 02`),
+    jazz guitar (`low 03`), "crystal" (`low 05`) and bass (`low 06`). Keep those names for what they play like, or call them synth leads?
+
 - [ ] **Is "Swing" right for these songs?** (`gme-9rr.67`, asked 2026-12-30; ~3 minutes.) Nine songs whose beats are nearly all long-short pairs are now
   written in plain eighths and marked "Swing". Three PDFs are in `akao/xml/review/2026-12-30-swing/` (gitignored). Name any song that should have 12/8 or triplets.
   - FF7: "Cait Sith's Theme", "Lurking in the Darkness", "Cinco de Chocobo", "Descendant of Shinobi", "Parochial Town". FF8: "Trust Me", "Shuffle Or Boogie".

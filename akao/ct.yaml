@@ -247,10 +247,13 @@ patch_map:
   0x3E: {transpose: 0}
   0x3F: {transpose: 0}
 
-# Low patch map for operands < 0x20
+# Low patch map for operands < 0x20: synth waveforms. 00, 03, 04 and 05 are those of ff3.yaml
 patch_map_low:
   0x00: {gm_patch: 80, transpose: 0, name: "Square Lead"}
   0x01: {gm_patch: 81, transpose: -1, name: "Saw Lead"}
+  0x03: {gm_patch: 82, transpose: 0, name: "Calliope Lead"}
+  0x04: {gm_patch: 81, transpose: 1, tune: 2, name: "Sawtooth Lead"}
+  0x05: {gm_patch: 81, transpose: 1, name: "Sawtooth Lead"}
 
 # Song list (from ctmus.pl lines 15-42)
 # time_signature, pickup: the data has none, so 4/4 is assumed. The ones given here are estimates from
