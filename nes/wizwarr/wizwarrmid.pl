@@ -76,13 +76,13 @@ for (my $song=0; $song < 0x10; $song++) {
 
   # once through each voice for the text and its length
   my @voices = @track_offsets[$song * 4 .. $song * 4 + 3];
-  my $songtime = 0;
+  my ($songtime, $loopstart) = (0);
   print "Song $name:\n";
   for (my $v = 0; $v < 4; $v++) {
     printf "  %-10s %04x\n", "$tracknames[$v]:", $voices[$v];
     my @e;
-    my $time = &parse_track($voices[$v], $v, \@e, []);
-    $songtime = $time if @e && $time > $songtime;
+    my ($time, $loop) = &parse_track($voices[$v], $v, \@e, []);
+    ($songtime, $loopstart) = ($time, $loop) if @e && $time > $songtime;
   }
   close TXT;
 
@@ -110,6 +110,8 @@ for (my $song=0; $song < 0x10; $song++) {
   unshift @tempos, [0, 1] unless @tempos && $tempos[0][0] == 0;
   push @cevents, map {['set_tempo', $_->[0], int(1_000_000 * $quarter * $_->[1] / 60)]} @tempos;
 
+  push @cevents, ['marker', $loopstart, 'loopStart'], ['marker', $songtime, 'loopEnd'] if defined $loopstart;
+
   for my $e (\@cevents, @tracks) {
     my $track = $e == \@cevents ? $ctrack : new MIDI::Track;
     $track->events_r(MIDI::Score::score_r_to_events_r($e));
@@ -128,7 +130,7 @@ sub drum {
 }
 
 # add a voice's notes to @$e, and its [tick, frames per tick] to @$tempos.
-# stops at the end or endless loop, or after $until ticks if given.  returns the time
+# stops at the end or endless loop, or after $until ticks if given.  returns the time, and where the loop starts
 sub parse_track {
   my ($addr, $v, $e, $tempos, $until) = @_;
   my $done = 0;
@@ -137,6 +139,8 @@ sub parse_track {
   my $repaddr = 0; # 0x7a0,X
   my $totaltime = 0;
   my $last;        # note that sounds now
+  my %seen;        # first time at each address
+  my $loopstart;
 
   my ($initvol, $initsw, $inithi) = &$readsong("C3", $addr, 3);
   &print_addr_ops($addr, $initvol, $initsw, $inithi);
@@ -146,6 +150,7 @@ sub parse_track {
 
   my $vbase = $addr;
   for (my $p = $addr; !$done && !($until && $totaltime >= $until); ) {
+    $seen{$p} = $totaltime unless exists $seen{$p};
     my $vcmd = &$readsong("C", $p, 1);
     my (@ops) = ($vcmd);
     my $p1 = $p;  # initial p for line label
@@ -196,6 +201,7 @@ sub parse_track {
 	 $p = $hi * 256 + $lo;
 	 $vbase = $p;
 	 $done = 1 unless $until;
+	 $loopstart = $seen{$p} || 0;  # some go back to a command before the first note
      } elsif ($vcmd == 2) {
 	 # sfx only - clear flag bit 1
 	 &print_addr_ops($p++, @ops);
@@ -277,7 +283,7 @@ sub parse_track {
     }
   }
   print "\n";
-  return $totaltime;
+  return ($totaltime, $loopstart);
 }
 
 sub print_addr_ops {

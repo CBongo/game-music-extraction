@@ -103,6 +103,12 @@ Paths below that are gitignored exist only on the owner's machine.
   - Seiken Densetsu 3 `2C`: "Legend", "Return to Forever"; `14`: "Electric Talk", "Hope Isolation Pray".
   - Named from the sheet by an agent, tell us if one sounds wrong: SD3 `2D` ("Fable") and `15` ("Rolling Cradle").
 
+- [ ] **Do the NES scores look right?** (`gme-9rr.55`, asked 2026-12-29; ~10 minutes.) Eight PDFs are in `nes/xml/review/2026-12-29/` (gitignored); all songs of
+  the eight games are in `nes/*/xml/`.
+  - Tetris "Music 3" is written in 3/4, and Bionic Commando `07` (Boss) and Mega Man `03` too. All else is in 4/4 except your two Super Mario Bros. songs. Is any wrong?
+    Unsure: Bionic Commando `0a` (Neutral zone, maybe 3/4), Wizards & Warriors `96` (maybe 5/4).
+  - "Music 3" has a voice that plays the other one a third of a beat later. Keep it as triplets, or leave it out and write "with echo"?
+
 - [ ] **Do the scores of the other SNES games look right?** (`gme-9rr`, asked 2026-12-27; ~10 minutes.) Six PDFs are in
   `akao/xml/review/2026-12-27-snes/` (gitignored): F-Zero "Mute City", Mario World "Water" and "SMWorld 2", Lemmings "Lemming1", Gradius III
   "Desert" and "High Speed". The rest are in `snes/*/xml/`.

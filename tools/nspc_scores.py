@@ -85,6 +85,25 @@ def align(voices: list, intro: int, beats: int, beat_type: int) -> tuple[int, li
     return intro + shift, [(0, *metre)]
 
 
+def write(generator: MusicXmlGenerator, forte: float, options: dict, metre: str, song: tuple[str, list, int, int], path: Path) -> None:
+    """Write a score of (title, voices, intro, loop) to path, with the settings of the song. metre is used if they have none."""
+    title, voices, intro, loop = song
+    beats, beat_type = map(int, options.get("time_signature", metre).split("/"))
+    signatures = [(0, beats, beat_type)]
+    if "barline" in options:
+        bar = QUARTER * 4 * beats // beat_type
+        shift = -round(options["barline"] * QUARTER) % bar
+        intro += shift
+        for event in (event for voice in voices for event in voice["events"]):
+            event["time"] += shift
+    elif loop:
+        intro, signatures = align(voices, intro, beats, beat_type)
+        if len(signatures) > 1 or intro % (QUARTER * 4 * beats // beat_type):
+            print(f"{path.stem}: bars {signatures}")
+    loops = [(intro, loop) for v in voices if any(e["type"] == "note" for e in v["events"])] if loop else []
+    generator.write_score(title, voices, signatures, intro, loop, loops, options.get("key"), forte, path)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     settings = yaml.safe_load((REPO / "snes" / "scores.yaml").read_text(encoding="utf-8"))
@@ -103,15 +122,7 @@ def main() -> None:
             continue
         options = game.get("songs", {}).get(name, {})
         song, voices, intro, loop = read_song(path, options.get("ticks", game.get("ticks")))
-        beats, beat_type = map(int, options.get("time_signature", "4/4").split("/"))
-        signatures = [(0, beats, beat_type)]
-        if loop:
-            intro, signatures = align(voices, intro, beats, beat_type)
-            if len(signatures) > 1 or intro % (QUARTER * 4 * beats // beat_type):
-                print(f"{path.stem}: bars {signatures}")
-        loops = [(intro, loop) for v in voices if any(e["type"] == "note" for e in v["events"])] if loop else []
-        generator.write_score(song["title"], voices, signatures, intro, loop, loops, options.get("key"),
-                              game["forte_level"], output / f"{path.stem}.musicxml")
+        write(generator, game["forte_level"], options, "4/4", (song["title"], voices, intro, loop), output / f"{path.stem}.musicxml")
         count += 1
     print(f"{count} scores in {output}")
 

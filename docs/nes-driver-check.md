@@ -126,3 +126,15 @@ All notes of 10 and 11 songs match in start, length and pitch, and so do the dru
   "Fever Clear" and "VS Game Over" mostly have `20` (540 Hz, 36 ms) and `60` (720 Hz, 58 ms) instead, written as low and high bongo: a guess. They come with the highest noise (0).
   All noise is hi-hat.
 - **Not in the MIDI files:** vibrato and pitch slides, the fade of the squares (velocity is the loudest level of the first frames), and triangle notes that stop early.
+
+## Scores (`gme-9rr.55`, 2026-12-29)
+
+`python tools/midi_scores.py nes/smb` (or another game folder) writes scores from the MIDI files with the score writer of the AKAO extractor. The extractors put the markers
+`loopStart` and `loopEnd` in the files, from the voice that is done last, so that loops become repeats. Metres are in `nes/scores.yaml`.
+
+- **The jump isn't always on a barline.** Where a voice repeats another a little later as an echo (Tetris "Music 3", Bionic Commando `05`), its loop is late too; `barline`
+  in the YAML file says where the bars are. Dr. Mario `01` and `08` get one bar of another length, because the parts before the loop aren't whole bars.
+- **Wizards & Warriors:** shorter loops of single voices are written as they sound during the first pass of the longest one. `9e` and `96` have loops of 92 2/3 and 19 quarter
+  notes, so their bars are uncertain.
+- **Legendary Wings "Lucky"** has no repeat: its voices drift apart by a few frames.
+- **Tempo marks** are on quarter notes. In "Castle Complete" the slower tempo is an eighth early, the word "ritardando" is where it belongs (`gme-9rr.58`).

@@ -46,7 +46,8 @@ sub extract {
 }
 
 # Plays the song as the driver does, a frame at a time.  Returns the notes of each voice as [frame, length, byte, transposition,
-# envelope, volume], the changes of the length table as [frame, frames per quarter note], and the patterns of each voice
+# envelope, volume], the changes of the length table as [frame, frames per quarter note], the patterns of each voice,
+# and the first and last frame + 1 of the loop, if there is one
 sub play {
   my ($header, $game) = @_;
   my ($transpose, $lengths) = (byte($header), byte($header + 1));
@@ -75,6 +76,7 @@ sub play {
             $v->{list} = word($v->{list} + $v->{at} + 2);
             $v->{at} = 0;
             $v->{passes}++;
+            push @{$v->{ends}}, $frame;
             $next = word($v->{list});
           }
           $v->{p} = $next;
@@ -112,7 +114,10 @@ sub play {
       $note->[1] = $frame - $note->[0] if $note->[0] + $note->[1] > $frame;
     }
   }
-  return ([map { $_ ? $_->{notes} : [] } @voices], \@tempos, [map { $_ ? $_->{patterns} : {} } @voices]);
+  my @loop;
+  my ($longest) = sort {$b->[1] <=> $a->[1]} grep { @$_ > 1 } map { $_ && $_->{ends} || [] } @voices;
+  @loop = (2 * $longest->[0] - $longest->[1], $longest->[0]) if $longest && !$ended;
+  return ([map { $_ ? $_->{notes} : [] } @voices], \@tempos, [map { $_ ? $_->{patterns} : {} } @voices], \@loop);
 }
 
 # MIDI key of a note of a square
@@ -140,7 +145,7 @@ sub level {
 
 sub write_midi {
   my ($file, $header, $game) = @_;
-  my ($voices, $tempos) = play($header, $game);
+  my ($voices, $tempos, undef, $loop) = play($header, $game);
 
   # Ticks from frames.  A quarter note is entry 2 of the table of lengths
   my %tempo = map { @$_ } @$tempos;
@@ -175,6 +180,7 @@ sub write_midi {
     }
   }
   my @tracks = [map { ['set_tempo', &$ticks($_->[0]), int($_->[1] * 1e6 / 60 + 0.5)] } @tempos];
+  push @{$tracks[0]}, ['marker', &$ticks($loop->[0]), 'loopStart'], ['marker', &$ticks($loop->[1]), 'loopEnd'] if @$loop;
   push @tracks, grep { @$_ > 1 } @e;
   my $opus = MIDI::Opus->new({format => 1, ticks => $PPQ});
   $opus->tracks(map { MIDI::Track->new({events_r => scalar MIDI::Score::score_r_to_events_r($_)}) } @tracks);

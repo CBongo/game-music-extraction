@@ -70,6 +70,8 @@ foreach $s (@songoffs) {
 my ($opus, $ctrack, $cevents, $totaltime, @e);
 my @tracknames = ('Square 2', 'Square 1', 'Triangle', 'Noise');
 
+my $loopstart;  # the main theme goes back to its second part
+
 SONG:
 for ($cursong = 0; $cursong < @songoffs; $cursong++) {
   print STDERR "\n" if $cursong % 0x10 == 0x0 && $cursong > 0;
@@ -117,6 +119,7 @@ for ($cursong = 0; $cursong < @songoffs; $cursong++) {
   
   my @vaddr = ($sq2addr, $sq1addr, $triaddr, $noiseaddr);
   
+  $loopstart = $totaltime if $cursong == 0x11;
   if ($cursong < 0x11) {
     for ($v = 0; $v < 4; $v++) {
       @{$e[$v]} = [];
@@ -212,6 +215,9 @@ NOTE: {
       $_->[2] = $endtime - $_->[1] if $_->[1] + $_->[2] > $endtime;
     }
     &slow_ending($cevents, \@e, $opus->ticks) if $cursong == 3;
+    # the songs of the areas repeat (F75D), but not the pipe intro
+    push @$cevents, ['marker', $cursong == 0x30 ? $loopstart : 0, 'loopStart'], ['marker', $endtime, 'loopEnd']
+      if $cursong > 7 && $cursong != 0xd;
 
     $ctrack->events_r(MIDI::Score::score_r_to_events_r($cevents));
     for ($v = 0; $v < 4; $v++) {

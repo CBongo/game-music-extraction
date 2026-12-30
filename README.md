@@ -36,8 +36,10 @@ instead, and the same file serves as the conductor score: MuseScore makes a part
 
     python akao/extract_akao.py akao/som.yaml ROM --song 0x0D --patch-based-tracks
     python tools/nspc_scores.py mario --patch-based-tracks
+    python tools/midi_scores.py nes/smb
 
-The second script covers F-Zero, Super Mario World, Lemmings and Gradius III.  Run the game's Perl extractor first.
+The second script covers F-Zero, Super Mario World, Lemmings and Gradius III, the third the eight NES games in
+`nes/scores.yaml`, with one staff per voice only.  Run the game's Perl extractor first.
 
 ## Game data and notes
 

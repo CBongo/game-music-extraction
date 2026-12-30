@@ -74,6 +74,7 @@ sub extract {
     my @tieflag = (0) x 4;
     my @tripflag = (0) x 4;
     my @passes = (0) x 4;     # times a voice has reached its endless repeat
+    my @ends;                 # and when
     my @p = @vaddr;
     my @slide = (0) x 4;      # period change per frame
     my @volume = (0x1f) x 4;  # as in the low bits of register 0
@@ -123,6 +124,7 @@ NOTE: {
   	 } else {
   	   #repeat forever
   	   $passes[$v]++;
+  	   push @{$ends[$v]}, $totaltime;
   	   $p[$v] = $rptaddr;
   	 }
 #printf STDERR "rpt out: v$v opct %02x curct %02x p[v] %04x\n", $rptcount, $currpt[$v], $p[$v];
@@ -187,6 +189,13 @@ NOTE: {
     } # for totaltime
     # The loop ends a tick after the last voice has started over
     my $endtime = (grep { $_ } @p) ? $totaltime - 1 : $totaltime;
+
+    # The loop of the voice that is done last, for the scores
+    my ($longest) = sort {$b->[1] <=> $a->[1]} grep {$_ && @$_ > 1} @ends;
+    if ($longest) {
+      my ($first, $second) = @$longest;
+      push @$cevents, ['marker', 2 * $first - $second, 'loopStart'], ['marker', $first, 'loopEnd'];
+    }
 
     # Voices have read past the end of the last loop
     for my $events (@e) {

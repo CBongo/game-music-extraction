@@ -48,6 +48,7 @@ DRUM_DISPLAY = {
     35: ('F', 4, False), 36: ('F', 4, False), 37: ('C', 5, True), 38: ('C', 5, False), 40: ('C', 5, False),
     41: ('A', 4, False), 43: ('A', 4, False), 45: ('B', 4, False), 47: ('B', 4, False),
     48: ('D', 5, False), 50: ('E', 5, False), 42: ('G', 5, True), 44: ('D', 4, True), 46: ('G', 5, True),
+    60: ('E', 5, False), 61: ('D', 5, False),
     49: ('A', 5, True), 57: ('A', 5, True), 51: ('F', 5, True), 59: ('F', 5, True), 53: ('F', 5, True),
 }
 
@@ -772,7 +773,8 @@ class MusicXmlGenerator:
 
         Args:
             title: Title of the song
-            parsed_tracks: Voices with 'voice_num' and Pass 2 'events' (notes and tempos) for the intro and two loops
+            parsed_tracks: Voices with 'voice_num' and Pass 2 'events' (notes, tempos, and texts above the first part) for the intro and
+                two loops. 'name' replaces the usual name of the part
             signatures: (time, beats, beat type) of the time signatures; 4/4 if empty
             intro, loop: Intro and loop time of the longest voice
             voice_loops: The same for every looping voice that has notes
@@ -813,6 +815,8 @@ class MusicXmlGenerator:
                 mark_strums(part)
             mark_dynamics(whole, forte, repeat_start)
             part.marks.sort()
+        if parts:
+            parts[0].marks = sorted(parts[0].marks + [Mark(e['time'], 3, 'words', e['text']) for e in all_events if e['type'] == 'text'])
 
         root = ET.Element('score-partwise', version='3.1')
         ET.SubElement(ET.SubElement(root, 'work'), 'work-title').text = title
@@ -912,8 +916,10 @@ class MusicXmlGenerator:
             melodic = [e for e in notes if not e['percussion']]
             if melodic:
                 counts = Counter((e['program'], e['instrument'], e['named']) for e in melodic)
-                name = f"Voice {track['voice_num'] + 1}"
-                name += ': ' + ', '.join(instrument_name(*i) for i, n in counts.most_common(2) if n * 5 >= len(melodic))
+                name = track.get('name')
+                if not name:
+                    name = f"Voice {track['voice_num'] + 1}"
+                    name += ': ' + ', '.join(instrument_name(*i) for i, n in counts.most_common(2) if n * 5 >= len(melodic))
                 parts.append(Part(name, spans(melodic), program=counts.most_common(1)[0][0][0]))
         if drums:
             parts.append(Part("Drums", [Span(time, time + 1, drum, levels)
