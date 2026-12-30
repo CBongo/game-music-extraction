@@ -133,6 +133,9 @@ The AKAO extractor uses a two-pass architecture:
   Drums have none: their place on the staff shows them
 - **Repeats in scores**: MusicXML writes intro + one loop with repeat barlines when all voices repeat
   together (`find_repeat()`), otherwise intro + 2 loops. MIDI always has intro + 2 loops
+- **Shortened parts**: `tools/part_scores.py` reads a finished score and writes a file per part with its own repeats, voltas and
+  "Play N times", keeping the score's bar numbers. It unfolds each part again and compares it with the score. The song data's jump commands
+  aren't used: many games never have them, and comparing the notes finds the voltas anyway
 - **Jumps set by the game** (PSX `FE07`): taken if the song's `game_value` in the YAML file is at least the operand; the default is 0.
   Only three Vagrant Story songs have them
 

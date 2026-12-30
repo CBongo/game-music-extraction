@@ -28,6 +28,13 @@ Paths below that are gitignored exist only on the owner's machine.
 
 ## 1. Listen and look
 
+- [ ] **Are these shortened parts good to read from?** (`gme-9rr.62`, asked 2026-12-30; ~5 minutes.) Eight PDFs are in
+  `akao/xml/review/2026-12-30-short-parts/` (gitignored). Start with the Terra drums and guitar, the Battle with Magus trumpet and "Music Box 1".
+  - Is "Play 24 times" fine for one bar, or do you prefer percent signs, or a limit such as 8 at a time?
+  - Repeats within the song's main loop turn that loop into "D.S. with repeats". Is that clear enough?
+  - Sections have at least four bars, two or three bars must come three times, and one bar four times. Too eager, or not enough?
+  - "Also bars 12–18" tells which bars of the full score the second time is. Useful, or clutter?
+
 - [ ] **What instruments are these Gradius III arcade sounds? (page 2)** (`gme-cq9.17`, asked 2026-12-28; ~15 minutes, and any part helps.) Open
   `akao/mid/review/instruments_gradius3arc_2.html` (gitignored): 32 sounds from `91`, `9D`, `99`, `A1`, `8E`, `82` and `92`. It works like the first page and saves
   `gradius3arc_2_labels.json`.
