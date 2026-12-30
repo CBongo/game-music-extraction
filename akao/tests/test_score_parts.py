@@ -6,7 +6,7 @@ import unittest
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from musicxml_generator import QUARTER, MusicXmlGenerator, build_measures, estimate_key, mark_dynamics, mark_staccato, restate_tempos, set_keys, tempo_unit, write_tempos  # noqa: E402
+from musicxml_generator import QUARTER, MusicXmlGenerator, build_measures, choose_clef, estimate_key, is_compound, make_compound, mark_dynamics, mark_staccato, restate_tempos, set_keys, tempo_unit, write_tempos  # noqa: E402
 from score_parts import SHIFT, Part, ScoreNote, Span, align_strums, arrange_parts, choose_clefs, divide, drop_echoes, find_graces, mark_instruments, merge_trills, split_slides, two_voices  # noqa: E402
 
 
@@ -323,6 +323,38 @@ class ScorePartsTest(unittest.TestCase):
     def test_tempo_again_where_the_beat_changes(self):
         measures = build_measures([(0, 4, 4), (384, 6, 8), (384 + 288 * 6, 4, 4)], 384 * 3 + 288 * 6)
         self.assertEqual(restate_tempos(measures, [(0, 90)]), [(0, 90), (384, 90)])  # Two bars of 4/4 at the end are too few
+
+    def test_triplets_everywhere_are_compound(self):
+        def judge(*offsets, metre=(4, 4)):
+            """Whether a song of 40 beats is compound whose beats are divided at these offsets in turn."""
+            spans = [note(beat * QUARTER + at, beat * QUARTER + at + 20, 60)
+                     for beat in range(40) for at in (0, *offsets[beat % len(offsets)])]
+            return is_compound([Part("Flute", spans)], build_measures([(0, *metre)], 40 * QUARTER))
+
+        self.assertTrue(judge((32, 64)))
+        self.assertTrue(judge((32, 64), (64,), ()))
+        self.assertFalse(judge((64,)))  # Swing
+        self.assertFalse(judge((48,)))
+        self.assertFalse(judge((32, 64), (32, 64), (48,)))
+        self.assertFalse(judge((32, 64), metre=(6, 4)))
+
+    def test_compound_beat_has_no_triplets(self):
+        part = Part("Flute", [], voices=[[ScoreNote(0, 32, [60]), ScoreNote(32, 64, [62]), ScoreNote(64, 96, [64], change=(64, 80)),
+                                          ScoreNote(96, 192, [65])]], triplet_cells={0: 96})
+        make_compound(part)
+        self.assertEqual([(n.start, n.end) for n in part.voices[0]], [(0, 48), (48, 96), (96, 144), (144, 288)])
+        self.assertEqual((part.triplet_cells, part.voices[0][2].change), ({}, (96, 120)))
+
+    def test_clef_with_an_8_above(self):
+        self.assertEqual(choose_clef([93, 95, 96, 98]), ('G', '2', 1))
+        self.assertEqual(choose_clef([93, 95, 96, 98], False), ('G', '2', 0))  # A flute
+        self.assertEqual(choose_clef([72, 74, 76, 77, 79, 93]), ('G', '2', 0))  # One high note
+
+    def test_low_xylophone_is_written_where_it_sounds(self):
+        bars = [0, 384]
+        for pitch, transposition in ((50, 0), (80, 12)):
+            part, = arrange_parts([Part("", [note(0, 96, pitch, program=13)])], bars)
+            self.assertEqual(part.transposition, (transposition, 0))
 
     def test_pickup(self):
         first, second = build_measures([(0, 1, 4), (96, 4, 4)], 480, pickup=True)

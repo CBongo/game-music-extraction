@@ -28,6 +28,11 @@ Paths below that are gitignored exist only on the owner's machine.
 
 ## 1. Listen and look
 
+- [ ] **Do these songs belong in 12/8?** (`gme-9rr.59`, asked 2026-12-30; ~5 minutes.) Songs in 4/4 whose beats are nearly all triplets are now written in 12/8,
+  46 in total. Seven PDFs are in `akao/xml/review/2026-12-30-score-check/` (gitignored). Name any song that should go back to 4/4 with triplets.
+  - The ones I'm least sure of: "Opening - Bombing Mission" (FF7), "Kuja's Theme" (FF9) and "Kaeru's Theme" (CT).
+  - The seventh, "Dancing Beasts", is about something else: its xylophones play lower than a real one can, so they are now written where they sound. Would you call them marimbas?
+
 - [ ] **Are these grace notes, or should they be written out?** (`gme-9rr.65`, asked 2026-12-30; ~3 minutes.) Five PDFs of single parts are in
   `akao/xml/review/2026-12-30-grace/` (gitignored): "Harvest November", "Oh I'm a Flamelet", "The Landing", "Ogre" and Pac-Man's Intermission.
   Notes count as grace notes up to 0.08 seconds. Is that about right, or too many or too few?

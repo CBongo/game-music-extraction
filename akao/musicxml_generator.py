@@ -18,7 +18,7 @@ from typing import Callable, Dict, List, NamedTuple, Optional, Set, Tuple
 
 from format_base import GM_DRUMS, GM_INSTRUMENTS, instrument_name, merge_tempos
 from output_generators import time_signatures
-from score_parts import QUARTER, SHIFT, Mark, Part, ScoreNote, Span, arrange_parts, choose_clefs, find_graces, link_slides, mark_echo, mark_instruments, mark_ringing, mark_strums, merge_trills, split_slides, two_voices
+from score_parts import LEDGER_READERS, QUARTER, SHIFT, Mark, Part, ScoreNote, Span, arrange_parts, choose_clefs, find_graces, link_slides, mark_echo, mark_instruments, mark_ringing, mark_strums, merge_trills, split_slides, two_voices
 
 # Plain note values in ticks, and the same values inside a 3:2 tuplet
 TYPES = {384: 'whole', 192: 'half', 96: 'quarter', 48: 'eighth', 24: '16th', 12: '32nd', 6: '64th', 3: '128th'}
@@ -35,6 +35,12 @@ KEY_CHANGE_ODD = 0.25  # And this much more if it doesn't come 4, 8, ... bars af
 KEY_BARS = 8  # A key lasts at least this long
 KEYS_WORTH = 0.85  # All changes of a song together must leave no more than this part of its accidentals
 NO_KEY = 0.2  # Without a key signature if more of the notes than this would need accidentals in every key
+COMPOUND = 0.92  # A song in 4/4 and the like becomes 12/8 if this part of the divided beats are triplets
+SWING = 0.9  # But not if this part of those are just long-short: that is swing
+COMPOUND_BEATS = 24  # Divided beats needed to judge
+HIGH_NOTE = 91  # From here on, notes have more than three ledger lines above the treble clef
+HIGH_PART = 0.25  # A treble clef with an 8 above needs this part of the notes to be high
+GRACE_SLUR = '4'  # Number of the slurs of grace notes. The voices have 1 to 3 and, on two staves, 5 and 6
 COUNT_EIGHTHS = 45  # In 6/8 and the like, slower dotted quarters than this are counted in eighths
 TEMPO_STEP = 192  # Tempo changes in one direction, at most this far apart, are a ritardando or accelerando
 TEMPO_HOLD = 192  # The tempo at its end is written if it lasts longer than this
@@ -210,6 +216,29 @@ def choose_grid(points: List[int], cell: int) -> Tuple[int, bool, int]:
     return best[1:]
 
 
+def is_compound(parts: List[Part], measures: List[Measure]) -> bool:
+    """Whether the beats of a song in 4/4 and the like are divided in three nearly everywhere, but not swung."""
+    if any(measure.beat_type == 4 and measure.beats > 4 for measure in measures):
+        return False  # Nobody wants to read 18/8
+    starts = [measure.start for measure in measures]
+    kinds: Counter = Counter()
+    for part in parts:
+        cells: Dict[int, List[int]] = defaultdict(list)
+        for start in {span.start for span in part.notes}:
+            measure = measures[max(0, bisect_right(starts, start) - 1)]
+            offset = (start - measure.start) % QUARTER
+            if measure.cell == QUARTER and start - offset + QUARTER <= measure.start + measure.length:
+                cells[start - offset].append(offset)
+        for points in cells.values():
+            step, triplet, shift = choose_grid(points, QUARTER)
+            onsets = {round((point - shift) / step) * step for point in points} - {0, QUARTER}
+            if onsets:
+                kinds['straight' if not triplet else 'swing' if onsets == {64} else 'triplet'] += 1
+    divided = sum(kinds.values())
+    threes = divided - kinds['straight']
+    return divided >= COMPOUND_BEATS and threes >= COMPOUND * divided and kinds['swing'] < SWING * threes
+
+
 def quantize(part: Part, measures: List[Measure]) -> int:
     """Snap a part's notes to the grid and group them into voices.
 
@@ -315,6 +344,14 @@ def quantize(part: Part, measures: List[Measure]) -> int:
         else:
             part.triplet_cells[start] = lengths[start]
     return dropped
+
+
+def make_compound(part: Part):
+    """Stretch the quantized notes of a part, in place, so that a beat of three triplet eighths becomes a dotted quarter."""
+    part.voices = [[replace(note, start=note.start * 3 // 2, end=note.end * 3 // 2,
+                            change=note.change and (note.change[0] * 3 // 2, note.change[1] * 3 // 2)) for note in voice]
+                   for voice in part.voices]
+    part.triplet_cells = {}
 
 
 def mark_staccato(voice: List[ScoreNote], measures: List[Measure]):
@@ -712,14 +749,25 @@ def split_duration(start: int, end: int, measure: Measure,
     return pieces
 
 
-def choose_clef(pitches: List[int]) -> Tuple[str, str, int]:
-    """Pick the clef (sign, line, octave change) that needs the fewest ledger lines."""
+def is_high(pitches: List[int]) -> bool:
+    """Whether a part in the treble clef is easier to read an octave lower."""
+    above = sum(p >= HIGH_NOTE for p in pitches)
+    return above >= HIGH_PART * len(pitches) and sum(max(72 - p, p - 93, 0) - max(60 - p, p - 81, 0) for p in pitches) < 0
+
+
+def choose_clef(pitches: List[int], can_raise: bool = True) -> Tuple[str, str, int]:
+    """Pick the clef (sign, line, octave change) that needs the fewest ledger lines.
+
+    Args:
+        pitches: All notes as the player sees them
+        can_raise: False for players who are used to notes high above the staff
+    """
     treble = sum(max(60 - p, p - 81, 0) for p in pitches)
     bass = sum(max(40 - p, p - 60, 0) for p in pitches)
     low_bass = sum(max(28 - p, p - 48, 0) for p in pitches)
     if low_bass < bass < treble:
         return 'F', '4', -1
-    return ('F', '4', 0) if bass < treble else ('G', '2', 0)
+    return ('F', '4', 0) if bass < treble else ('G', '2', int(can_raise and is_high(pitches)))
 
 
 def parse_key(name: str) -> int:
@@ -946,11 +994,11 @@ class MusicXmlGenerator:
                        if info['loop_time']]
         title = song.title if getattr(song, 'title', None) else f"AKAO_{song.id:02X}"
         self.write_score(title, parsed_tracks, time_signatures(song, parsed_tracks), intro * 2, loop * 2, voice_loops,
-                         song.key, self.format_handler.config.get('forte_level', 100), output_path, bool(song.pickup))
+                         song.key, self.format_handler.config.get('forte_level', 100), output_path, bool(song.pickup), song.compound)
 
     def write_score(self, title: str, parsed_tracks: List[Dict], signatures: List[Tuple[int, int, int]],
                     intro: int, loop: int, voice_loops: List[Tuple[int, int]], key_name: Optional[str],
-                    forte: float, output_path: Path, pickup: bool = False):
+                    forte: float, output_path: Path, pickup: bool = False, compound: Optional[bool] = None):
         """Write a score from the events of all voices, in MIDI ticks.
 
         Args:
@@ -964,6 +1012,7 @@ class MusicXmlGenerator:
             forte: Level written as f
             output_path: Path to write MusicXML file
             pickup: The first bar is a pickup
+            compound: Whether to write 4/4 with triplets as 12/8, and so on; None to judge by the notes
         """
         parts = self._make_parts(parsed_tracks)
         all_events = [e for t in parsed_tracks for e in t['events']]
@@ -971,6 +1020,8 @@ class MusicXmlGenerator:
         tempos = self._tempo_marks([(e['time'], e['tempo']) for e in all_events if e['type'] == 'tempo'])
         texts = {e['time']: e['text'] for e in all_events if e['type'] == 'text'}
         measures = build_measures(signatures, end, pickup)
+        if compound is None:
+            compound = is_compound(parts, measures)
 
         repeat = find_repeat(parts, measures, intro, loop, voice_loops)
         if repeat:
@@ -985,6 +1036,18 @@ class MusicXmlGenerator:
         dropped = sum(quantize(staff, measures) for part in parts for staff in part.staves)
         parts = [part for part in parts if any(staff.voices for staff in part.staves)]
         staves = [staff for part in parts for staff in part.staves]
+        if compound:
+            # Only now, because the steps before allow for a few ticks of lateness
+            for staff in staves:
+                make_compound(staff)
+            tempos = [(time * 3 // 2, bpm * 1.5) for time, bpm in tempos]
+            texts = {time * 3 // 2: text for time, text in texts.items()}
+            measures = [replace(measure, start=measure.start * 3 // 2, length=measure.length * 3 // 2, beats=measure.beats * 3,
+                                beat_type=measure.beat_type * 2) for measure in measures]
+        if not parts:
+            print(f"WARNING: MusicXML {output_path.stem.split()[0]}: no notes, so no score", file=sys.stderr)
+            output_path.unlink(missing_ok=True)
+            return
         if dropped:
             print(f"WARNING: MusicXML {output_path.stem.split()[0]}: {dropped} notes too short or duplicated, "
                   f"left out of the score", file=sys.stderr)
@@ -1168,14 +1231,17 @@ class MusicXmlGenerator:
             measure = measures[bisect_right(starts, time) - 1]
             return written_key(measure), measure.flat_sixth
 
-        clefs = [staff.clef or choose_clef([p - interval for voice in staff.voices for note in voice for p in note.pitches])
+        clefs = [staff.clef or choose_clef([p - interval for voice in staff.voices for note in voice for p in note.pitches],
+                                             part.program not in LEDGER_READERS)
                  for staff in part.staves]
         clef_changes: Dict[int, List[Tuple[int, Tuple[str, str, int]]]] = defaultdict(list)  # Bar -> staff, clef
         for number, staff in enumerate(part.staves, 1):
             if staff.keyboard and not staff.clef:
                 usual_bass = staff is part.lower or not part.lower and clefs[0][0] == 'F'
                 in_bass = choose_clefs(staff.voices, [measure.start for measure in measures], usual_bass)
-                names = [('F', '4', 0) if bass else ('G', '2', 0) for bass in in_bass]
+                treble = [p - interval for voice in staff.voices for note in voice for p in note.pitches
+                          if not in_bass[bisect_right(starts, note.start) - 1]]
+                names = [('F', '4', 0) if bass else ('G', '2', int(is_high(treble))) for bass in in_bass]
                 clefs[number - 1] = names[0]
                 for idx in range(1, len(names)):
                     if names[idx] != names[idx - 1]:
@@ -1316,7 +1382,7 @@ class MusicXmlGenerator:
         ET.SubElement(pitch_elem, 'step').text = step
         if alter:
             ET.SubElement(pitch_elem, 'alter').text = str(alter)
-        ET.SubElement(pitch_elem, 'octave').text = str(octave)
+        ET.SubElement(pitch_elem, 'octave').text = str(max(0, octave))  # Below 16 Hz, only in effects; MusicXML has no lower one
 
     def _write_voice(self, elem: ET.Element, part_id: str, part: Part, measure: Measure,
                      spans: List[Tuple[int, int, Optional[ScoreNote]]], voice: str, spelling: Callable, marks: List[Mark],
@@ -1342,7 +1408,6 @@ class MusicXmlGenerator:
         for i, (pos, ticks, triplet, note) in enumerate(pieces):
             while marks and (marks[0].time < pos + ticks or i == len(pieces) - 1):
                 self._write_mark(elem, marks.pop(0), pos)
-            grace_slur = str(int(voice) + 8)  # Apart from the slur of the voice
             for grace_idx, grace in enumerate(note.graces if note and pos == note.start else []):
                 for chord_idx, pitch in enumerate(grace):
                     note_elem = ET.SubElement(elem, 'note')
@@ -1355,7 +1420,7 @@ class MusicXmlGenerator:
                     if staff:
                         ET.SubElement(note_elem, 'staff').text = str(staff)
                     if not grace_idx and not chord_idx:
-                        ET.SubElement(ET.SubElement(note_elem, 'notations'), 'slur', type='start', number=grace_slur)
+                        ET.SubElement(ET.SubElement(note_elem, 'notations'), 'slur', type='start', number=GRACE_SLUR)
             for chord_idx, pitch in enumerate(note.pitches if note else [None]):
                 note_elem = ET.SubElement(elem, 'note')
                 if chord_idx:
@@ -1431,7 +1496,7 @@ class MusicXmlGenerator:
                     if slur:
                         ET.SubElement(notations, 'slur', type=slur, number=voice)
                     if after_grace:
-                        ET.SubElement(notations, 'slur', type='stop', number=grace_slur)
+                        ET.SubElement(notations, 'slur', type='stop', number=GRACE_SLUR)
                     for kind in lines:
                         ET.SubElement(notations, 'slide', {'line-type': 'solid', 'number': voice, 'type': kind})
                     if trill:

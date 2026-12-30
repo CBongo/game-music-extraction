@@ -65,6 +65,7 @@ TRANSPOSITIONS: Dict[int, Tuple[int, int]] = {
     43: (-12, 0), **dict.fromkeys(range(32, 40), (-12, 0)), **dict.fromkeys(GUITARS, (-12, 0)),
 }
 BASSES = {43, *range(32, 40)}
+LEDGER_READERS = {*range(40, 46), *range(48, 52), *range(64, 80)}  # Strings and woodwinds read high notes without an 8 on the clef
 
 # GM programs from the top of a score to the bottom. None stands for the drums; unnamed instruments come last
 SCORE_ORDER = [72, 73, 74, 75, 76, 77, 78, 79, 68, 69, 111, 71, 64, 65, 66, 67, 70, 109,  # Woodwinds
@@ -308,6 +309,9 @@ def arrange_parts(parts: List[Part], bars: List[int]) -> List[Part]:
         number = f" ({instrument})" if named and list(short.values()).count(abbreviation) > 1 else ''
         ring = RING.get(program, '') if named else ''
         two_staves = program in TWO_STAVES and named
+        transposition = TRANSPOSITIONS.get(program, (0, 0))
+        if spans and transposition[0] > 0 and sum(span.pitch for span in spans) < (60 + transposition[0]) * len(spans):
+            transposition = (0, 0)  # Below the range of the real instrument, writing it lower still would only add ledger lines
         lines = divide(align_strums(spans) if ring else spans)
         if ring:
             lines = [[note._replace(voice=idx) for note in line] for idx, line in enumerate(lines)]
@@ -321,9 +325,9 @@ def arrange_parts(parts: List[Part], bars: List[int]) -> List[Part]:
                 staff.name, staff.program = instrument_name(program, instrument, named, suffix), program
                 staff.abbreviation = abbreviation + suffix + number
                 staff.ring = ring
-                staff.transposition = TRANSPOSITIONS.get(program, (0, 0))
+                staff.transposition = transposition
                 staff.keyboard = two_staves
-                if program in TRANSPOSITIONS and program not in BASSES and len(player.staves) == 1:
+                if transposition[0] and program not in BASSES and len(player.staves) == 1:
                     staff.clef = ('G', '2', 0)
             result.append((SCORE_ORDER.index(program) if named else len(SCORE_ORDER), player))
     return [part for _, part in sorted(result, key=lambda item: item[0])]
