@@ -30,6 +30,12 @@ TRIPLET = {ticks * 2 // 3: value for ticks, value in STRAIGHT.items() if ticks %
 STEPS = 'FCGDAEB'
 
 COUNT_EIGHTHS = 45  # In 6/8 and the like, slower dotted quarters than this are counted in eighths
+TEMPO_STEP = 192  # Tempo changes in one direction, at most this far apart, are a ritardando or accelerando
+TEMPO_HOLD = 192  # The tempo at its end is written if it lasts longer than this
+SAME_TEMPO = 0.02  # Tempos this close are the same one again, "a tempo"
+SMALL_CHANGE = 0.05  # A smaller change gets just the new tempo
+POCO, MOLTO = 0.1, 0.35  # Changes smaller and larger than these are "poco" and "molto"
+TEMPO_SWINGS = 4  # From this many in a row that alternate at regular distances, the third and later ones are "simile"
 NEW_BEAT = 4  # Bars. A change to or from 6/8 and the like that lasts this long gets a tempo mark
 STACCATO_RUN = 3  # Fewer short notes in a row are written as they are
 
@@ -579,6 +585,65 @@ def restate_tempos(measures: List[Measure], tempos: List[Tuple[int, int]]) -> Li
     return sorted(result.items())
 
 
+class TempoMark(NamedTuple):
+    """A tempo for playback, and what is written: a number, a text or nothing."""
+    time: int
+    bpm: int
+    text: Optional[str] = None  # Empty if nothing is written, None for the number
+    again: bool = False  # Write the number even if it is the last one written
+
+
+def write_tempos(tempos: List[Tuple[int, int]], end: int, texts: Dict[int, str]) -> List[TempoMark]:
+    """Turn tempo changes into marks, gradual changes into "ritardando" or "accelerando".
+
+    Args:
+        tempos: (time, bpm) of all changes
+        end: End of the song
+        texts: Texts that the song has for changes at these times
+    """
+    marks = [TempoMark(*tempos[0])]
+    usual = tempos[0][1]  # Last one written as a number
+    swings: List[List[int]] = [[]]  # Marks with a text, in groups without another mark between them
+    first = 1
+    while first < len(tempos):
+        before, (start, bpm) = tempos[first - 1][1], tempos[first]
+        if bpm == before:
+            # Stated again for a repeat
+            marks.append(TempoMark(start, bpm, again=True))
+            first += 1
+            continue
+        last = first
+        while start not in texts and last + 1 < len(tempos) and tempos[last + 1][0] - tempos[last][0] <= TEMPO_STEP \
+                and tempos[last + 1][1] != tempos[last][1] and (tempos[last + 1][1] > tempos[last][1]) == (bpm > before) \
+                and tempos[last + 1][0] not in texts:
+            last += 1
+        stop, target = tempos[last]
+        change = 1 - min(before, target) / max(before, target)
+        gradual = start in texts or stop - start >= QUARTER // 2 and change >= SMALL_CHANGE
+        if gradual:
+            text = texts.get(start) or ('poco ' if change < POCO else 'molto ' if change >= MOLTO else '') \
+                + ('accelerando' if target > before else 'ritardando')
+            swings[-1].append(len(marks))
+            marks.append(TempoMark(start, bpm, text))
+        marks += [TempoMark(time, bpm, '') for time, bpm in tempos[first + gradual:last]]
+        held = (tempos[last + 1][0] if last + 1 < len(tempos) else end) - stop
+        if last > first or not gradual:
+            if gradual and held <= TEMPO_HOLD:
+                marks.append(TempoMark(stop, target, ''))
+            else:
+                back = (gradual or swings[-1]) and abs(target / usual - 1) <= SAME_TEMPO
+                marks.append(TempoMark(stop, target, 'a tempo' if back else None))
+                usual = usual if back else target
+                swings.append([])
+        first = last + 1
+    for group in swings:
+        waves = [marks[b].time - marks[a].time for a, b in zip(group, group[2:])]
+        if len(group) >= TEMPO_SWINGS and max(waves) - min(waves) <= QUARTER // 2:
+            for i in group[2:]:
+                marks[i] = marks[i]._replace(text='simile' if i == group[2] else '')
+    return marks
+
+
 def split_duration(start: int, end: int, measure: Measure,
                    triplet_cells: Dict[int, int]) -> List[Tuple[int, int, Optional[int]]]:
     """Split a span inside one bar into writable note values.
@@ -773,7 +838,7 @@ class MusicXmlGenerator:
 
         Args:
             title: Title of the song
-            parsed_tracks: Voices with 'voice_num' and Pass 2 'events' (notes, tempos, and texts above the first part) for the intro and
+            parsed_tracks: Voices with 'voice_num' and Pass 2 'events' (notes, tempos, and texts for tempo changes) for the intro and
                 two loops. 'name' replaces the usual name of the part
             signatures: (time, beats, beat type) of the time signatures; 4/4 if empty
             intro, loop: Intro and loop time of the longest voice
@@ -787,6 +852,7 @@ class MusicXmlGenerator:
         all_events = [e for t in parsed_tracks for e in t['events']]
         end = max((note[1] for part in parts for note in part.notes), default=0)
         tempos = self._tempo_marks([(e['time'], e['tempo']) for e in all_events if e['type'] == 'tempo'])
+        texts = {e['time']: e['text'] for e in all_events if e['type'] == 'text'}
         measures = build_measures(signatures, end, pickup)
 
         repeat = find_repeat(parts, measures, intro, loop, voice_loops)
@@ -815,8 +881,6 @@ class MusicXmlGenerator:
                 mark_strums(part)
             mark_dynamics(whole, forte, repeat_start)
             part.marks.sort()
-        if parts:
-            parts[0].marks = sorted(parts[0].marks + [Mark(e['time'], 3, 'words', e['text']) for e in all_events if e['type'] == 'text'])
 
         root = ET.Element('score-partwise', version='3.1')
         ET.SubElement(ET.SubElement(root, 'work'), 'work-title').text = title
@@ -845,7 +909,7 @@ class MusicXmlGenerator:
 
         for idx, part in enumerate(parts, 1):
             part_elem = ET.SubElement(root, 'part', id=f"P{idx}")
-            self._write_part(part_elem, f"P{idx}", part, measures, key, tempos if idx == 1 else [])
+            self._write_part(part_elem, f"P{idx}", part, measures, key, tempos if idx == 1 else [], texts)
 
         ET.indent(root, '  ')
         ET.ElementTree(root).write(output_path, encoding='utf-8', xml_declaration=True)
@@ -928,21 +992,39 @@ class MusicXmlGenerator:
 
     @staticmethod
     def _tempo_marks(tempos: List[Tuple[int, float]]) -> List[Tuple[int, int]]:
-        """Reduce tempo events (including fades) to at most one mark per quarter note."""
+        """Reduce tempo events (including fades) to whole numbers, on beats or simple parts of one."""
+        parts = (0, 24, 32, 48, 64, 72, QUARTER)
         marks: List[Tuple[int, int]] = []
-        for time, bpm in sorted(tempos):
-            time, bpm = round(time / QUARTER) * QUARTER, round(bpm)
+        jumped = True
+        since, previous, level = 0, 0, 0.0  # since: start of a fade whose steps are too small to see in whole numbers
+        for time, exact in sorted(tempos):
+            bpm = round(exact)
+            jump = time - previous > 12 or abs(exact - level) >= SMALL_CHANGE * level
+            if jump or abs(exact - level) >= 1:
+                since = time
+            previous, level = time, exact
+            if marks and marks[-1][1] == bpm:
+                continue
+            beat, late = divmod(since, QUARTER)
+            since = time
+            # Voices may be a little late or early, so rather on the beat
+            late = 0 if late < 20 else QUARTER if late > QUARTER - 20 else min(parts, key=lambda part: abs(part - late))
+            time = beat * QUARTER + late
             if marks and marks[-1][0] == time:
+                if not jump and jumped:
+                    continue  # A fade begins here: keep the tempo it starts from
                 marks.pop()
+            jumped = jump
             if bpm > 0 and (not marks or marks[-1][1] != bpm):
                 marks.append((time, bpm))
         return marks
 
     def _write_part(self, part_elem: ET.Element, part_id: str, part: Part, measures: List[Measure],
-                    key: Optional[int], tempos: List[Tuple[int, int]]):
+                    key: Optional[int], tempos: List[Tuple[int, int]], texts: Dict[int, str]):
         """Write all measures of one part."""
         compound_unit = tempo_unit(measures, tempos) if tempos else ('', 1)
-        tempos = restate_tempos(measures, tempos)
+        tempo_marks = write_tempos(tempos, measures[-1].start + measures[-1].length, texts) if tempos else []
+        tempo_marks = sorted(tempo_marks + [TempoMark(*t) for t in restate_tempos(measures, tempos) if t not in tempos])
         shown: Optional[Tuple[str, float, int]] = None
         interval, sharps = part.transposition
         if key is not None and sharps:
@@ -1001,14 +1083,25 @@ class MusicXmlGenerator:
                 self._write_clef(attributes, part, staff_number, clef)
 
             stop = measure.start + measure.length
-            for time, bpm in tempos:
+            for time, bpm, text, again in tempo_marks:
                 if measure.start <= time < stop:
                     unit, quarters = compound_unit if measure.compound else ('quarter', 1)
                     count = round(bpm / quarters)
-                    if (unit, quarters, count) == shown:
+                    if text is None and (unit, quarters, count) == shown and not again:
                         continue
-                    shown = unit, quarters, count
+                    if text == '':
+                        sound = ET.SubElement(elem, 'sound', tempo=str(bpm))
+                        if time > measure.start:
+                            ET.SubElement(sound, 'offset').text = str(time - measure.start)
+                        continue
+                    shown = (unit, quarters, count) if text is None else None
                     direction = ET.SubElement(elem, 'direction', placement='above')
+                    if text:
+                        ET.SubElement(ET.SubElement(direction, 'direction-type'), 'words').text = text
+                        if time > measure.start:
+                            ET.SubElement(direction, 'offset').text = str(time - measure.start)
+                        ET.SubElement(direction, 'sound', tempo=str(bpm))
+                        continue
                     metronome = ET.SubElement(ET.SubElement(direction, 'direction-type'), 'metronome')
                     ET.SubElement(metronome, 'beat-unit').text = unit
                     if quarters == 1.5:

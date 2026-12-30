@@ -100,6 +100,9 @@ The AKAO extractor uses a two-pass architecture:
   longer notes with a dot; full notes may alternate with them (a bass with short chords). MIDI keeps the played lengths
 - **Tempo marks in scores**: dotted quarters in 3/8, 6/8, 9/8 and 12/8, or eighths for a song whose dotted quarter is slower than 45
   (`tempo_unit()`); quarters in all other metres
+- **Gradual tempo changes in scores**: `write_tempos()` writes changes in one direction, at most two quarters apart, as "ritardando" or "accelerando"
+  ("poco" below 10%, "molto" from 35%), then "a tempo" or the new number if that tempo stays; a single change is a number. Every step stays in the file as a
+  `<sound>` for playback. The words are without a dashed line, because MuseScore reads those as lines of one staff that the other parts don't get
 - **Dynamics in scores**: `mark_dynamics()` works from each note's `levels` (volume at its start and end). `choose_dynamics()` weighs
   the distance from the notes against a fixed cost per mark; gradual changes become hairpins, single loud notes accents. `forte_level` in the
   YAML file is the level written as *f*, because the games are mixed at different levels. Written levels follow the game's mix; adapting them

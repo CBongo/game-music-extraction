@@ -5,7 +5,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from musicxml_generator import QUARTER, build_measures, estimate_key, mark_dynamics, mark_staccato, restate_tempos, tempo_unit  # noqa: E402
+from musicxml_generator import QUARTER, MusicXmlGenerator, build_measures, estimate_key, mark_dynamics, mark_staccato, restate_tempos, tempo_unit, write_tempos  # noqa: E402
 from score_parts import SHIFT, Part, ScoreNote, Span, align_strums, arrange_parts, choose_clefs, divide, drop_echoes, mark_instruments, two_voices  # noqa: E402
 
 
@@ -207,6 +207,23 @@ class ScorePartsTest(unittest.TestCase):
         self.assertEqual(tempo_unit(measures, [(0, 90)]), ('quarter', 1.5))
         self.assertEqual(tempo_unit(measures, [(0, 38)]), ('eighth', 0.5))
         self.assertEqual(tempo_unit(measures, [(0, 90), (288 * 7, 40)]), ('quarter', 1.5))  # Slows down at the end
+
+    def test_gradual_tempo_changes(self):
+        def written(tempos, texts=None):
+            return [(m.time // QUARTER, m.text or m.bpm) for m in write_tempos([(t * QUARTER, b) for t, b in tempos], 40 * QUARTER, texts or {})
+                    if m.text != '']
+
+        slower = [(0, 81), (4, 78), (5, 75), (6, 72)]
+        self.assertEqual(written(slower + [(7, 81)]), [(0, 81), (4, 'ritardando'), (7, 'a tempo')])
+        self.assertEqual(written(slower), [(0, 81), (4, 'ritardando'), (6, 72)])  # The new tempo stays
+        self.assertEqual(written([(0, 80), (4, 60), (12, 80)]), [(0, 80), (4, 60), (12, 80)])  # Not gradual
+        self.assertEqual(written([(0, 80), (4, 79), (5, 78)]), [(0, 80), (5, 78)])  # Too small to write
+        self.assertEqual(written([(0, 90), (8, 90), (38, 70), (39, 50)]), [(0, 90), (8, 90), (38, 'molto ritardando')])  # Repeat from 8
+        self.assertEqual(written([(0, 90), (8, 60)], {8 * QUARTER: 'ritardando'}), [(0, 90), (8, 'ritardando')])
+        self.assertEqual(MusicXmlGenerator._tempo_marks([(0, 90)] + [(QUARTER * 8 + i * 2, 90 - i / 60) for i in range(1, 97)]),
+                         [(0, 90), (QUARTER * 8, 89), (QUARTER * 8 + 64, 88)])  # Not from where it is a whole step slower
+        waves = [(t, 80 if t % 8 == 0 else 70 if t % 8 == 4 else 75) for t in range(0, 34, 2)]
+        self.assertEqual(written(waves)[:5], [(0, 80), (2, 'ritardando'), (6, 'accelerando'), (10, 'simile'), (32, 'a tempo')])
 
     def test_tempo_again_where_the_beat_changes(self):
         measures = build_measures([(0, 4, 4), (384, 6, 8), (384 + 288 * 6, 4, 4)], 384 * 3 + 288 * 6)

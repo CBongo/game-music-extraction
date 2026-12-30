@@ -109,6 +109,11 @@ Paths below that are gitignored exist only on the owner's machine.
     Unsure: Bionic Commando `0a` (Neutral zone, maybe 3/4), Wizards & Warriors `96` (maybe 5/4).
   - "Music 3" has a voice that plays the other one a third of a beat later. Keep it as triplets, or leave it out and write "with echo"?
 
+- [ ] **Do the gradual tempo changes read well?** (`gme-9rr.58`, asked 2026-12-29; ~5 minutes.) PDFs are in `akao/xml/review/2026-12-29-tempo/` (gitignored): FF6 "Magic House",
+  FF7 "On That Day, 5 Years Ago", FF8 "Waltz For the Moon" and FF4 "Golbez's Theme". They say "ritardando", "accelerando", "a tempo" and "simile" instead of rows of numbers.
+  - "poco" is a change of less than 10%, "molto" one of 35% or more. Do these fit?
+  - How far a ritardando goes isn't written if the tempo doesn't stay there, such as before "a tempo" or at the end. Do you want a number there?
+
 - [ ] **Do the arcade scores look right?** (`gme-9rr.56`, asked 2026-12-29; ~10 minutes.) PDFs are in `arcade/xml/review/2026-12-29/` (gitignored): "Sand Storm" by
   voice and by instrument, "Aqua Illusion" and Pac-Man's two songs. The rest are in `arcade/gradius3/xml/`.
   - Metres are estimated: 12/8 for `81 84 88 89 8A 8C 9D 9E A1`, 5/4 for `85`, 3/4 for `8E 92 93`, 4/4 for the others. Which are wrong? They are in `arcade/scores.yaml`.

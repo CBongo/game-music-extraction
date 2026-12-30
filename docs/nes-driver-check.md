@@ -137,4 +137,4 @@ All notes of 10 and 11 songs match in start, length and pitch, and so do the dru
 - **Wizards & Warriors:** shorter loops of single voices are written as they sound during the first pass of the longest one. `9e` and `96` have loops of 92 2/3 and 19 quarter
   notes, so their bars are uncertain.
 - **Legendary Wings "Lucky"** has no repeat: its voices drift apart by a few frames.
-- **Tempo marks** are on quarter notes. In "Castle Complete" the slower tempo is an eighth early, the word "ritardando" is where it belongs (`gme-9rr.58`).
+- **Slower by note lengths:** "Castle Complete" ends with longer notes. Its extractor writes even notes, tempo changes and the text "ritardando", which the score shows.
