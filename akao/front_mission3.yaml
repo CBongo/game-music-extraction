@@ -1,0 +1,485 @@
+game: "Front Mission 3"
+format: "akao_newstyle"
+console_type: "psx"
+instrument_file: "front_mission3_instruments.yaml"  # See label_instruments.py
+octave_file: "front_mission3_octaves.yaml"  # See tools/akao_octaves.py
+sample_set_per_song: true  # All songs name set 0, but each has its own
+forte_level: 95  # Level written as f in scores: the median over the songs of the loudest voice's usual level
+
+# Source: a folder with the PSF rip by zoopd, one file per song. The numbers in front of the titles are the rip's; it calls 9-01 to 9-04
+# duplicates. The driver is version 3.2, as in FF9. Its tables are not read, because each file has only the bytes that its own song needs
+
+# Opcode definitions: those of FF9. The handlers of all commands that songs use do the same (gme-55b.5)
+opcodes:
+  # Two-byte opcodes (0xFE prefix) - max known FE subcode is 0x16
+  0xFE00: {semantic: "tempo", params: 2}
+  0xFE01: {semantic: "tempo_fade", params: 3}
+  0xFE02: {semantic: "reverb_volume", params: 2}
+  0xFE03: {semantic: "reverb_volume_fade", params: 3}
+  0xFE04: {semantic: "percussion_mode_on", params: 0}
+  0xFE05: {semantic: "percussion_mode_off", params: 0}         # CC only
+  0xFE06: {semantic: "goto", params: 2}
+  0xFE07: {semantic: "conditional_branch", params: 3}
+  0xFE08: {semantic: "loop_branch", params: 3}
+  0xFE09: {semantic: "loop_break", params: 3}
+  0xFE0E: {semantic: "call_sub", params: 2}
+  0xFE0F: {semantic: "return_sub", params: 0}
+  0xFE10: {semantic: "set_next_avail_pv", params: 1}
+  0xFE11: {semantic: "clear_next_avail_pv", params: 0}
+  0xFE12: {semantic: "track_volume_fade", params: 2}      # CC only
+  0xFE14: {semantic: "split_patch_change", params: 1}
+  0xFE15: {semantic: "time_signature", params: 2}         # CC only
+  0xFE16: {semantic: "measure_number", params: 2}         # CC only
+  # Fill out rest of FE range with unknowns
+  0xFE0A: {semantic: "unknown", params: 1}
+  0xFE0B: {semantic: "unknown", params: 4}
+  0xFE0C: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xFE0D: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xFE13: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xFE17: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xFE18: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xFE19: {semantic: "unknown", params: 3}
+  0xFE1A: {semantic: "early_release_off", params: 0}
+  0xFE1B: {semantic: "early_release_on", params: 0}
+  0xFE1C: {semantic: "unknown", params: 1}
+  0xFE1D: {semantic: "unknown", params: 0}
+  0xFE1E: {semantic: "unknown", params: 0}
+  0xFE1F: {semantic: "halt", params: 0}  # Unused; ends the track
+
+  # Single-byte opcodes - comprehensive union from all PSX games
+  # Notes are 0x00-0x9F (handled separately via note_divisor)
+  0xA0: {semantic: "halt", params: 0}
+  0xA1: {semantic: "patch_change", params: 1}
+  0xA2: {semantic: "utility_duration", params: 1}         # FF7/CC
+  0xA3: {semantic: "track_volume", params: 1}
+  0xA4: {semantic: "pitch_slide", params: 2}
+  0xA5: {semantic: "set_octave", params: 1}
+  0xA6: {semantic: "inc_octave", params: 0}
+  0xA7: {semantic: "dec_octave", params: 0}
+  0xA8: {semantic: "expression", params: 1}
+  0xA9: {semantic: "expression_fade", params: 2}
+  0xAA: {semantic: "pan", params: 1}
+  0xAB: {semantic: "pan_fade", params: 2}
+  0xAC: {semantic: "unknown", params: 1}
+  0xAD: {semantic: "set_attack", params: 1}
+  0xAE: {semantic: "set_decay", params: 1}
+  0xAF: {semantic: "set_sustain_level", params: 1}
+  0xB0: {semantic: "set_decay_sustain", params: 2}
+  0xB1: {semantic: "set_sustain_rate", params: 1}
+  0xB2: {semantic: "set_release", params: 1}
+  0xB3: {semantic: "reset_adsr", params: 0}
+  0xB4: {semantic: "vibrato_on", params: 3}               # FF7/CC
+  0xB5: {semantic: "vibrato_depth", params: 1}            # FF7/CC
+  0xB6: {semantic: "vibrato_off", params: 0}
+  0xB7: {semantic: "set_attack_mode", params: 1}
+  0xB8: {semantic: "tremolo_on", params: 3}               # FF7/CC
+  0xB9: {semantic: "tremolo_depth", params: 1}            # FF7/CC
+  0xBA: {semantic: "tremolo_off", params: 0}
+  0xBB: {semantic: "set_sustain_rate_mode", params: 1}
+  0xBC: {semantic: "pingpong_on", params: 2}              # FF7/CC
+  0xBD: {semantic: "pingpong_depth", params: 1}           # FF7/CC
+  0xBE: {semantic: "pingpong_off", params: 0}
+  0xBF: {semantic: "set_release_mode", params: 1}
+  0xC0: {semantic: "transpose_set", params: 1}
+  0xC1: {semantic: "transpose_change", params: 1}
+  0xC2: {semantic: "reverb_on", params: 0}
+  0xC3: {semantic: "reverb_off", params: 0}
+  0xC4: {semantic: "noise_on", params: 0}
+  0xC5: {semantic: "noise_off", params: 0}
+  0xC6: {semantic: "fm_on", params: 0}
+  0xC7: {semantic: "fm_off", params: 0}
+  0xC8: {semantic: "loop_start", params: 0}
+  0xC9: {semantic: "loop_end", params: 1}
+  0xCA: {semantic: "loop_always", params: 0}
+  0xCB: {semantic: "slur_off", params: 0}  # Turns effects off; the look-ahead ends the slur
+  0xCC: {semantic: "slur_on", params: 0}                  # FF7/CC
+  0xCD: {semantic: "slur_off", params: 0}                 # FF7/CC call it "slur off", FF8/FF9 call it "nop"
+  0xCE: {semantic: "unknown", params: 1}
+  0xCF: {semantic: "unknown", params: 1}
+  0xD0: {semantic: "unknown", params: 0}
+  0xD1: {semantic: "slur_off", params: 0}  # Handler does nothing; the look-ahead ends the slur
+  0xD2: {semantic: "unknown", params: 1}
+  0xD3: {semantic: "unknown", params: 1}
+  0xD4: {semantic: "vibrato_active", params: 0}
+  0xD5: {semantic: "vibrato_inactive", params: 0}
+  0xD6: {semantic: "tremolo_active", params: 0}
+  0xD7: {semantic: "tremolo_inactive", params: 0}
+  0xD8: {semantic: "pitch_bend", params: 1}
+  0xD9: {semantic: "pitch_bend_add", params: 1}
+  0xDA: {semantic: "portamento_on", params: 1}
+  0xDB: {semantic: "slur_off", params: 0}  # Portamento off; the look-ahead ends the slur
+  0xDC: {semantic: "fixed_duration", params: 1}
+  0xDD: {semantic: "vibrato_fade", params: 2}             # FF7/CC
+  0xDE: {semantic: "tremolo_fade", params: 2}             # FF7/CC
+  0xDF: {semantic: "pingpong_fade", params: 2}            # FF7/CC
+  0xE0: {semantic: "unknown", params: 0}
+  0xE1: {semantic: "unknown", params: 1}
+  0xE2: {semantic: "unknown", params: 0}
+  0xE3: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xE4: {semantic: "unknown", params: 2}  # Vibrato rate fade
+  0xE5: {semantic: "unknown", params: 2}  # Tremolo rate fade
+  0xE6: {semantic: "unknown", params: 2}  # Pan LFO rate fade
+  0xE7: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xE8: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xE9: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xEA: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xEB: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xEC: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xED: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xEE: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xEF: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xF0: {semantic: "unknown", params: 0}
+  0xF1: {semantic: "unknown", params: 0}
+  0xF2: {semantic: "unknown", params: 0}
+  0xF3: {semantic: "unknown", params: 0}
+  0xF4: {semantic: "unknown", params: 0}
+  0xF5: {semantic: "unknown", params: 0}
+  0xF6: {semantic: "unknown", params: 0}
+  0xF7: {semantic: "unknown", params: 0}
+  0xF8: {semantic: "unknown", params: 0}
+  0xF9: {semantic: "unknown", params: 0}
+  0xFA: {semantic: "unknown", params: 0}
+  0xFB: {semantic: "unknown", params: 0}
+  0xFC: {semantic: "unknown", params: 0}
+  0xFD: {semantic: "unknown", params: 0}
+  # 0xFE is the prefix for two-byte opcodes
+  0xFF: {semantic: "halt", params: 0}
+
+# Tempo calculation parameters
+# BPM is calculated as: BPM = (60,000,000 * tempo_value) / tempo_factor
+# where tempo_factor = timer_period_us * timer_count * tempo_resolution
+timer_period_us: 0.2362   # Timer period in microseconds (timer2 period)
+timer_count: 846720       # Number of timer counts per sound processing loop
+tempo_resolution: 65536   # 16-bit tempo operands (range 0-65535)
+
+# Default state values
+default_tempo: 255
+default_octave: 4
+default_velocity: 127  # Expression at the start of a voice (80059818)
+
+# MIDI rendering configuration
+midi_render:
+  # Strategy: "velocity" (default) or "expression"
+  # - velocity: Use note-on velocity for dynamics (traditional approach)
+  # - expression: Use CC11 (Expression) + constant velocity (matches PSX FF7 engine)
+  strategy: "velocity"
+
+  # For "expression" strategy: What velocity to use for all notes
+  constant_velocity: 100
+
+  # Apply volume_multiplier IR events to output
+  apply_multiplier: true
+
+  # Apply master_volume IR events to output
+  apply_master_volume: true
+
+  # Global velocity scaling (to reduce clipping or adjust overall loudness)
+  # velocity_scale: 0.85
+
+# Songs
+songs:
+  - id: 0x02
+    title: "2-15 Charge"
+    file_path: "2-15  Charge.psf"
+    offset: 0x80150000
+    length: 0x26C0
+
+  - id: 0x03
+    title: "1-19 Escape"
+    file_path: "1-19  Escape.psf"
+    offset: 0x80150000
+    length: 0x15E8
+
+  - id: 0x04
+    title: "1-04 Difficult Situation"
+    file_path: "1-04  Difficult Situation.psf"
+    offset: 0x80150000
+    length: 0xE30
+
+  - id: 0x05
+    title: "1-10 Capture Fortress"
+    file_path: "1-10  Capture Fortress.psf"
+    offset: 0x80150000
+    length: 0x1F88
+
+  - id: 0x06
+    title: "2-06 Capture an Impregnable Fortress"
+    file_path: "2-06  Capture an Impregnable Fortress.psf"
+    offset: 0x80150000
+    length: 0x26C8
+
+  - id: 0x07
+    title: "1-25 Advance Attack"
+    file_path: "1-25  Advanced Attack.psf"
+    offset: 0x80150000
+    length: 0x1FC0
+
+  - id: 0x08
+    title: "2-10 Aggression"
+    file_path: "2-10  Aggression.psf"
+    offset: 0x80150000
+    length: 0x22A8
+
+  - id: 0x09
+    title: "2-08 Enemy Attack"
+    file_path: "2-08  Enemy Attack.psf"
+    offset: 0x80150000
+    length: 0x1AD8
+
+  - id: 0x0A
+    title: "1-13 Defend"
+    file_path: "1-13  Defend.psf"
+    offset: 0x80150000
+    length: 0xB98
+
+  - id: 0x0B
+    title: "2-16 A Final"
+    file_path: "2-16  A Final.psf"
+    offset: 0x80150000
+    length: 0x26D0
+
+  - id: 0x0C
+    title: "2-11 Vs. In Unit"
+    file_path: "2-11  Vs. IN Unit.psf"
+    offset: 0x80150000
+    length: 0xC10
+
+  - id: 0x0D
+    title: "1-15 Vs. Wu-Long"
+    file_path: "1-15  Vs. Wu-Long.psf"
+    offset: 0x80150000
+    length: 0x2668
+
+  - id: 0x0E
+    title: "2-07 Jungle (Southeast Asia)"
+    file_path: "2-07  Jungle (Southeast Asia).psf"
+    offset: 0x80150000
+    length: 0x2700
+
+  - id: 0x0F
+    title: "2-05 Plain (China)"
+    file_path: "2-05  Plain (China).psf"
+    offset: 0x80150000
+    length: 0x25E0
+
+  - id: 0x12
+    title: "1-01 Government"
+    file_path: "1-01  Government.psf"
+    offset: 0x80150000
+    length: 0x13D0
+
+  - id: 0x13
+    title: "2-18 Swift Attack"
+    file_path: "2-18  Swift Attack.psf"
+    offset: 0x80150000
+    length: 0x12A8
+
+  - id: 0x14
+    title: "2-09 Reconnoitering Party"
+    file_path: "2-09  Reconnoitering Party.psf"
+    offset: 0x80150000
+    length: 0x1080
+
+  - id: 0x17
+    title: "1-11 Impact"
+    file_path: "1-11  Impact.psf"
+    offset: 0x80150000
+    length: 0x1630
+
+  - id: 0x18
+    title: "1-14 Anger"
+    file_path: "1-14  Anger.psf"
+    offset: 0x80150000
+    length: 0x2240
+
+  - id: 0x19
+    title: "1-12 Silence"
+    file_path: "1-12  Silence.psf"
+    offset: 0x80150000
+    length: 0x568
+
+  - id: 0x1A
+    title: "1-23 Doubt"
+    file_path: "1-23  Doubt.psf"
+    offset: 0x80150000
+    length: 0x1F68
+
+  - id: 0x1B
+    title: "2-12 Sadness"
+    file_path: "2-12  Sadness.psf"
+    offset: 0x80150000
+    length: 0x1B08
+
+  - id: 0x1C
+    title: "2-02 Repose 2"
+    file_path: "2-02  Repose 2.psf"
+    offset: 0x80150000
+    length: 0x1768
+
+  - id: 0x1D
+    title: "2-01 Repose 1"
+    file_path: "2-01  Repose 1.psf"
+    offset: 0x80150000
+    length: 0xCC0
+
+  - id: 0x1E
+    title: "2-04 Barilar"
+    file_path: "2-04  Barilar.psf"
+    offset: 0x80150000
+    length: 0x12B0
+
+  - id: 0x1F
+    title: "2-17 Memory (Alisa)"
+    file_path: "2-17  Memory (Alisa).psf"
+    offset: 0x80150000
+    length: 0xD80
+
+  - id: 0x20
+    title: "1-22 Lukav 1"
+    file_path: "1-22  Lukav 1.psf"
+    offset: 0x80150000
+    length: 0x19A8
+
+  - id: 0x21
+    title: "2-13 Lukav 2"
+    file_path: "2-13  Lukav 2.psf"
+    offset: 0x80150000
+    length: 0x10C8
+
+  - id: 0x22
+    title: "1-06 Get Into"
+    file_path: "1-06  Get Into.psf"
+    offset: 0x80150000
+    length: 0x1058
+
+  - id: 0x23
+    title: "2-14 Vow"
+    file_path: "2-14  Vow.psf"
+    offset: 0x80150000
+    length: 0x6C0
+
+  - id: 0x24
+    title: "1-02 Start Up"
+    file_path: "1-02  Start Up.psf"
+    offset: 0x80150000
+    length: 0xB68
+
+  - id: 0x25
+    title: "1-07 Setup 1"
+    file_path: "1-07  Setup 1.psf"
+    offset: 0x80150000
+    length: 0x19D8
+
+  - id: 0x26
+    title: "1-08 Setup 2"
+    file_path: "1-08  Setup 2.psf"
+    offset: 0x80150000
+    length: 0x1430
+
+  - id: 0x27
+    title: "1-09 Network"
+    file_path: "1-09  Network.psf"
+    offset: 0x80150000
+    length: 0xEF0
+
+  - id: 0x28
+    title: "1-20 Main Body of Base"
+    file_path: "1-20  Main Body of Base.psf"
+    offset: 0x80150000
+    length: 0x24D0
+
+  - id: 0x29
+    title: "1-24 Front Base"
+    file_path: "1-24  Front Base.psf"
+    offset: 0x80150000
+    length: 0x26A0
+
+  - id: 0x2A
+    title: "1-21 Laboratory"
+    file_path: "1-21  Laboratory.psf"
+    offset: 0x80150000
+    length: 0x1358
+
+  - id: 0x2B
+    title: "1-16 City (China)"
+    file_path: "1-16  City (China).psf"
+    offset: 0x80150000
+    length: 0x2200
+
+  - id: 0x2C
+    title: "1-18 Hideout"
+    file_path: "1-18  Hideout.psf"
+    offset: 0x80150000
+    length: 0x6C8
+
+  - id: 0x2D
+    title: "1-03 City (Japan)"
+    file_path: "1-03  City (Japan).psf"
+    offset: 0x80150000
+    length: 0x1530
+
+  - id: 0x2E
+    title: "2-03 City (Ruins)"
+    file_path: "2-03  City (Ruins).psf"
+    offset: 0x80150000
+    length: 0x4E8
+
+  - id: 0x30
+    title: "2-19 Stage End 1"
+    file_path: "2-19  Stage End 1.psf"
+    offset: 0x80150000
+    length: 0x1038
+
+  - id: 0x31
+    title: "2-20 Stage End 2"
+    file_path: "2-20  Stage End 2.psf"
+    offset: 0x80150000
+    length: 0x690
+
+  - id: 0x33
+    title: "2-21 Game Over"
+    file_path: "2-21  Game Over.psf"
+    offset: 0x80150000
+    length: 0x1E60
+
+  - id: 0x36
+    title: "1-05 Bar (General Purpose)"
+    file_path: "1-05  Bar (General Purpose).psf"
+    offset: 0x80150000
+    length: 0x2670
+
+  - id: 0x37
+    title: "1-17 Bar (China)"
+    file_path: "1-17  Bar (China).psf"
+    offset: 0x80150000
+    length: 0x1C60
+
+  - id: 0x38
+    title: "2-22 Ending"
+    file_path: "2-22  Ending.psf"
+    offset: 0x80150000
+    length: 0x3628
+
+  - id: 0x3D
+    title: "9-01 Setup 2 [Duplicate]"
+    file_path: "9-01  Setup 2 [Duplicate].psf"
+    offset: 0x80150000
+    length: 0x1430
+
+  - id: 0x3E
+    title: "9-02 Laboratory [Duplicate]"
+    file_path: "9-02  Laboratory [Duplicate].psf"
+    offset: 0x80150000
+    length: 0x1358
+
+  - id: 0x3F
+    title: "9-03 City (Japan) [Duplicate]"
+    file_path: "9-03  City (Japan) [Duplicate].psf"
+    offset: 0x80150000
+    length: 0x1530
+
+  - id: 0x40
+    title: "9-04 Hideout [Duplicate]"
+    file_path: "9-04  Hideout [Duplicate].psf"
+    offset: 0x80150000
+    length: 0x6C8

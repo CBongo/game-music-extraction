@@ -132,6 +132,18 @@ handler for unused opcodes `80099DC4`. The lengths are FF8's, except that `FE1A`
 - `FE1C`-`FE1E` are unused and end the track.
 - vgmtrans can't read `79`, because it doesn't know `FE1A`, or `C4`-`C8` (`gme-8lo.14`).
 
+## Front Mission 3
+
+Read in the memory of the PSF rip (`gme-55b.5`), whose files each hold only the bytes that their song needs. Merged, the 51 files never
+disagree. Length tables `800E1630` and `800E1690`, durations `800E16B0`, handler tables `800E13E0` and `800E1560`. The YAML file doesn't name
+the tables, because the extractor would read them from one file, with zeros in them.
+
+- All opcodes that the 51 songs use have the lengths and meanings of FF9's. The code was built by another compiler, so it can't be
+  compared instruction by instruction. An opcode that no song uses has neither a length nor a handler in the rip.
+- Notes (`800CA340`), the look-ahead (`800C99EC`) and the choice of a key split region (`800C9D00`) also work as in FF9.
+- All songs name sample set 0, but each has its own (`sample_set_per_song` in the YAML file).
+- "Vs. In Unit" (`0C`, 673 notes) and "Silence" (`19`, 5 notes) use the samples 2 and 0 of a common set that isn't in the rip.
+
 ## Final Fantasy VII
 
 Read from `SCUS_941.63` (`gme-9rr.23`) by static reading only; nothing was run. Length table `80049948`, durations `80049C28`, handler

@@ -220,7 +220,7 @@ def main() -> None:
             song = entry[0]
             source = next(e for e in extractors if e.disc in (None, song.disc))
             folder = Path(scratch) / f"{song.id:02X}"
-            files = export_song(source.extract_sequence_data(song), blocks, args.shell, folder)
+            files = export_song(source.extract_sequence_data(song), entry[1]["sample_set"], blocks, args.shell, folder)
             if not files:
                 raise RuntimeError(f"vgmtrans can't export song {song.id:02X}")
             return Song(files[0].read_bytes()), files[1]

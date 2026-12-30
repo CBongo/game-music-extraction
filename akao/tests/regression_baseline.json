@@ -1124,6 +1124,97 @@
   ],
   "warnings": []
  },
+ "front_mission3/0C": {
+  "ir": [
+   "92f8c9bbbf9cbafb"
+  ],
+  "mid": [
+   "edf6d255d2f19594"
+  ],
+  "musicxml": [
+   "8ffad9dc61002370"
+  ],
+  "score": [
+   {
+    "accents": 0,
+    "dynamics": 9,
+    "graces": 5,
+    "hairpins": 0,
+    "measures": 58,
+    "notes": 2167,
+    "repeats": 1,
+    "rests": 396,
+    "slurs": 5,
+    "ties": 176,
+    "tremolos": 0,
+    "tuplets": 55
+   }
+  ],
+  "txt": [
+   "56c0a8ca28a0b835"
+  ],
+  "warnings": []
+ },
+ "front_mission3/0D": {
+  "ir": [
+   "ab5a31a25b00d909"
+  ],
+  "mid": [
+   "fb27ccc3e08864d5"
+  ],
+  "musicxml": [
+   "496f4563b46166b9"
+  ],
+  "score": [
+   {
+    "accents": 2,
+    "dynamics": 40,
+    "hairpins": 3,
+    "measures": 69,
+    "notes": 2515,
+    "repeats": 1,
+    "rests": 2638,
+    "slurs": 0,
+    "ties": 157,
+    "tremolos": 6,
+    "tuplets": 326
+   }
+  ],
+  "txt": [
+   "37606d31aa9879c4"
+  ],
+  "warnings": []
+ },
+ "front_mission3/2E": {
+  "ir": [
+   "3263acc115d5993d"
+  ],
+  "mid": [
+   "62b9f60a4782d7ce"
+  ],
+  "musicxml": [
+   "1603a1663c55cf81"
+  ],
+  "score": [
+   {
+    "accents": 21,
+    "dynamics": 13,
+    "hairpins": 1,
+    "measures": 42,
+    "notes": 970,
+    "repeats": 1,
+    "rests": 798,
+    "slurs": 0,
+    "ties": 101,
+    "tremolos": 1,
+    "tuplets": 57
+   }
+  ],
+  "txt": [
+   "f180116fd3980c05"
+  ],
+  "warnings": []
+ },
  "sd3/0C": {
   "ir": [
    "0015392b63a1d482"

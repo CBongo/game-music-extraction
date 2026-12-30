@@ -36,11 +36,18 @@ Paths below that are gitignored exist only on the owner's machine.
   `akao/mid/review/instruments_chocobo_dungeon2.html` (gitignored): 49 sounds from "Skull Hammer", "Lots of Interesting Things", "Village 3" and "Charge!".
   The drums matter here: the game has them at keys of its own, so most play as the wrong drum until they have names.
 
-- [ ] **Unpack `Chocobo Mysterious Dungeon 2.rar`** (`gme-55b.4`, asked 2026-12-30; ~1 minute.) In the `PSFs` folder of your music collection, where it is. It makes the
-  folder `Chocobo's Mysterious Dungeon 2`, which the extractor reads. I worked from a temporary copy.
+- [ ] **Name the instruments of four Front Mission 3 songs** (`gme-55b.11`, asked 2026-12-30; any part of the page helps.) Open
+  `akao/mid/review/instruments_front_mission3.html` (gitignored): 71 sounds from "Setup 2", "Setup 1", "Plain (China)" and "A Final".
+  Nearly every song in this game has samples of its own, so names help fewer songs than in the other games. Do this one last.
+
+- [ ] **Unpack `Chocobo Mysterious Dungeon 2.rar` and `Front Mission 3.rar`** (`gme-55b.4`, `gme-55b.5`, asked 2026-12-30; ~2 minutes.) In the `PSFs` folder of your music
+  collection, where they are. They make the folders `Chocobo's Mysterious Dungeon 2` and `Front Mission 3`, which the extractor reads. I worked from temporary copies.
+
+- [ ] **Add the Front Mission 3 disc images** (`gme-55b.10`, offered 2026-12-30.) Put them in a folder `fm3` below `psx/`, next to the other games. The rip has no samples
+  for part of "Vs. In Unit" and "Silence", and a disc would show whether songs are missing from it.
 
 - [ ] **Add your music folder to `GME_IMAGE_PATH`** (`gme-55b.3`, `gme-55b.4`, asked 2026-12-30; ~1 minute.) In `.claude/settings.local.json`, add the folder that holds
-  `PSFs/` to the end of the value, after a semicolon. Without it, `akao/tests/regression.py` skips Chocobo Racing and Chocobo's Dungeon 2.
+  `PSFs/` to the end of the value, after a semicolon. Without it, `akao/tests/regression.py` skips Chocobo Racing, Chocobo's Dungeon 2 and Front Mission 3.
 
 - [ ] **Is there a disc image of Legend of Dragoon?** (`gme-55b.7`, asked 2026-12-30.) The `lod` folder below `psx/` has files copied from the US disc in 2004, but no
   image. The work can start with those. An image of each disc would show whether songs are missing from them. Put them in the same folder.

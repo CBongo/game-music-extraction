@@ -14,6 +14,7 @@ from typing import Dict, Iterator, List, Tuple
 
 RAM_SIZE = 0x200000
 EXE_HEADER = 0x800  # The program inside starts after it
+OWN_SET = 0x100  # Plus the song's number: its sample set, in games where all songs give theirs the same number
 MOST_LIBRARIES = 10  # Nested deeper than this, the files refer to each other in a circle
 
 

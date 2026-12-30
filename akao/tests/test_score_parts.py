@@ -296,6 +296,12 @@ class ScorePartsTest(unittest.TestCase):
         self.assertEqual(strum((0, 24, 48), (52, 59, 64)), (3, {''}))
         self.assertEqual({n.strum for n in align_strums([note(t * 8, 400, 50 + t, t % 3, 25) for t in range(12)])}, {''})
 
+    def test_staccato_on_the_beat_after_a_triplet(self):
+        """The last note is a plain eighth, not one of a triplet that isn't there."""
+        voice = [ScoreNote(start, start + 16, [60]) for start in (0, 32, 64, 96)]
+        mark_staccato(voice, build_measures([], 768), {96})
+        self.assertEqual([(n.end - n.start, n.staccato) for n in voice], [(32, True)] * 3 + [(48, True)])
+
     def test_staccato_chords_between_full_notes(self):
         voice = [ScoreNote(t, t + (96 if t % 192 == 0 else 48), [60]) for t in range(0, 768, 96)]
         mark_staccato(voice, build_measures([], 768))

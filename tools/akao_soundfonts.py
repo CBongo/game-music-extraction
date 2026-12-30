@@ -55,7 +55,7 @@ def main() -> None:
     def export(song: SongMetadata) -> str:
         name = re.sub(r'[<>:"/\\|?*]', '_', f'{song.id:02X} {song.title}')
         folder = args.out / name
-        files = export_song(sequences[song.id], blocks, args.shell, folder)
+        files = export_song(sequences[song.id], extractor.format_handler.parse_header(sequences[song.id])['sample_set'], blocks, args.shell, folder)
         if not files:
             return f'FAILED  {name}'
         if args.render:
@@ -67,10 +67,9 @@ def main() -> None:
             print(line)
 
 
-def export_song(sequence: bytes, blocks: Dict[int, Tuple[int, int, bytes]], shell: str, folder: Path) -> Optional[Tuple[Path, Path]]:
+def export_song(sequence: bytes, sample_set: int, blocks: Dict[int, Tuple[int, int, bytes]], shell: str, folder: Path) -> Optional[Tuple[Path, Path]]:
     """Write a song's MIDI and SF2 files. Returns their paths, or None if vgmtrans fails."""
     folder.mkdir(parents=True, exist_ok=True)
-    sample_set, = struct.unpack_from('<H', sequence, 0x14)
     source = folder / 'song.akao'
     numbers = [n for n in sorted(blocks) if n < COMMON_SETS and n != sample_set] + [sample_set] * (sample_set in blocks)
     source.write_bytes(b''.join(blocks[n][2] for n in numbers) + sequence + PADDING)

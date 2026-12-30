@@ -14,7 +14,7 @@ from dataclasses import dataclass, replace
 from itertools import groupby
 from pathlib import Path
 from statistics import median_low
-from typing import Callable, Dict, List, NamedTuple, Optional, Sequence, Set, Tuple
+from typing import Callable, Container, Dict, List, NamedTuple, Optional, Sequence, Set, Tuple
 
 from format_base import GM_DRUMS, GM_INSTRUMENTS, instrument_name, merge_tempos
 from output_generators import time_signatures
@@ -252,8 +252,11 @@ def judge_feel(parts: List[Part], measures: List[Measure]) -> str:
     return 'straight' if any(measure.beat_type == 4 and measure.beats > 4 for measure in measures) else 'compound'
 
 
-def quantize(part: Part, measures: List[Measure]) -> int:
+def quantize(part: Part, measures: List[Measure], compound: bool = False) -> int:
     """Snap a part's notes to the grid and group them into voices.
+
+    Args:
+        compound: Whether make_compound() follows, after which triplets are plain notes
 
     Returns:
         Number of notes too short to notate
@@ -344,8 +347,9 @@ def quantize(part: Part, measures: List[Measure]) -> int:
             part.voices.append([note])
     if not part.percussion:
         part.voices = [merge_trills(voice) for voice in part.voices]
+        straight = set() if compound else {start for start, (_, triplet, _) in grids.items() if not triplet}
         for voice in part.voices:
-            mark_staccato(voice, measures)
+            mark_staccato(voice, measures, straight)
 
     used = {t for voice in part.voices for note in voice for t in (note.start, note.end) if t < final}
     for time in used:
@@ -389,10 +393,13 @@ def straighten_swing(part: Part):
         del part.triplet_cells[beat]
 
 
-def mark_staccato(voice: List[ScoreNote], measures: List[Measure]):
+def mark_staccato(voice: List[ScoreNote], measures: List[Measure], straight: Container[int] = ()):
     """Write runs of short notes with rests between them as longer notes with a dot, in place.
 
     Full notes of the same written length may alternate with them, as in a bass with short chords after the beat.
+
+    Args:
+        straight: Starts of the beats that can't hold a triplet note
     """
     bars = [measure.start for measure in measures]
 
@@ -421,6 +428,8 @@ def mark_staccato(voice: List[ScoreNote], measures: List[Measure]):
         if run and run[-1][0].start + run[-1][1] == note.start:
             # The last note of a run is followed by a longer rest
             ticks = run[-1][1]
+            if ticks in (32, 16) and note.start in straight:
+                ticks = ticks * 3 // 2  # On the beat after a triplet
             if fits(note, ticks) and (not following or note.start + ticks <= following.start):
                 run.append((note, ticks))
         if len(run) - len(full) >= STACCATO_RUN:
@@ -1071,7 +1080,7 @@ class MusicXmlGenerator:
             for staff in part.staves:
                 if not staff.percussion:
                     find_graces(staff, tempos)
-        dropped = sum(quantize(staff, measures) for part in parts for staff in part.staves)
+        dropped = sum(quantize(staff, measures, feel == 'compound') for part in parts for staff in part.staves)
         parts = [part for part in parts if any(staff.voices for staff in part.staves)]
         staves = [staff for part in parts for staff in part.staves]
         if feel == 'swing':
