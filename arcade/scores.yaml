@@ -1,0 +1,20 @@
+# Settings for tools/nspc_scores.py, as in snes/scores.yaml.
+# Metres are estimates (docs/metre-estimate.md) that fit the length of the loop. Songs whose beats are mostly in three parts are in 12/8
+gradius3:
+  forte_level: 104
+  songs:
+    "81": {ticks: 32, time_signature: 12/8}  # Sand Storm
+    "84": {ticks: 32, time_signature: 12/8}  # Easter Stone
+    "85": {time_signature: 5/4}  # Aqua Illusion. The loop of the SNES version is 33 of these bars, that of this one 22
+    "88": {ticks: 32, time_signature: 12/8}  # King of Kings
+    "89": {ticks: 32, time_signature: 12/8, barline: 0}  # Invitation. The voice that is found to loop first is an echo
+    "8A": {time_signature: 12/8}  # Mechanical Base. Its beats are three quarters of the MIDI file, as in the SNES version
+    "8C": {ticks: 32, time_signature: 12/8}  # Prelude of Legend
+    "8E": {time_signature: 3/4}  # Boss on Parade 2
+    "92": {time_signature: 3/4}  # Power of Anger
+    "93": {time_signature: 3/4}  # Poison of Snake
+    "9D": {ticks: 32, time_signature: 12/8}  # Fire Scramble
+    "9E": {ticks: 32, time_signature: 12/8}  # Return to the Star
+    "A1": {ticks: 32, time_signature: 12/8}  # Unused 3
+pacman:
+  forte_level: 120

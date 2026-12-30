@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Write scores (MusicXML) of the songs from the F-Zero, Mario World, Lemmings and Gradius III extractors (gme-9rr.31).
+"""Write scores (MusicXML) of the songs from the F-Zero, Mario World, Lemmings, Gradius III and Pac-Man extractors (gme-9rr.31, gme-9rr.56).
 
-The Perl extractors write what a MIDI file loses (full note lengths, volume within notes, the loop) to snes/GAME/xml.
-This gives it to the score writer of the AKAO extractor. Metre, key and beat length are in snes/scores.yaml.
+The Perl extractors write what a MIDI file loses (full note lengths, volume within notes, the loop) to the game's xml folder.
+This gives it to the score writer of the AKAO extractor. Metre, key and beat length are in snes/scores.yaml and arcade/scores.yaml.
 
 With --patch-based-tracks one file is conductor score and parts: MuseScore makes a part per instrument when it opens it.
 
 Usage: python tools/nspc_scores.py GAME [SONG ...] [--patch-based-tracks] [--output FOLDER]
-  GAME is a folder in snes/; run its extractor first. SONG is the start of a file name, such as 02 or B00.
-  OUTPUT is snes/GAME/xml if not given.
+  GAME is a folder in snes/, arcade/gradius3 or arcade/pacman; run its extractor first. SONG is the start of a file name, such as 02 or B00.
+  OUTPUT is the game's xml folder if not given.
 """
 import argparse
 import json
@@ -26,13 +26,19 @@ def read_song(path: Path, ticks: int | None = None) -> tuple[dict, list, int, in
     """A song as (its data, voices with events in MIDI ticks, intro, loop). The loop is there twice, as in AKAO songs."""
     song = json.loads(path.read_text(encoding="utf-8"))
     ticks = ticks or song["ticks"]
-    scale = QUARTER // ticks
+
+    def scaled(time: float) -> int:
+        return round(time * QUARTER / ticks)
+
     end = max((n["start"] + n["full"] for v in song["voices"] for n in v["notes"]), default=0)
     start, stop = song["loop"] or (end, end)
-    tempos = [(time, bpm * song["ticks"] / ticks) for time, bpm in song["tempos"] if time < stop or not song["loop"]]
+    final = 2 * stop - start if song.get("twice") else stop  # The notes go on until then
+    tempos = [(time, bpm * song["ticks"] / ticks) for time, bpm in song["tempos"] if time < final or not song["loop"]]
 
     def twice(items: list, time) -> list:
         """(item, ticks to move it by), with the loop a second time."""
+        if song.get("twice"):
+            return [(i, 0) for i in items if time(i) < final]
         return [(i, 0) for i in items if time(i) < stop] + [(i, stop - start) for i in items if start <= time(i) < stop]
 
     voices = []
@@ -43,11 +49,11 @@ def read_song(path: Path, ticks: int | None = None) -> tuple[dict, list, int, in
         for note, shift in twice(notes, lambda n: n["start"]):
             if max(note["levels"]) < 1:
                 continue
-            full = min(note["full"], following.get(id(note), stop) - note["start"], stop - note["start"])
-            events.append({"type": "note", "time": (note["start"] + shift) * scale, "duration": min(note["played"], full) * scale,
-                           "written_duration": full * scale, "note": note["pitch"], "velocity": note["velocity"],
+            full = min(note["full"], following.get(id(note), final) - note["start"], final - note["start"])
+            events.append({"type": "note", "time": scaled(note["start"] + shift), "duration": scaled(min(note["played"], full)),
+                           "written_duration": scaled(full), "note": note["pitch"], "velocity": note["velocity"],
                            "levels": tuple(round(level) for level in note["levels"]), "slurred": False,
-                           "change": tuple((time + shift) * scale for time in note["change"]) if "change" in note else None,
+                           "change": tuple(scaled(time + shift) for time in note["change"]) if "change" in note else None,
                            "percussion": note["program"] is None, "program": note["program"],
                            # The extractors have no real pianos: program 0 is a sample without a name
                            "instrument": note["instrument"], "named": bool(note["program"])})
@@ -55,10 +61,10 @@ def read_song(path: Path, ticks: int | None = None) -> tuple[dict, list, int, in
     if voices:
         # The tempo at the start of the loop may differ from that at its end
         opening = [(start, bpm) for time, bpm in tempos if time <= start][-1:]
-        again = opening + [t for t in tempos if t[0] > start] if song["loop"] else []
-        voices[0]["events"] += [{"type": "tempo", "time": (time + shift) * scale, "tempo": bpm}
+        again = opening + [t for t in tempos if t[0] > start] if song["loop"] and not song.get("twice") else []
+        voices[0]["events"] += [{"type": "tempo", "time": scaled(time + shift), "tempo": bpm}
                                 for part, shift in ((tempos, 0), (again, stop - start)) for time, bpm in part]
-    return song, voices, start * scale, (stop - start) * scale
+    return song, voices, scaled(start), scaled(stop - start)
 
 
 def align(voices: list, intro: int, beats: int, beat_type: int) -> tuple[int, list]:
@@ -106,13 +112,16 @@ def write(generator: MusicXmlGenerator, forte: float, options: dict, metre: str,
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    settings = yaml.safe_load((REPO / "snes" / "scores.yaml").read_text(encoding="utf-8"))
+    settings = {}
+    for system, prefix in (("snes", ""), ("arcade", "arcade/")):
+        games = yaml.safe_load((REPO / system / "scores.yaml").read_text(encoding="utf-8"))
+        settings.update({prefix + name: (REPO / system / name, game) for name, game in games.items()})
     parser.add_argument("game", choices=settings)
     parser.add_argument("songs", nargs="*")
     parser.add_argument("--patch-based-tracks", action="store_true", help="parts for the players of each instrument instead of one per voice")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    game, folder = settings[args.game], REPO / "snes" / args.game
+    folder, game = settings[args.game]
     output = args.output or folder / "xml"
     output.mkdir(parents=True, exist_ok=True)
     generator, count = MusicXmlGenerator(None, args.patch_based_tracks), 0

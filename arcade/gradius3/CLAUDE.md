@@ -65,6 +65,10 @@ perl g3arcmus.pl           # extract all songs
 perl g3arcmus.pl 0x88 0x8c # extract specific songs by command number
 ```
 
+It also writes `xml/*.json` for `python tools/nspc_scores.py arcade/gradius3`: full note lengths, instruments, and two loops as played. Voices can enter
+their loop late in the data but play the same notes before it (Sand Storm after 104 beats), so the loop starts where the notes repeat (`repeats()`).
+Metres are in `arcade/scores.yaml`. Six songs have no repeat signs: `87 8C 9E 9F A2` have no loop, and in `96` one voice's loop has another length.
+
 ### [g3_notelog.lua](g3_notelog.lua) — Driver log, for MAME
 Plays songs with the real driver and logs its notes. `tools/gradius3_driver_check.py` uses it to check the MIDI files. All 75,446 notes match in start,
 length, pitch and level (2026-12-28). With `GME_G3_DATA` the driver plays any data you give it, to hear one patch or drum alone.

@@ -31,7 +31,7 @@ The extractor is organized into focused modules for maintainability:
 - **akao/ir_events.py** - Intermediate representation event definitions
 - **akao/output_generators.py** - MIDI and text output generators
 - **akao/midi_channels.py** - Which voices share a MIDI channel in songs with more than 15
-- **akao/musicxml_generator.py** - MusicXML scores: quantizing, ties, rests, tuplets, clefs, estimated keys. `write_score()` is also used by `tools/nspc_scores.py` for other SNES games and `tools/midi_scores.py` for NES games
+- **akao/musicxml_generator.py** - MusicXML scores: quantizing, ties, rests, tuplets, clefs, estimated keys. `write_score()` is also used by `tools/nspc_scores.py` for other SNES games and two arcade games, and `tools/midi_scores.py` for NES games
 - **akao/score_parts.py** - Parts for players: shares the notes of each instrument among as few players as can play them
 - **akao/*.yaml** - Song configuration files (ff2.yaml, ff3.yaml, ff9.yaml, etc.)
 - **akao/label_instruments.py** - Writes the names chosen on a page of `tools/psx_instrument_page.py` to `akao/*_instruments.yaml`; see docs/akao-psx-instruments.md

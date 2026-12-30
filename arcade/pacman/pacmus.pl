@@ -10,6 +10,7 @@
 
 use strict;
 use MIDI;
+use JSON::PP;
 
 # 6J ROM = 0x3000-0x3FFF
 my $romfile = $ARGV[0] || "pacman.6j";
@@ -48,11 +49,14 @@ my @pitchtbl = unpack "C16", &readrom(0x3bb8, 16);
 &printarray("pitchtbl", "%02x", @pitchtbl);
 
 mkdir "mid";
+mkdir "xml";
 foreach my $i (0 .. $#songs) {
   my ($title, $quarter) = @{$songs[$i]}{qw(title quarter)};
   my $opus = new MIDI::Opus ({'format' => 1, 'ticks' => $quarter});
   my $ctrack = new MIDI::Track;
   $ctrack->events_r([['track_name', 0, $title], ['set_tempo', 0, $frame * $quarter]]);
+  my @loop;      # first and last tick + 1
+  my @scores;    # voices for tools/nspc_scores.py, with the full lengths of the notes
   push @{$opus->tracks_r}, $ctrack;
 
   my @vstart = map {$songptrs[$i + $_ * $numsongs]} 0..2;
@@ -67,6 +71,8 @@ foreach my $i (0 .. $#songs) {
     my ($time, $wave, $octave, $volume, $type) = (0, 0, 0, 0, 0);
     my $last;      # note that a tie continues
     my $looped = 0;
+    my @full;
+    my %times;     # when each command is read first
     my $e = [['track_name', 0, "Voice " . ($v+1)],
              ['pitch_wheel_change', 0, $v, $bend]];
 
@@ -74,6 +80,7 @@ foreach my $i (0 .. $#songs) {
 
     for (my $p = $vstart[$v]; ; $p++) {
       my $cmd = ord(&readrom($p));
+      $times{$p} //= $time;
       my $show = sub { printf "      %04X: %-12s%s\n", $p, join(" ", map {sprintf "%02X", ord} split //, &readrom($p, $_[0])), $_[1]
                          unless $looped };
 
@@ -91,6 +98,7 @@ foreach my $i (0 .. $#songs) {
 
         if ($note == 0 && $last && !$type) {
           $last->[2] += $dur;
+          $full[-1]{$_} += $dur foreach qw(played full);
         } elsif ($note == 0 ? $last : $note != 0x10) {
           # Every note, also a tie, sets the volume again.  Types 1 to 4 lower it by 1 every 1, 2, 4 or 8 frames
           # until it is 0, the first time at once.  A tie then strikes the note again.
@@ -103,6 +111,8 @@ foreach my $i (0 .. $#songs) {
           my $mnote = $note ? 46 + ($note & 0xf) + 12 * ($octave + ($note >> 4)) - ($v == 0 ? 48 : 0) : $last->[4];
           $last = ['note', $time, $len, $v, $mnote, $volume << 3];
           push @$e, $last;
+          push @full, {start => $time, played => $len, full => $dur, pitch => $mnote, velocity => $volume << 3,
+                       levels => [$volume << 3, $volume << 3], program => $patchmap[$wave], instrument => "$wave"};
         }
         $time += $dur;
         next;
@@ -114,6 +124,7 @@ foreach my $i (0 .. $#songs) {
         # goto, back to the first note.  Play the loop twice
         last if $looped++;
         $p = ($op2 << 8) + $op1 - 1;
+        @loop = ($times{$p + 1}, $time);
         next;
       }
       last if $cmd == 0xff;
@@ -132,9 +143,16 @@ foreach my $i (0 .. $#songs) {
     my $track = new MIDI::Track;
     $track->events_r(MIDI::Score::score_r_to_events_r($e));
     push @{$opus->tracks_r}, $track;
+    push @scores, {voice => $v, notes => \@full};
     print "\n";
   }
   $opus->write_to_file(sprintf "mid/%02X - %s.mid", $i, $title);
+
+  my $file = sprintf "xml/%02X - %s.json", $i, $title;
+  open my $out, ">", $file or die "$file: $!";
+  print $out JSON::PP->new->canonical->encode({title => $title, ticks => $quarter, loop => @loop ? \@loop : undef, voices => \@scores,
+                                               tempos => [[0, 60_000_000 / $frame / $quarter]]});
+  close $out;
 }
 
 sub printarray {

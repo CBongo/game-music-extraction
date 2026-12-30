@@ -3,6 +3,7 @@
 # cab - Mar 15, 2026
 
 use MIDI;
+use JSON::PP;
 
 $tempo_factor = 24_606_720; # timer B is 4.005ms; 60M is std MIDI divisor
                             # voice is processed every 256/tempo ticks
@@ -208,9 +209,15 @@ for ($song = 0, $numdone = 0; $song < @dosong; $song++) {
   @global_level = (0, 0);  # FM, PCM
   $end = 0;
   @tempos = ();
+  my @loops;     # [start, length] of the voices that repeat
+  my $loop;      # of the one that is done last
   for my $v (0..9) {
-    my $time = &read_voice($v, 0)->{time};
-    $end = $time if $time > $end;
+    my $voice = &read_voice($v, 0);
+    my $time = $voice->{time};
+    push @loops, [$voice->{loop}, $time - $voice->{loop}] if defined $voice->{loop};
+    next unless $time > $end;
+    $end = $time;
+    $loop = defined $voice->{loop} ? $loops[-1] : undef;
   }
   @tempos = ();
   $tempo_voice = -1;
@@ -236,8 +243,7 @@ for ($song = 0, $numdone = 0; $song < @dosong; $song++) {
     foreach my $n (@{$voices[$v]{notes}}) {
       my $start = &midi_time($n->{start});
       my $len = &midi_time($n->{stop}) - $start || 1;
-      my $velocity = int(112 * 10 ** (($loudest - $n->{db}) / 40) + 0.5);
-      $velocity = $velocity < 1 ? 1 : $velocity > 127 ? 127 : $velocity;
+      my $velocity = &velocity($loudest, $n->{db});
       push @{$tracks[$n->{drum}]}, ['note', $start, $len, $n->{drum} ? 9 : $channel, $n->{key}, $velocity];
     }
     for my $drum (0, 1) {
@@ -249,10 +255,80 @@ for ($song = 0, $numdone = 0; $song < @dosong; $song++) {
     }
   }
   $opus->write_to_file(sprintf "mid/%02X - %s.mid", $song + 0x80, $songtitles[$song]);
+  &write_score($loudest, $loop, @loops);
 }
 
 print STDERR "\n";
 
+
+# write what a score needs, for tools/nspc_scores.py: also the full lengths of notes, and the loop.
+# it has the loop twice, because an echo voice enters it later than the others
+sub write_score {
+  my ($loudest, $loop, @loops) = @_;
+  my ($last) = sort {$b <=> $a} map {$_->[0]} @loops;
+  my $quarter = 24 * 256 / $tempos[0][1];
+  $transpose = 0;
+  @global_level = (0, 0);
+  @tempos = ();
+  $tempo_voice = -1;
+  # read on for some quarters, because a voice that is done shortly before the end doesn't start again
+  my @voices = map {&read_voice($_, $loop ? $last + 2 * $loop->[1] + 4 * $quarter : $end)} 0..9;
+  my ($start, $stop) = (0, $end);
+  if ($loop) {
+    # voices may reach their loop late but play the same notes before it, so go by the notes
+    my @starts = sort {$a <=> $b} map {$_->[0]} grep {abs($_->[1] - $loop->[1]) < 1} @loops;
+    ($start) = grep {&repeats($_, $loop->[1], @voices)} @starts;
+    $start //= $starts[0];
+    $stop = $start + 2 * $loop->[1];
+  }
+  my @data;
+  for my $v (0..9) {
+    my @notes = map {
+      my $begin = &midi_time($_->{start});
+      my $velocity = &velocity($loudest, $_->{db});
+      {start => $begin, played => (&midi_time($_->{stop}) - $begin) || 1, full => (&midi_time($_->{end}) - $begin) || 1,
+       pitch => $_->{key} + 0, velocity => $velocity, levels => [$velocity, $velocity],
+       program => $_->{drum} ? undef : $_->{program} + 0, instrument => $_->{instrument}}
+    } grep {$_->{start} < $stop - 1} @{$voices[$v]{notes}};
+    push @data, {voice => $v, notes => \@notes} if @notes;
+  }
+  mkdir "xml";
+  my $file = sprintf "xml/%02X - %s.json", $song + 0x80, $songtitles[$song];
+  open my $out, ">", $file or die "$file: $!";
+  print $out JSON::PP->new->canonical->encode(
+    {title => $songtitles[$song], ticks => $ticks, voices => \@data, twice => $loop ? JSON::PP::true : JSON::PP::false,
+     loop => $loop && [&midi_time($start), &midi_time($start + $loop->[1])],
+     tempos => [map {[&midi_time($_->[0]), 60_000_000 * $_->[1] / $tempo_factor]} @tempos]});
+  close $out;
+}
+
+# do all voices play the same notes in both loops, except for the first half of the first one?
+sub repeats {
+  my ($start, $length, @voices) = @_;
+  for my $voice (@voices) {
+    my (%first, %second);
+    for my $n (@{$voice->{notes}}) {
+      my $time = $n->{start} - $start;
+      $first{$n->{key}, int($time + 0.5)} = 1 if $time > $length / 2 - 2 && $time < $length + 2;
+      $second{$n->{key}, int($time - $length + 0.5)} = 1 if $time > 1.5 * $length - 2 && $time < 2 * $length + 2;
+    }
+    for ([\%first, \%second], [\%second, \%first]) {
+      my ($these, $others) = @$_;
+      for (keys %$these) {
+        my ($key, $time) = split /$;/;
+        next if $time < $length / 2 + 2 || $time > $length - 2;
+        return 0 unless grep {$others->{$key, $time + $_}} -1..1;
+      }
+    }
+  }
+  return 1;
+}
+
+sub velocity {
+  my ($loudest, $db) = @_;
+  my $velocity = int(112 * 10 ** (($loudest - $db) / 40) + 0.5);
+  return $velocity < 1 ? 1 : $velocity > 127 ? 127 : $velocity;
+}
 
 # play a voice once through its loop, or with $end until then.  times are in
 # updates of the driver, one per tick of its timer
@@ -268,21 +344,26 @@ sub read_voice {
   my ($substart, $subret, $subcount) = (0) x 3;
   my ($ramprptcount, $ramptranspose, $ramplevel) = (0) x 3;
   my ($vtranspose, $vlevel) = (0) x 2;
-  my ($patch, $sample, $patchgate, $release) = (0) x 4;
+  my ($patch, $sample, $program, $patchgate, $release) = (0) x 5;
   my $tempo = $tempos[0] ? $tempos[0][1] : 0x40;
   my %seen;
   my $looptime = -1;
+  my $loop;      # time at which the loop starts
 
   for (my $p = $song_vptrs[$v]; $p; $p++) {
     last if $end && $end - $time < 256 / $tempo;  # less than a tick is left
     # the game plays a voice forever.  it has looped once it is back at a
     # command with all repeat counters as they were then
-    if ($seen{join ",", $p, $rptcount1, $rptcount8, $rptcount2, $rptaddr2,
-              $rptcount4, $rptaddr4, $subcount, $subret, $ramprptcount}++) {
+    my $state = join ",", $p, $rptcount1, $rptcount8, $rptcount2, $rptaddr2,
+              $rptcount4, $rptaddr4, $subcount, $subret, $ramprptcount;
+    if (exists $seen{$state}) {
+      $loop //= $seen{$state};
       # don't start again just to fill the delay of an echo voice
       last if !$end || $time == $looptime || $end - $time < 24 * 256 / $tempo;
       $looptime = $time;
       %seen = ();
+    } else {
+      $seen{$state} = $time;
     }
     # sanity check
     last if $p < 0x5b11 || $p > 0xec92;
@@ -297,7 +378,8 @@ sub read_voice {
       $util_dur = 0;
       my $num = $cmd & 0xf;
       if ($num) {
-        my %note = (start => $time, drum => $kit ? 1 : 0);
+        my %note = (start => $time, end => $time + $dur * 256 / $tempo, drum => $kit ? 1 : 0,
+                    program => $program, instrument => sprintf($pcm ? "%05x" : "%02x", $pcm ? $sample : $patch));
         # each step takes 0.75 dB off (FM) or 1/127 of the volume (PCM)
         my $lower = $level;
         foreach ($global_level[$pcm], $vlevel, $ramplevel) {
@@ -373,11 +455,13 @@ sub read_voice {
           $sample = &sample_start(@props);
           ($patchgate, $release) = @props[7, 8];
           push @events, ['text_event', $time, sprintf "Sample %05x", $sample];
-          push @events, ['patch_change', $time, $samplemap{$sample} // $snes_gm{$portsample{$sample} // -1} // 0];
+          $program = $samplemap{$sample} // $snes_gm{$portsample{$sample} // -1} // 0;
+          push @events, ['patch_change', $time, $program];
         } else {
           $patch = $op[0];
           push @events, ['text_event', $time, sprintf "Patch %02x", $patch];
-          push @events, ['patch_change', $time, $patchmap{$patch} // $snes_gm{$portpatch{$patch} // -1} // 0];
+          $program = $patchmap{$patch} // $snes_gm{$portpatch{$patch} // -1} // 0;
+          push @events, ['patch_change', $time, $program];
         }
       } elsif ($cmd == 0xe3) {
         $level = $op[0];
@@ -478,7 +562,7 @@ sub read_voice {
       $p += $oplen;
     }
   }
-  return {time => $time, notes => \@notes, events => \@events};
+  return {time => $time, loop => $loop, notes => \@notes, events => \@events};
 }
 
 # driver updates to MIDI ticks, with the tempo changes of the first voice

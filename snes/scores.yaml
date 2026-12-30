@@ -24,7 +24,9 @@ gradius3:
     "12": {ticks: 16, time_signature: 12/8}  # Factory
     "18": {ticks: 16, time_signature: 12/8}  # Boss 3
     "24": {ticks: 16, time_signature: 12/8}  # King of Kings
-    "14": {time_signature: 3/4}  # Organic
-    "1E": {time_signature: 3/4}  # Boss 9
-    "20": {time_signature: 3/4}  # Weaponry
-    "28": {time_signature: 3/4}  # Continue
+    "04": {time_signature: 5/4}  # Bubbles. The loop is 33 of these bars, and the arcade version has the same metre
+    # Drums and notes are on eighths of 9 ticks
+    "14": {ticks: 18}  # Organic
+    "1E": {ticks: 18}  # Boss 9
+    "20": {ticks: 18}  # Weaponry
+    "28": {ticks: 18}  # Continue

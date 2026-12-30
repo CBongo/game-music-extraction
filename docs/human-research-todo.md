@@ -109,11 +109,16 @@ Paths below that are gitignored exist only on the owner's machine.
     Unsure: Bionic Commando `0a` (Neutral zone, maybe 3/4), Wizards & Warriors `96` (maybe 5/4).
   - "Music 3" has a voice that plays the other one a third of a beat later. Keep it as triplets, or leave it out and write "with echo"?
 
+- [ ] **Do the arcade scores look right?** (`gme-9rr.56`, asked 2026-12-29; ~10 minutes.) PDFs are in `arcade/xml/review/2026-12-29/` (gitignored): "Sand Storm" by
+  voice and by instrument, "Aqua Illusion" and Pac-Man's two songs. The rest are in `arcade/gradius3/xml/`.
+  - Metres are estimated: 12/8 for `81 84 88 89 8A 8C 9D 9E A1`, 5/4 for `85`, 3/4 for `8E 92 93`, 4/4 for the others. Which are wrong? They are in `arcade/scores.yaml`.
+  - Pac-Man's "Intermission" has very short notes before the beat, now written as 32nds. They should probably be grace notes; would you write it another way?
+
 - [ ] **Do the scores of the other SNES games look right?** (`gme-9rr`, asked 2026-12-27; ~10 minutes.) Six PDFs are in
   `akao/xml/review/2026-12-27-snes/` (gitignored): F-Zero "Mute City", Mario World "Water" and "SMWorld 2", Lemmings "Lemming1", Gradius III
   "Desert" and "High Speed". The rest are in `snes/*/xml/`.
   - Metre is estimated: 4/4 except Mario World "Water" and Lemmings "Doggie" (3/4), and in Gradius III six songs in 12/8 (`02 08 0C 12 18 24`)
-    and four in 3/4 (`14 1E 20 28`). Which are wrong? They are in `snes/scores.yaml`, as are keys if you want to set one.
+    and "Bubbles" (`04`) in 5/4. Which are wrong? They are in `snes/scores.yaml`, as are keys if you want to set one.
   - Mario World "Water", "Title" and "Cave" have an odd bar (11/16, 7/8, 19/16) at the end of the intro, because the intro is that long. Would you write it another way?
   - Parts are named after the MIDI instruments, and unnamed samples by number, such as "Instrument 0D" (the PDFs still say only "Voice 2"). Naming them is the item about the listening pages below.
 
