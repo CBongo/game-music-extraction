@@ -66,6 +66,13 @@ class ScorePartsTest(unittest.TestCase):
         self.assertEqual(self.keys((12, 0), (4, 4), (12, 0)), [(0, 0)])  # Too short
         self.assertEqual(self.keys((12, 8), (12, 6)), [(0, -4), (12, -6)])  # Gb rather than F# after flats
 
+    def test_no_part_needs_more_than_7_sharps(self):
+        for transposition, key in (((0, 0), 6), ((-7, 1), 6), ((-2, 2), -6)):
+            part = Part('', [note(i * 48, i * 48 + 48, 66 + p) for i, p in enumerate((0, 2, 4, 5, 7, 9, 11, 12) * 8)], transposition=transposition)
+            measures = build_measures([(0, 4, 4)], 64 * 48)
+            set_keys([part], measures)
+            self.assertEqual(measures[0].key, key)
+
     def test_key_again_where_the_song_repeats(self):
         self.assertEqual(self.keys((12, 0), (12, 4), repeat=(4, 23)), [(0, 0), (4, 0), (12, 4)])
 

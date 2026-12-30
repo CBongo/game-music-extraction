@@ -846,8 +846,8 @@ def set_keys(parts: List[Part], measures: List[Measure]):
         sections, edges = [(0, whole)], [edges[0], edges[-1]]
     previous = None
     for idx, (first, key) in enumerate(sections):
-        if key == 6 and previous is not None and previous < 0:
-            key = -6
+        if key == 6 and (previous is not None and previous < 0 or any(part.transposition[1] > 1 for part in parts)):
+            key = -6  # Instruments in Bb and Eb would need 8 sharps or more
         flat_sixth = has_flat_sixth(cut_parts(parts, edges[idx], edges[idx + 1]), key or 0)
         for measure in measures[first:]:
             measure.key, measure.flat_sixth = key, flat_sixth
