@@ -1,6 +1,6 @@
 # AKAO Sound Format
 
-The AKAO extractor in this folder extracts music from PlayStation games (Final Fantasy VII, VIII, IX, Chrono Cross, Vagrant Story) and Super NES games that share a common sound driver (AKAO).
+The AKAO extractor in this folder extracts music from PlayStation games (Final Fantasy VII, VIII, IX, Chrono Cross, Vagrant Story, Chocobo Racing) and Super NES games that share a common sound driver (AKAO).
 
 ## Specific goals for the AKAO subproject
 - Move from perl scripts to Python to enable more collaboration with other developers
@@ -25,9 +25,10 @@ The extractor is organized into focused modules for maintainability:
 
 - **akao/extract_akao.py** - CLI entry point
 - **akao/extractor.py** - Main orchestrator: ROM/ISO loading, format detection, batch processing
+- **akao/psf.py** - PSF rips of PlayStation games: a folder of them can stand in for a disc image
 - **akao/format_base.py** - Base classes: SequenceFormat ABC, GM name tables, MIDI render strategies, shared utilities
 - **akao/format_snes.py** - SNES format handler: SNESUnified class for FF2/3/5, CT, SD3, SoM
-- **akao/format_psx.py** - PSX format handlers: AKAONewStyle for FF8/9, Chrono Cross and Vagrant Story, AKAOFF7 for FF7 (both extend AKAOBase)
+- **akao/format_psx.py** - PSX format handlers: AKAONewStyle for FF8/9, Chrono Cross, Vagrant Story and Chocobo Racing, AKAOFF7 for FF7 (both extend AKAOBase)
 - **akao/ir_events.py** - Intermediate representation event definitions
 - **akao/output_generators.py** - MIDI and text output generators
 - **akao/midi_channels.py** - Which voices share a MIDI channel in songs with more than 15
@@ -58,6 +59,16 @@ The AKAO extractor uses a two-pass architecture:
    - MIDI tick resolution: 96 ticks per quarter note (tick_scale = 2 when native resolution is 48)
    - Expands loops to play intro + 2 full loops
    - Outputs `.mid` and `.musicxml` files, and `.events` files for debugging
+
+## PSF rips
+
+A PSF file is the console's memory with the driver and one song. The source can be a folder of them (`akao/psf.py`):
+
+- A song's `file_path` is the name of a file, `offset` the address of its sequence in memory. Table addresses are in memory too, and are read
+  from the first file
+- Sample sets are found in all files. The set that a file's own sequence names wins over a set with the same number elsewhere: Chocobo Racing's
+  sound effects have the number of the set of song `1C`
+- Check that the driver in a rip is the game's own. Some rips play the data with another game's driver, and only a tag says so
 
 ## Critical Timing Concepts
 
@@ -195,6 +206,9 @@ It is OK to split a script to make it easier to understand (some of the IR code 
 ```bash
 cd akao
 python3 extract_akao.py ff9.yaml /path/to/ff9_disc1.bin --song 0x22
+
+# A game read from PSF files: name their folder
+python3 extract_akao.py chocobo_racing.yaml /path/to/chocoboracing
 ```
 
 ### Extract all songs in a YAML config

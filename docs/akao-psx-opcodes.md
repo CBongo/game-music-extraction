@@ -109,6 +109,16 @@ In **FF7** a patch change (`A1`, `F2`) does not end drum mode (`EC`); only `ED` 
 and then 90 drum notes, the only case in 94 songs. vgmtrans plays them with program 46 (`gme-8lo.6.2.8`). After `ED` a voice would keep the last
 drum's sample, but every song sets a new one before the next note.
 
+## Chocobo Racing
+
+Compared with FF8 instruction by instruction, in the memory of a PSF file (`gme-55b.3`). Length tables `800794F8` and `80079558`, durations
+`80079578`, handler tables `8007AB08` and `8007AC88`, common handler for unused opcodes `80063C60`.
+
+- All opcodes that its 28 songs use have the lengths and meanings of FF8's. Variables are at other addresses. For music, FF8 passes the
+  sample numbers of `A1`, `FE0A` and notes in key split and drum mode through a function (`8001B400`); Chocobo Racing uses them as they are.
+- `FE10` also stores its operand at 0x50 of the song's state; FF8 skips it.
+- `FE12` has 1 operand in the length table (FF8: no entry), but the handler (`800623AC`) reads 2 as in FF8. No song uses it.
+
 ## Final Fantasy VII
 
 Read from `SCUS_941.63` (`gme-9rr.23`) by static reading only; nothing was run. Length table `80049948`, durations `80049C28`, handler

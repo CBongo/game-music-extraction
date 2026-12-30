@@ -27,13 +27,14 @@ from output_generators import (
     MidiGenerator
 )
 from musicxml_generator import MusicXmlGenerator
+from psf import EXE_HEADER, list_psfs, memory_of
 
 
 class SequenceExtractor:
     """Main extractor class."""
 
     def __init__(self, config_path: str, source_file: str, patch_based_tracks: bool = False):
-        """Initialize with YAML config file and source ISO/ROM file."""
+        """Initialize with YAML config file and source ISO/ROM file, or a folder of PSF files."""
         with open(config_path, 'r') as f:
             self.config = yaml.safe_load(f)
 
@@ -47,6 +48,8 @@ class SequenceExtractor:
         self._exe_file_handle = None  # Will hold open file handle for executable
         self._img_file_cache = {}  # Cache of open file handles for large IMG files
 
+        self.psf_folder: Optional[Path] = Path(source_file) if Path(source_file).is_dir() else None
+
         # Handle SNES ROMs differently from PSX ISOs
         self.iso: Optional[pycdlib_module.PyCdlib]
         self.sector_size: Optional[int]
@@ -58,6 +61,11 @@ class SequenceExtractor:
             self.sector_size = None
             self.raw_sector_size = None
             self.rom_data: bytes = self._load_snes_rom()
+        elif self.psf_folder:
+            self.iso = None
+            self.sector_size = None
+            self.raw_sector_size = None
+            self.rom_data = self._load_psf_driver(self.psf_folder)
         else:
             # PSX: Detect sector size if not specified
             if 'sector_size' in self.config:
@@ -83,7 +91,7 @@ class SequenceExtractor:
 
             # Find and load the executable ROM
             # This will set _exe_file_handle as a side effect
-            self.rom_data: bytes = self._load_executable()
+            self.rom_data = self._load_executable()
 
         # Create format handler with ROM data
         format_name = self.config.get('format', 'akao_newstyle')
@@ -127,6 +135,15 @@ class SequenceExtractor:
             print("No SMC header detected")
 
         return rom_data
+
+    def _load_psf_driver(self, folder: Path) -> bytes:
+        """Use the memory of the first PSF file as the executable: all files have the game's driver."""
+        songs = list_psfs(folder)
+        if not songs:
+            raise ValueError(f"No PSF files in {folder}")
+        header = bytes(0x18) + struct.pack('<I', 0x80000000) + bytes(EXE_HEADER - 0x1C)
+        self._exe_file_handle = BytesIO(header + memory_of(songs[0]))
+        return header
 
     def _detect_sector_size(self) -> int:
         """Heuristically detect CD-ROM sector size (2048 or 2352 bytes)."""
@@ -287,6 +304,12 @@ class SequenceExtractor:
         if isinstance(self.format_handler, AKAOFF7) and not song.length:
             assert song.file_path, "FF7 songs must have a file_path"
             return self.format_handler.find_song(self._read_file_from_iso(song.file_path)[song.offset or 0:], song.id)
+
+        # PSF: the song is at an address of the memory
+        if self.psf_folder:
+            assert song.file_path and song.offset is not None and song.length, "PSF songs must have a file_path, offset and length"
+            offset = song.offset & 0x1FFFFF
+            return memory_of(self.psf_folder / song.file_path)[offset:offset + song.length]
 
         # PSX: Check if song specifies a file path with offset
         if song.file_path:

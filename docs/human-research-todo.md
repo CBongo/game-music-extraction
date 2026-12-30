@@ -28,6 +28,16 @@ Paths below that are gitignored exist only on the owner's machine.
 
 ## 1. Listen and look
 
+- [ ] **Name the instruments of four Chocobo Racing songs** (`gme-55b.8`, asked 2026-12-30; any part of the page helps.) Open
+  `akao/mid/review/instruments_chocobo_racing.html` (gitignored): 26 sounds from "Mythril Mines", "F.F.VIII Circuit", "Gurugu Volcano" and "Illusion World".
+  It works like the other PlayStation pages. The game shares no samples with FF8, so nothing you named there carries over.
+
+- [ ] **Add your music folder to `GME_IMAGE_PATH`** (`gme-55b.3`, asked 2026-12-30; ~1 minute.) In `.claude/settings.local.json`, add the folder that holds
+  `PSFs/` to the end of the value, after a semicolon. Without it, `akao/tests/regression.py` skips Chocobo Racing.
+
+- [ ] **Is there a disc image of Legend of Dragoon?** (`gme-55b.7`, asked 2026-12-30.) The `lod` folder below `psx/` has files copied from the US disc in 2004, but no
+  image. The work can start with those. An image of each disc would show whether songs are missing from them. Put them in the same folder.
+
 - [ ] **What is this FF5 instrument?** (`gme-9rr.69`, asked 2026-12-30; ~2 minutes.) Open `akao/mid/review/instruments_ff5.html` (gitignored). It has one sound, sample `13`,
   and saves `ff5_labels.json`. We call it an electric bass, but in "Harvest" it holds a high drone under the tune. A bagpipe or hurdy-gurdy?
   - Also, by ear from "Slam Shuffle" (FF6): five of its instruments are plain synth waveforms that we call harpsichord (`low 01`), muted trumpet (`low 02`),

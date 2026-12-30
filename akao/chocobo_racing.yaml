@@ -1,0 +1,355 @@
+game: "Chocobo Racing"
+format: "akao_newstyle"
+console_type: "psx"
+instrument_file: "chocobo_racing_instruments.yaml"  # See label_instruments.py
+octave_file: "chocobo_racing_octaves.yaml"  # See tools/akao_octaves.py
+forte_level: 86  # Level written as f in scores: the median over the songs of the loudest voice's usual level
+
+# Source: a folder with the PSF rip by CaitSith2, one file per song. The numbers in front of the titles are the rip's. Tracks 01 and 30 aren't in
+# it; they are probably streamed. The driver is version 3.1, as in FF8
+
+# Tables in memory
+duration_table:
+  address: 0x80079578
+  size: 11
+  type: "ushort"
+
+opcode_table:
+  address: 0x800794F8
+  size: 96
+  type: "byte"
+
+fe_opcode_table:
+  address: 0x80079558
+  size: 128
+  type: "byte"
+
+# Opcode definitions: those of FF8. The handlers of all commands that songs use do the same (gme-55b.3)
+opcodes:
+  # FE-prefixed subcodes (0xFE00-0xFE1F)
+  0xFE00: {semantic: "tempo", params: 2}
+  0xFE01: {semantic: "tempo_fade", params: 3}
+  0xFE02: {semantic: "reverb_volume", params: 2}
+  0xFE03: {semantic: "reverb_volume_fade", params: 3}
+  0xFE04: {semantic: "percussion_mode_on", params: 0}
+  0xFE05: {semantic: "unknown", params: 0}
+  0xFE06: {semantic: "goto", params: 2}
+  0xFE07: {semantic: "conditional_branch", params: 3}
+  0xFE08: {semantic: "loop_branch", params: 3}
+  0xFE09: {semantic: "loop_break", params: 3}
+  0xFE0A: {semantic: "unknown", params: 1}
+  0xFE0B: {semantic: "unknown", params: 4}
+  0xFE0C: {semantic: "unknown", params: 2}
+  0xFE0D: {semantic: "unknown", params: 0}
+  0xFE0E: {semantic: "unknown", params: 1}  # Not a call as in the later games
+  0xFE0F: {semantic: "unknown", params: 2}  # Not a return as in the later games
+  0xFE10: {semantic: "set_next_avail_pv", params: 1}
+  0xFE11: {semantic: "clear_next_avail_pv", params: 0}
+  0xFE12: {semantic: "unknown", params: 2}  # The length table says 1, but the handler (800623AC) reads 2, as in FF8. No song uses it
+  0xFE13: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xFE14: {semantic: "split_patch_change", params: 1}
+  0xFE15: {semantic: "time_signature", params: 2}
+  0xFE16: {semantic: "measure_number", params: 2}
+  0xFE17: {semantic: "unknown", params: 1}
+  0xFE18: {semantic: "unknown", params: 2}
+  0xFE19: {semantic: "unknown", params: 3}
+  0xFE1A: {semantic: "unknown", params: 0}
+  0xFE1B: {semantic: "unknown", params: 0}
+  0xFE1C: {semantic: "unknown", params: 1}
+  0xFE1D: {semantic: "unknown", params: 0}
+  0xFE1E: {semantic: "unknown", params: 0}
+  0xFE1F: {semantic: "halt", params: 0}  # Unused; ends the track
+
+  # Single-byte opcodes 0xA0-0xFF
+  # Notes (0x00-0x9F, 0xF0-0xFD) handled separately
+  0xA0: {semantic: "halt", params: 0}
+  0xA1: {semantic: "patch_change", params: 1}
+  0xA2: {semantic: "utility_duration", params: 1}
+  0xA3: {semantic: "track_volume", params: 1}
+  0xA4: {semantic: "pitch_slide", params: 2}
+  0xA5: {semantic: "set_octave", params: 1}
+  0xA6: {semantic: "inc_octave", params: 0}
+  0xA7: {semantic: "dec_octave", params: 0}
+  0xA8: {semantic: "expression", params: 1}
+  0xA9: {semantic: "expression_fade", params: 2}
+  0xAA: {semantic: "pan", params: 1}
+  0xAB: {semantic: "pan_fade", params: 2}
+  0xAC: {semantic: "unknown", params: 1}
+  0xAD: {semantic: "set_attack", params: 1}
+  0xAE: {semantic: "set_decay", params: 1}
+  0xAF: {semantic: "set_sustain_level", params: 1}
+  0xB0: {semantic: "set_decay_and_sustain", params: 2}
+  0xB1: {semantic: "set_sustain_rate", params: 1}
+  0xB2: {semantic: "set_release", params: 1}
+  0xB3: {semantic: "reset_adsr", params: 0}
+  0xB4: {semantic: "unknown", params: 3}
+  0xB5: {semantic: "unknown", params: 1}
+  0xB6: {semantic: "vibrato_off", params: 0}
+  0xB7: {semantic: "set_attack_mode", params: 1}
+  0xB8: {semantic: "unknown", params: 3}
+  0xB9: {semantic: "unknown", params: 1}
+  0xBA: {semantic: "tremolo_off", params: 0}
+  0xBB: {semantic: "set_sustain_rate_mode", params: 1}
+  0xBC: {semantic: "unknown", params: 2}
+  0xBD: {semantic: "unknown", params: 1}
+  0xBE: {semantic: "pingpong_off", params: 0}
+  0xBF: {semantic: "set_release_mode", params: 1}
+  0xC0: {semantic: "transpose_set", params: 1}
+  0xC1: {semantic: "transpose_change", params: 1}
+  0xC2: {semantic: "reverb_on", params: 0}
+  0xC3: {semantic: "reverb_off", params: 0}
+  0xC4: {semantic: "noise_on", params: 0}
+  0xC5: {semantic: "noise_off", params: 0}
+  0xC6: {semantic: "fm_on", params: 0}
+  0xC7: {semantic: "fm_off", params: 0}
+  0xC8: {semantic: "loop_start", params: 0}
+  0xC9: {semantic: "loop_end", params: 1}
+  0xCA: {semantic: "loop_always", params: 0}
+  0xCB: {semantic: "slur_off", params: 0}  # Turns effects off; the look-ahead ends the slur
+  0xCC: {semantic: "slur_on", params: 0}
+  0xCD: {semantic: "slur_off", params: 0}
+  0xCE: {semantic: "unknown", params: 1}
+  0xCF: {semantic: "unknown", params: 1}
+  0xD0: {semantic: "unknown", params: 0}
+  0xD1: {semantic: "slur_off", params: 0}  # Handler does nothing; the look-ahead ends the slur
+  0xD2: {semantic: "unknown", params: 1}
+  0xD3: {semantic: "unknown", params: 1}
+  0xD4: {semantic: "vibrato_active", params: 0}
+  0xD5: {semantic: "vibrato_inactive", params: 0}
+  0xD6: {semantic: "tremolo_active", params: 0}
+  0xD7: {semantic: "tremolo_inactive", params: 0}
+  0xD8: {semantic: "pitch_bend", params: 1}
+  0xD9: {semantic: "pitch_bend_add", params: 1}
+  0xDA: {semantic: "portamento_on", params: 1}
+  0xDB: {semantic: "slur_off", params: 0}  # Portamento off; the look-ahead ends the slur
+  0xDC: {semantic: "fixed_duration", params: 1}
+  0xDD: {semantic: "unknown", params: 2}
+  0xDE: {semantic: "unknown", params: 2}
+  0xDF: {semantic: "unknown", params: 2}
+  0xE0: {semantic: "unknown", params: 0}
+  0xE1: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xE2: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xE3: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xE4: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xE5: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xE6: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xE7: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xE8: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xE9: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xEA: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xEB: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xEC: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xED: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xEE: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xEF: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xF0: {semantic: "unknown", params: 0}
+  0xF1: {semantic: "unknown", params: 0}
+  0xF2: {semantic: "unknown", params: 0}
+  0xF3: {semantic: "unknown", params: 0}
+  0xF4: {semantic: "unknown", params: 0}
+  0xF5: {semantic: "unknown", params: 0}
+  0xF6: {semantic: "unknown", params: 0}
+  0xF7: {semantic: "unknown", params: 0}
+  0xF8: {semantic: "unknown", params: 0}
+  0xF9: {semantic: "unknown", params: 0}
+  0xFA: {semantic: "unknown", params: 0}
+  0xFB: {semantic: "unknown", params: 0}
+  0xFC: {semantic: "unknown", params: 0}
+  0xFD: {semantic: "unknown", params: 0}
+  0xFE: {semantic: "fe_prefix", params: 0}  # FE prefix marker
+  0xFF: {semantic: "halt", params: 0}
+
+# Default state values
+default_tempo: 255
+default_octave: 4
+default_velocity: 127  # Expression at the start of a voice 
+tempo_factor: 13107200000
+
+# MIDI rendering configuration
+midi_render:
+  # Strategy: "velocity" (default) or "expression"
+  # - velocity: Use note-on velocity for dynamics (traditional approach)
+  # - expression: Use CC11 (Expression) + constant velocity (matches PSX FF7 engine)
+  strategy: "velocity"
+
+  # For "expression" strategy: What velocity to use for all notes
+  constant_velocity: 100
+
+  # Apply volume_multiplier IR events to output
+  apply_multiplier: true
+
+  # Apply master_volume IR events to output
+  apply_master_volume: true
+
+  # Global velocity scaling (to reduce clipping or adjust overall loudness)
+  # velocity_scale: 0.85
+
+# Songs. The comments say where the music comes from, according to the rip
+songs:
+  - id: 0x01
+    title: "17 Cid's Test Course"  # Cid's Test Track
+    file_path: "17 - Cid's Test Course.psf"
+    offset: 0x80100014
+    length: 0x1AE0
+
+  - id: 0x02
+    title: "28 LOSE..."  # Loser's Requiem
+    file_path: "28 - LOSE....psf"
+    offset: 0x80100014
+    length: 0x398
+
+  - id: 0x03
+    title: "27 Win!"  # FF1-6 - Fanfare
+    file_path: "27 - Win!.psf"
+    offset: 0x80100014
+    length: 0x968
+
+  - id: 0x06
+    title: "24 Gurugu Volcano"  # FF2 - Battle 2
+    file_path: "24 - Gurugu Volcano.psf"
+    offset: 0x80100014
+    length: 0x1770
+
+  - id: 0x07
+    title: "18 Mogri Forest"  # FF6 - Special Tracks "Town 2"
+    file_path: "18 - Mogri Forest.psf"
+    offset: 0x80100014
+    length: 0x3500
+
+  - id: 0x08
+    title: "19 Ruins of the Giants"  # FF3 - Battle 2
+    file_path: "19 - Ruins of the Giant.psf"
+    offset: 0x80100014
+    length: 0x1C88
+
+  - id: 0x09
+    title: "20 Mythril Mines"  # FF1 - Gurugu Volcano
+    file_path: "20 - Mythril Mines.psf"
+    offset: 0x80100014
+    length: 0x2D40
+
+  - id: 0x0A
+    title: "21 House of Black"  # FF2 - Magician's Tower
+    file_path: "21 - House of Black.psf"
+    offset: 0x80100014
+    length: 0x1CE0
+
+  - id: 0x0B
+    title: "22 Mysidia's Sky Garden"  # FF5 - Ending Theme ~ The New Origin
+    file_path: "22 - Mysidia's Sky Garden.psf"
+    offset: 0x80100014
+    length: 0x1E28
+
+  - id: 0x0C
+    title: "23 Hungry Land"  # Gingerbread Land
+    file_path: "23 - Hungry Land.psf"
+    offset: 0x80100014
+    length: 0xAA8
+
+  - id: 0x0D
+    title: "03 Chocobo's Theme"  # Chocobo's Tune
+    file_path: "03 - Chocobo's Theme.psf"
+    offset: 0x80100014
+    length: 0xEC0
+
+  - id: 0x0E
+    title: "05 Mogri's Theme"  # FF5 - Critter Tripper Fritter ~ Mogri Theme
+    file_path: "05 - Mogri's Theme.psf"
+    offset: 0x80100014
+    length: 0xC98
+
+  - id: 0x0F
+    title: "04 Cid's Theme"  # FF4 - Hey Cid!
+    file_path: "04 - Cid's Theme.psf"
+    offset: 0x80100014
+    length: 0xCE0
+
+  - id: 0x10
+    title: "08 Goblin's Theme"  # FF5 - Pirates Ahoy!
+    file_path: "08 - Goblin's Theme.psf"
+    offset: 0x80100014
+    length: 0x1448
+
+  - id: 0x11
+    title: "06 Pleasant Journey"  # FF3 - Good Fellows
+    file_path: "06 - Pleasent Journey.psf"
+    offset: 0x80100014
+    length: 0x7F8
+
+  - id: 0x12
+    title: "11 White Mage's Theme"  # FF1 - City Theme
+    file_path: "11 - White Mage's Theme.psf"
+    offset: 0x80100014
+    length: 0xC88
+
+  - id: 0x13
+    title: "10 Black Mage's Theme"  # FF4 - Mystic Mysidia
+    file_path: "10 - Black Mage's Theme.psf"
+    offset: 0x80100014
+    length: 0x8E0
+
+  - id: 0x14
+    title: "07 Golem's Theme"  # FF2 - Ancient Castle
+    file_path: "07 - Golem's Theme.psf"
+    offset: 0x80100014
+    length: 0xBE8
+
+  - id: 0x15
+    title: "13 Fatty Chocobo's Theme"  # FF4 - Hello! Big Chocobo!
+    file_path: "13 - Fatty Chocobo's Theme.psf"
+    offset: 0x80100014
+    length: 0x960
+
+  - id: 0x16
+    title: "14 Behemoth's Theme"  # FF3 - Crystal Cave
+    file_path: "14 - Behemoth's Theme.psf"
+    offset: 0x80100014
+    length: 0x948
+
+  - id: 0x17
+    title: "15 Phantom Beast Lord"  # (0:32) FF5 - Book of Sealing
+    file_path: "15 - Phantom Beast Lord.psf"
+    offset: 0x80100014
+    length: 0x820
+
+  - id: 0x18
+    title: "09 Bizarre Mystery"  # FF3 - This is the Last Battle
+    file_path: "09 - Bizarre Mystery.psf"
+    offset: 0x80100014
+    length: 0x9A0
+
+  - id: 0x19
+    title: "12 Crystal Legend"  # FF1 - Prelude
+    file_path: "12 - Crystal Legend.psf"
+    offset: 0x80100014
+    length: 0x7A0
+
+  - id: 0x1A
+    title: "02 Choose a Chocobo"  # Chocobo Choosin'
+    file_path: "02 - Choose A Chocobo.psf"
+    offset: 0x80100014
+    length: 0x2178
+
+  - id: 0x1B
+    title: "16 Make a Chocobo"  # Chocobo Creatin'
+    file_path: "16 - Make a Chocobo.psf"
+    offset: 0x80100014
+    length: 0x838
+
+  - id: 0x1C
+    title: "29 The World's Tomorrow"  # Happily Even Chocobo
+    file_path: "29 - The World's Tomorrow.psf"
+    offset: 0x80100014
+    length: 0xB70
+
+  - id: 0x1D
+    title: "25 Illusion World"  # FF3 - This is The Last Battle
+    file_path: "25 - Illusion World.psf"
+    offset: 0x80100014
+    length: 0x1D28
+
+  - id: 0x1E
+    title: "26 F.F.VIII Circuit"  # FF8 - Don't be Afraid
+    file_path: "26 - FF8 Circuit.psf"
+    offset: 0x80100014
+    length: 0x23E0

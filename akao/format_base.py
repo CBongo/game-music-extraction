@@ -640,7 +640,7 @@ class SongMetadata:
     sector: Optional[int] = None
     length: int = 0
     offset: Optional[int] = None
-    file_path: Optional[str] = None  # ISO path or default_source_file path
+    file_path: Optional[str] = None  # ISO path or default_source_file path, or name of a PSF file; `offset` is its address in memory
     disc: Optional[int] = None  # For a game on several discs (see `discs` in ff9.yaml)
     time_signature: Optional[str] = None  # Such as "3/4", for songs whose data doesn't have it
     pickup: Optional[str] = None  # Length of a short first bar, such as "1/4"; needs time_signature

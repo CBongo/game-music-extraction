@@ -119,7 +119,7 @@ There is no build step. From the repository root:
 ```bash
 python -m unittest discover -s instrument_analysis/tests -p 'test_*.py'   # about 45 seconds
 python akao/tests/regression.py                                           # about 30 seconds
-python -m unittest akao/tests/test_score_parts.py akao/tests/test_midi_channels.py akao/tests/test_part_scores.py akao/tests/test_midi_slides.py   # about a second
+python -m unittest akao/tests/test_score_parts.py akao/tests/test_midi_channels.py akao/tests/test_part_scores.py akao/tests/test_midi_slides.py akao/tests/test_psf.py   # about a second
 ruff check .
 ```
 
@@ -152,7 +152,7 @@ Machine-specific values go in the environment. Claude Code reads them from `env`
 
 | Variable | Holds |
 |---|---|
-| `GME_IMAGE_PATH` | folders with `psx/` and `snes/` image trees, separated like `PATH` |
+| `GME_IMAGE_PATH` | folders with `psx/` and `snes/` image trees, or a `PSFs/` tree of PSF rips, separated like `PATH` |
 | `GME_VGMTRANS` | the vgmtrans fork clone |
 | `GME_FLUIDSYNTH`, `GME_SOUNDFONT` | FluidSynth executable, General MIDI SoundFont |
 | `GME_OPENMPT123` | openmpt123 executable |

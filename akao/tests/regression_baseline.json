@@ -1,4 +1,100 @@
 {
+ "chocobo_racing/0D": {
+  "ir": [
+   "26b8f3684db579f7"
+  ],
+  "mid": [
+   "ca2967fdbc0d4462"
+  ],
+  "musicxml": [
+   "f9ece5caee4809b7"
+  ],
+  "score": [
+   {
+    "accents": 0,
+    "dynamics": 8,
+    "hairpins": 0,
+    "measures": 20,
+    "notes": 1251,
+    "repeats": 1,
+    "rests": 550,
+    "slurs": 0,
+    "ties": 1,
+    "tremolos": 0,
+    "tuplets": 157
+   }
+  ],
+  "txt": [
+   "905451d1e72cdb7f"
+  ],
+  "warnings": [
+   "WARNING: Config gives opcode FE12 2 params, game table says 1"
+  ]
+ },
+ "chocobo_racing/1C": {
+  "ir": [
+   "a5a42264b4cdb07c"
+  ],
+  "mid": [
+   "d20fb5e15017064d"
+  ],
+  "musicxml": [
+   "06fe9c73f0694806"
+  ],
+  "score": [
+   {
+    "accents": 3,
+    "dynamics": 29,
+    "hairpins": 5,
+    "measures": 32,
+    "notes": 696,
+    "repeats": 0,
+    "rests": 374,
+    "slurs": 0,
+    "ties": 41,
+    "tremolos": 2,
+    "tuplets": 11
+   }
+  ],
+  "txt": [
+   "16211aa8d8d94e47"
+  ],
+  "warnings": [
+   "WARNING: Config gives opcode FE12 2 params, game table says 1"
+  ]
+ },
+ "chocobo_racing/1E": {
+  "ir": [
+   "7327d4bfbc35e838"
+  ],
+  "mid": [
+   "f8b3bb9761fccc9e"
+  ],
+  "musicxml": [
+   "cede85e84d4f0cea"
+  ],
+  "score": [
+   {
+    "accents": 0,
+    "dynamics": 14,
+    "hairpins": 0,
+    "measures": 48,
+    "notes": 3295,
+    "repeats": 1,
+    "rests": 1675,
+    "slurs": 0,
+    "ties": 112,
+    "tremolos": 3,
+    "tuplets": 274
+   }
+  ],
+  "txt": [
+   "4fcf1f287e721c5b"
+  ],
+  "warnings": [
+   "WARNING: Config gives opcode FE12 2 params, game table says 1"
+  ]
+ },
  "chrono_cross/14": {
   "ir": [
    "45975398efdbd206"
