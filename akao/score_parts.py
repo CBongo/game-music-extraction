@@ -8,7 +8,6 @@ instrument as many parts as it has notes at the same time, and puts those of a p
 from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
-from heapq import heappop, heappush
 from itertools import groupby, product
 from statistics import mean, median, median_low
 from typing import Dict, Iterator, List, NamedTuple, Optional, Set, Tuple
@@ -400,13 +399,15 @@ def divide(spans: List[Span]) -> List[List[Span]]:
         latest[span.pitch] = len(notes)
         notes.append(span)
 
-    ends: List[int] = []
+    def is_over(last: Span, note: Span) -> bool:
+        # A note can be shorter than SHIFT, so notes of one chord need a player each
+        return last.end <= note.start + SHIFT and last.start < note.start
+
+    sounding: List[Span] = []
     count = 0
     for note in notes:
-        if ends and ends[0] <= note.start + SHIFT:
-            heappop(ends)
-        heappush(ends, note.end)
-        count = max(count, len(ends))
+        sounding = [last for last in sounding if not is_over(last, note)] + [note]
+        count = max(count, len(sounding))
 
     lines: List[List[Span]] = [[] for _ in range(count)]
     last_of_voice = {note.voice: note.start for note in notes}
@@ -414,7 +415,7 @@ def divide(spans: List[Span]) -> List[List[Span]]:
     for _, chord in groupby(notes, lambda note: note.start):
         # Voices that keep their player come first
         for note in sorted(chord, key=lambda n: (n.voice not in seat, -n.pitch)):
-            free = [i for i, line in enumerate(lines) if not line or line[-1].end <= note.start + SHIFT]
+            free = [i for i, line in enumerate(lines) if not line or is_over(line[-1], note)]
 
             idx = seat.get(note.voice)
             if idx not in free:

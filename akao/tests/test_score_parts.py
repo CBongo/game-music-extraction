@@ -30,6 +30,15 @@ class ScorePartsTest(unittest.TestCase):
             for line in lines:
                 self.assertTrue(all(a.end <= b.start for a, b in zip(line, line[1:])))
 
+    def test_tiny_notes_of_a_chord(self):
+        rng = random.Random(2)
+        for _ in range(200):
+            spans = [note(s, s + rng.choice((2, SHIFT, 12, 60)), 40 + voice * 6, voice)
+                     for voice in range(4) for s in range(0, 480, 48) if rng.random() < 0.7]
+            lines = divide(spans)
+            self.assertEqual(sorted((n.start, n.pitch) for line in lines for n in line), sorted((n.start, n.pitch) for n in spans))
+            self.assertTrue(all(n.end > n.start for line in lines for n in line))
+
     def test_key_of_a_song_that_fits_two(self):
         def key(*pitches):
             return estimate_key([Part('', [note(i * 96, i * 96 + 96, p) for i, p in enumerate(pitches)])])
