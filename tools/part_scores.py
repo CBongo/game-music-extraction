@@ -41,7 +41,7 @@ STAFF_MM = 7.0
 ECHO = ("with echo", "no echo")
 QUARTERS = """<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>100</per-minute>
 </metronome></direction-type><sound tempo="100"/></direction>"""
-LASTING = ("clef", "key", "time", "tempo")  # Written even in a bar of rests. The other kinds of marks wait for the next note
+LASTING = ("clef", "key", "time", "tempo", "swing")  # Written even in a bar of rests. The other kinds of marks wait for the next note
 
 
 class Fold(NamedTuple):
@@ -81,6 +81,8 @@ def mark_kind(elem: ET.Element) -> Optional[str]:
     """The kind of mark that stays in force until the next of its kind, if a direction is one."""
     if elem.tag == "sound" and elem.get("tempo") or elem.find("sound[@tempo]") is not None:
         return "tempo"
+    if elem.find("sound/swing") is not None:
+        return "swing"
     if elem.find("direction-type/dynamics") is not None:
         return "dynamics"
     return "echo" if elem.findtext("direction-type/words") in ECHO else None
@@ -111,11 +113,11 @@ def value(kind: str, elem: ET.Element) -> str:
 
 
 def read_bars(part: ET.Element, first_part: ET.Element) -> list[Bar]:
-    """Read a part. The tempo marks are in the first part of the score only."""
+    """Read a part. The tempo marks and "Swing" are in the first part of the score only."""
     bars: list[Bar] = []
     tempo: Optional[ET.Element] = None
     for measure, leader in zip(part, first_part, strict=True):
-        elements = [] if part is first_part else [e for e in leader if e.tag in ("direction", "sound") and mark_kind(e) == "tempo"]
+        elements = [] if part is first_part else [e for e in leader if e.tag in ("direction", "sound") and mark_kind(e) in ("tempo", "swing")]
         repeats = [e.get("direction") for e in measure.findall("barline/repeat")]
         elements += [e for e in measure if e.tag != "barline"]
         bar = Bar(measure.get("number", ""), measure.get("implicit") == "yes", [], [], {}, {},
@@ -342,7 +344,7 @@ def write_bars(bars: list[Bar], folds: list[Fold], loop: Optional[tuple[int, int
             elem.append(sign)
         if i in texts:
             elem.append(words(texts[i]))
-        elem.extend(marks[kind] for kind in ("tempo", "dynamics", "echo") if kind in marks)
+        elem.extend(marks[kind] for kind in ("swing", "tempo", "dynamics", "echo") if kind in marks)
         elem.extend(bar.content)
         if jump and i == turn:
             again = words("D.S.\nwith repeats", dalsegno="segno") if loop[0] else words("D.C.\nwith repeats", dacapo="yes")
@@ -432,7 +434,7 @@ def write_parts(path: Path, folder: Path) -> list[tuple[str, int, int]]:
         if not check(bars, measures, loop):
             raise ValueError(f"{path.name}, {name}: the shortened part doesn't play the same bars")
 
-        root = ET.Element("score-partwise", version="3.1")
+        root = ET.Element("score-partwise", version="4.0")
         ET.SubElement(ET.SubElement(root, "work"), "work-title").text = score.findtext("work/work-title")
         defaults = score.find("defaults")
         if defaults is not None:

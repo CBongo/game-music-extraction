@@ -28,6 +28,11 @@ Paths below that are gitignored exist only on the owner's machine.
 
 ## 1. Listen and look
 
+- [ ] **Is "Swing" right for these songs?** (`gme-9rr.67`, asked 2026-12-30; ~3 minutes.) Nine songs whose beats are nearly all long-short pairs are now
+  written in plain eighths and marked "Swing". Three PDFs are in `akao/xml/review/2026-12-30-swing/` (gitignored). Name any song that should have 12/8 or triplets.
+  - FF7: "Cait Sith's Theme", "Lurking in the Darkness", "Cinco de Chocobo", "Descendant of Shinobi", "Parochial Town". FF8: "Trust Me", "Shuffle Or Boogie".
+    FF9: "Tetra Master", "We Are Thieves!"
+
 - [ ] **Do the tremolos and drum rolls read well?** (`gme-9rr.66`, asked 2026-12-30; ~5 minutes.) Five PDFs are in `akao/xml/review/2026-12-30-tremolo/`
   (gitignored): "Gau" (from bar 9), "Monarch on the Shore", "Awakened Forest", "Wyvern" and "Courage and Pride".
   - Four or more 32nds on one pitch become one note with strokes. Would you want fewer, or more, before that happens?

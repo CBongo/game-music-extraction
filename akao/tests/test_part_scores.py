@@ -77,6 +77,14 @@ class TestPartScores(unittest.TestCase):
         self.assertEqual(folds, [Fold(1, 9, 4, 2)])
         self.assertIsNotNone(measures[1].find("direction/direction-type/dynamics/f"))
 
+    def test_swing_is_kept(self):
+        elem = part("ABCDABCD")
+        elem[0].insert(0, ET.fromstring('<direction><direction-type><words>Swing</words></direction-type><sound><swing/></sound></direction>'))
+        bars = read_bars(part("--CDABCD"), elem)  # The direction is in the first part of the score only
+        measures = write_bars(bars, [], None)
+        self.assertTrue(check(bars, measures, None))
+        self.assertEqual([len(m.findall("direction")) for m in measures], [1] + [0] * 7)
+
     def test_main_loop(self):
         _, measures = self.shorten("GABCD", loop=(1, 4))
         self.assertEqual(len(measures[1].findall("barline/repeat")), 1)

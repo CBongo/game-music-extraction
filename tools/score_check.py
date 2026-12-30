@@ -4,7 +4,7 @@
     python tools/score_check.py ff8/xml ct/xml --schema path/to/musicxml.xsd
 
 Every MusicXML file in the folders gets the bar arithmetic of akao/tests/regression.py and, with --schema, a validation by
-xmllint. The schema (musicxml.xsd, xlink.xsd, xml.xsd) is in https://github.com/w3c/musicxml/tree/v3.1/schema; change the
+xmllint. The schema (musicxml.xsd, xlink.xsd, xml.xsd) is in https://github.com/w3c/musicxml/tree/v4.0/schema; change the
 addresses at the top of musicxml.xsd to plain file names, or xmllint fetches them each time.
 
 The signs don't prove anything: they say which scores to look at first. --csv writes them for all songs, to compare two runs.

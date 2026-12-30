@@ -6,7 +6,7 @@ import unittest
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from musicxml_generator import QUARTER, MusicXmlGenerator, build_measures, choose_clef, choose_grid, estimate_key, is_compound, make_compound, mark_dynamics, mark_staccato, restate_tempos, set_keys, tempo_unit, write_tempos  # noqa: E402
+from musicxml_generator import QUARTER, MusicXmlGenerator, build_measures, choose_clef, choose_grid, estimate_key, judge_feel, make_compound, mark_dynamics, mark_staccato, restate_tempos, straighten_swing, set_keys, tempo_unit, write_tempos  # noqa: E402
 from score_parts import SHIFT, Part, ScoreNote, Span, align_strums, arrange_parts, choose_clefs, divide, drop_echoes, find_graces, mark_instruments, merge_tremolos, merge_trills, split_slides, two_voices  # noqa: E402
 
 
@@ -169,7 +169,7 @@ class ScorePartsTest(unittest.TestCase):
         measures = build_measures([(0, 4, 4)], 768)
         measures[0].key, measures[1].key, measures[1].new_key = 4, -4, True
         elem = ET.Element('part')
-        MusicXmlGenerator(None, True)._write_part(elem, 'P1', part, measures, [], {})
+        MusicXmlGenerator(None, True)._write_part(elem, 'P1', part, measures, [], {}, False)
         self.assertEqual([step.text for step in elem.iter('step')], ['G', 'G'])
 
     def test_player_keeps_to_a_voice(self):
@@ -362,19 +362,31 @@ class ScorePartsTest(unittest.TestCase):
         measures = build_measures([(0, 4, 4), (384, 6, 8), (384 + 288 * 6, 4, 4)], 384 * 3 + 288 * 6)
         self.assertEqual(restate_tempos(measures, [(0, 90)]), [(0, 90), (384, 90)])  # Two bars of 4/4 at the end are too few
 
-    def test_triplets_everywhere_are_compound(self):
+    def test_feel_of_the_beats(self):
         def judge(*offsets, metre=(4, 4)):
-            """Whether a song of 40 beats is compound whose beats are divided at these offsets in turn."""
+            """The feel of a song of 40 beats that are divided at these offsets in turn."""
             spans = [note(beat * QUARTER + at, beat * QUARTER + at + 20, 60)
                      for beat in range(40) for at in (0, *offsets[beat % len(offsets)])]
-            return is_compound([Part("Flute", spans)], build_measures([(0, *metre)], 40 * QUARTER))
+            return judge_feel([Part("Flute", spans)], build_measures([(0, *metre)], 40 * QUARTER))
 
-        self.assertTrue(judge((32, 64)))
-        self.assertTrue(judge((32, 64), (64,), ()))
-        self.assertFalse(judge((64,)))  # Swing
-        self.assertFalse(judge((48,)))
-        self.assertFalse(judge((32, 64), (32, 64), (48,)))
-        self.assertFalse(judge((32, 64), metre=(6, 4)))
+        self.assertEqual(judge((32, 64)), 'compound')
+        self.assertEqual(judge((32, 64), (64,), ()), 'compound')
+        self.assertEqual(judge((64,)), 'swing')
+        self.assertEqual(judge((64,), metre=(6, 4)), 'swing')
+        self.assertEqual(judge((48,)), 'straight')
+        self.assertEqual(judge((32, 64), (32, 64), (48,)), 'straight')
+        self.assertEqual(judge((32, 64), metre=(6, 4)), 'straight')
+
+    def test_swung_pairs_are_plain_eighths(self):
+        def notes(*times):
+            return [ScoreNote(start, end, [60]) for start, end in times]
+
+        part = Part("Flute", [], voices=[notes((0, 64), (64, 96), (96, 128), (160, 288), (288, 320), (320, 352), (352, 448))],
+                    triplet_cells={0: 96, 96: 96, 288: 96, 384: 96})
+        straighten_swing(part)
+        self.assertEqual([(n.start, n.end) for n in part.voices[0]],
+                         [(0, 48), (48, 96), (96, 144), (144, 288), (288, 320), (320, 352), (352, 432)])
+        self.assertEqual(part.triplet_cells, {288: 96})  # A real triplet
 
     def test_compound_beat_has_no_triplets(self):
         part = Part("Flute", [], voices=[[ScoreNote(0, 32, [60]), ScoreNote(32, 64, [62]), ScoreNote(64, 96, [64], change=(64, 80)),

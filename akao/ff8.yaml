@@ -397,7 +397,7 @@ songs:
     length: 0x388
 
   - id: 0x2C
-    compound: true  # A jig; some voices play straight eighths against it
+    feel: compound  # A jig; some voices play straight eighths against it
     title: "917 Celebration Jig"
     file_path: "/FF8DISC1.IMG"
     offset: 0xB096014

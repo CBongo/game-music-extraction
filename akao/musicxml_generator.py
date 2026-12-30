@@ -37,7 +37,8 @@ KEY_BARS = 8  # A key lasts at least this long
 KEYS_WORTH = 0.85  # All changes of a song together must leave no more than this part of its accidentals
 NO_KEY = 0.2  # Without a key signature if more of the notes than this would need accidentals in every key
 COMPOUND = 0.92  # A song in 4/4 and the like becomes 12/8 if this part of the divided beats are triplets
-SWING = 0.9  # But not if this part of those are just long-short: that is swing
+SWING = 0.9  # But if this part of those are just long-short, it is swing
+SWUNG = QUARTER * 2 // 3  # Ticks from the beat to the short note of a pair
 COMPOUND_BEATS = 24  # Divided beats needed to judge
 HIGH_NOTE = 91  # From here on, notes have more than three ledger lines above the treble clef
 HIGH_PART = 0.25  # A treble clef with an 8 above needs this part of the notes to be high
@@ -221,10 +222,12 @@ def choose_grid(points: List[int], cell: int, fixed: Sequence[int] = ()) -> Tupl
     return best[1:]
 
 
-def is_compound(parts: List[Part], measures: List[Measure]) -> bool:
-    """Whether the beats of a song in 4/4 and the like are divided in three nearly everywhere, but not swung."""
-    if any(measure.beat_type == 4 and measure.beats > 4 for measure in measures):
-        return False  # Nobody wants to read 18/8
+def judge_feel(parts: List[Part], measures: List[Measure]) -> str:
+    """How the beats of a song in 4/4 and the like are divided nearly everywhere.
+
+    Returns:
+        'compound' (in three), 'swing' (in long-short pairs) or 'straight' (anything else)
+    """
     starts = [measure.start for measure in measures]
     kinds: Counter = Counter()
     for part in parts:
@@ -241,7 +244,12 @@ def is_compound(parts: List[Part], measures: List[Measure]) -> bool:
                 kinds['straight' if not triplet else 'swing' if onsets == {64} else 'triplet'] += 1
     divided = sum(kinds.values())
     threes = divided - kinds['straight']
-    return divided >= COMPOUND_BEATS and threes >= COMPOUND * divided and kinds['swing'] < SWING * threes
+    if divided < COMPOUND_BEATS or threes < COMPOUND * divided:
+        return 'straight'
+    if kinds['swing'] >= SWING * threes:
+        return 'swing'
+    # Nobody wants to read 18/8
+    return 'straight' if any(measure.beat_type == 4 and measure.beats > 4 for measure in measures) else 'compound'
 
 
 def quantize(part: Part, measures: List[Measure]) -> int:
@@ -361,6 +369,24 @@ def make_compound(part: Part):
                             tremolo=note.tremolo * 3 // 2) for note in voice]
                    for voice in part.voices]
     part.triplet_cells = {}
+
+
+def straighten_swing(part: Part):
+    """Write the long-short pairs among the quantized notes of a part, in place, as plain eighths. Other triplets stay."""
+    onsets = {note.start for voice in part.voices for note in voice}
+    pairs = sorted(beat for beat, length in part.triplet_cells.items() if length == QUARTER
+                   and onsets.isdisjoint({*range(beat + 1, beat + QUARTER)} - {beat + SWUNG}))
+
+    def move(time: int) -> int:
+        beat = pairs[max(0, bisect_right(pairs, time) - 1)]
+        return beat + QUARTER // 2 if beat < time <= beat + SWUNG else beat + QUARTER if beat + SWUNG < time < beat + QUARTER else time
+
+    if not pairs:
+        return
+    part.voices = [[replace(note, start=move(note.start), end=move(note.end), change=note.change and (move(note.change[0]), move(note.change[1])))
+                    for note in voice] for voice in part.voices]
+    for beat in pairs:
+        del part.triplet_cells[beat]
 
 
 def mark_staccato(voice: List[ScoreNote], measures: List[Measure]):
@@ -1003,11 +1029,11 @@ class MusicXmlGenerator:
                        if info['loop_time']]
         title = song.title if getattr(song, 'title', None) else f"AKAO_{song.id:02X}"
         self.write_score(title, parsed_tracks, time_signatures(song, parsed_tracks), intro * 2, loop * 2, voice_loops,
-                         song.key, self.format_handler.config.get('forte_level', 100), output_path, bool(song.pickup), song.compound)
+                         song.key, self.format_handler.config.get('forte_level', 100), output_path, bool(song.pickup), song.feel)
 
     def write_score(self, title: str, parsed_tracks: List[Dict], signatures: List[Tuple[int, int, int]],
                     intro: int, loop: int, voice_loops: List[Tuple[int, int]], key_name: Optional[str],
-                    forte: float, output_path: Path, pickup: bool = False, compound: Optional[bool] = None):
+                    forte: float, output_path: Path, pickup: bool = False, feel: Optional[str] = None):
         """Write a score from the events of all voices, in MIDI ticks.
 
         Args:
@@ -1021,7 +1047,8 @@ class MusicXmlGenerator:
             forte: Level written as f
             output_path: Path to write MusicXML file
             pickup: The first bar is a pickup
-            compound: Whether to write 4/4 with triplets as 12/8, and so on; None to judge by the notes
+            feel: 'compound' to write 4/4 with triplets as 12/8, and so on, 'swing' to write long-short pairs as eighths, 'straight' for
+                neither; None to judge by the notes
         """
         parts = self._make_parts(parsed_tracks)
         all_events = [e for t in parsed_tracks for e in t['events']]
@@ -1029,15 +1056,14 @@ class MusicXmlGenerator:
         tempos = self._tempo_marks([(e['time'], e['tempo']) for e in all_events if e['type'] == 'tempo'])
         texts = {e['time']: e['text'] for e in all_events if e['type'] == 'text'}
         measures = build_measures(signatures, end, pickup)
-        if compound is None:
-            compound = is_compound(parts, measures)
+        feel = feel or judge_feel(parts, measures)
 
         repeat = find_repeat(parts, measures, intro, loop, voice_loops)
         if repeat:
             measures, tempos = self._apply_repeat(parts, signatures, tempos, pickup, *repeat)
         for part in parts:
             # A beat in three parts is divided into eighths, others into sixteenths
-            merge_tremolos(part, [measure.start for measure in measures], QUARTER // 3 if compound else QUARTER // 4, repeat[0] if repeat else None)
+            merge_tremolos(part, [measure.start for measure in measures], QUARTER // 4 if feel == 'straight' else QUARTER // 3, repeat[0] if repeat else None)
         if self.patch_based_tracks:
             # After the search for the repeat, so that both loops can't be shared out differently
             parts = arrange_parts(parts, [measure.start for measure in measures])
@@ -1048,7 +1074,10 @@ class MusicXmlGenerator:
         dropped = sum(quantize(staff, measures) for part in parts for staff in part.staves)
         parts = [part for part in parts if any(staff.voices for staff in part.staves)]
         staves = [staff for part in parts for staff in part.staves]
-        if compound:
+        if feel == 'swing':
+            for staff in staves:
+                straighten_swing(staff)
+        if feel == 'compound':
             # Only now, because the steps before allow for a few ticks of lateness
             for staff in staves:
                 make_compound(staff)
@@ -1083,7 +1112,7 @@ class MusicXmlGenerator:
             mark_dynamics(whole, forte, repeat_start)
             part.marks.sort()
 
-        root = ET.Element('score-partwise', version='3.1')
+        root = ET.Element('score-partwise', version='4.0')
         ET.SubElement(ET.SubElement(root, 'work'), 'work-title').text = title
         self._write_page_layout(root, len(staves))
         part_list = ET.SubElement(root, 'part-list')
@@ -1110,7 +1139,7 @@ class MusicXmlGenerator:
 
         for idx, part in enumerate(parts, 1):
             part_elem = ET.SubElement(root, 'part', id=f"P{idx}")
-            self._write_part(part_elem, f"P{idx}", part, measures, tempos if idx == 1 else [], texts)
+            self._write_part(part_elem, f"P{idx}", part, measures, tempos if idx == 1 else [], texts, idx == 1 and feel == 'swing')
 
         ET.indent(root, '  ')
         ET.ElementTree(root).write(output_path, encoding='utf-8', xml_declaration=True)
@@ -1220,8 +1249,8 @@ class MusicXmlGenerator:
         return marks
 
     def _write_part(self, part_elem: ET.Element, part_id: str, part: Part, measures: List[Measure],
-                    tempos: List[Tuple[int, int]], texts: Dict[int, str]):
-        """Write all measures of one part."""
+                    tempos: List[Tuple[int, int]], texts: Dict[int, str], swing: bool):
+        """Write all measures of one part. The tempos and swing are for the first part only."""
         compound_unit = tempo_unit(measures, tempos) if tempos else ('', 1)
         tempo_marks = write_tempos(tempos, measures[-1].start + measures[-1].length, texts) if tempos else []
         tempo_marks = sorted(tempo_marks + [TempoMark(*t) for t in restate_tempos(measures, tempos) if t not in tempos])
@@ -1299,6 +1328,8 @@ class MusicXmlGenerator:
             for staff_number, clef in clef_changes[number]:
                 self._write_clef(attributes, part, staff_number, clef)
 
+            if number == 1 and swing:
+                self._write_swing(elem)
             stop = measure.start + measure.length
             for time, bpm, text, again in tempo_marks:
                 if measure.start <= time < stop:
@@ -1371,6 +1402,17 @@ class MusicXmlGenerator:
         barline = ET.SubElement(elem, 'barline', location=location)
         ET.SubElement(barline, 'bar-style').text = style
         ET.SubElement(barline, 'repeat', direction=direction)
+
+    @staticmethod
+    def _write_swing(elem: ET.Element):
+        """Write "Swing", for all parts."""
+        direction = ET.SubElement(elem, 'direction', placement='above', system='only-top')
+        ET.SubElement(ET.SubElement(direction, 'direction-type'), 'words').text = 'Swing'
+        # MuseScore 4.7 divides these the wrong way round: 2:1 is straight there, and 3:2 is two thirds. It crashes if the sound has a tempo too
+        swing = ET.SubElement(ET.SubElement(direction, 'sound'), 'swing')
+        ET.SubElement(swing, 'first').text = '3'
+        ET.SubElement(swing, 'second').text = '2'
+        ET.SubElement(swing, 'swing-type').text = 'eighth'
 
     @staticmethod
     def _write_mark(elem: ET.Element, mark: Mark, position: int):

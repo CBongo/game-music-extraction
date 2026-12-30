@@ -644,7 +644,7 @@ class SongMetadata:
     disc: Optional[int] = None  # For a game on several discs (see `discs` in ff9.yaml)
     time_signature: Optional[str] = None  # Such as "3/4", for songs whose data doesn't have it
     pickup: Optional[str] = None  # Length of a short first bar, such as "1/4"; needs time_signature
-    compound: Optional[bool] = None  # Write 4/4 with triplets as 12/8, and so on; None to judge by the notes
+    feel: Optional[str] = None  # 'compound' writes 4/4 with triplets as 12/8, 'swing' long-short pairs as eighths, 'straight' neither; None to judge
     game_value: int = 0  # Value that the game sets while the song plays: jumps that need more are left out (PSX FE07)
     key: Optional[str] = None  # Such as "D major" or "G# minor", where the estimate is wrong
 

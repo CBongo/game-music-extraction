@@ -130,9 +130,11 @@ The AKAO extractor uses a two-pass architecture:
   the first or most common bass note in about 60% (`gme-9rr.41`)
 - **Key changes in scores**: `set_keys()` divides a song without a `key` in the YAML file. `find_key_changes()` weighs accidentals against changes; a key
   lasts 8 bars or more, and the changes stay only if at least 15% of the song's accidentals go away. In 85 of 906 songs they do, by more than half in total
-- **Triplets as 12/8**: `is_compound()` finds songs in 2/4, 3/4 or 4/4 in which at least 92% of the divided beats are triplets, and writes them in
-  6/8, 9/8 or 12/8. Songs with almost only long-short pairs are swing, and stay as they are. `compound: true` or `false` on a song in the YAML file decides
-  it instead. `make_compound()` stretches the notes after `quantize()`, because all steps before allow for a fixed number of ticks of lateness. MIDI files keep x/4
+- **Triplets as 12/8**: `judge_feel()` finds songs in 2/4, 3/4 or 4/4 in which at least 92% of the divided beats are triplets, and writes them in
+  6/8, 9/8 or 12/8. `feel: compound`, `swing` or `straight` on a song in the YAML file decides it instead. `make_compound()` stretches the notes after `quantize()`, because all steps before allow for a fixed number of ticks of lateness. MIDI files keep x/4
+- **Swing**: if at least 90% of those triplets are just long-short pairs, `straighten_swing()` writes the pairs as plain eighths, and the score says
+  "Swing". Beats with other triplets stay triplets. The score gives the ratio as 3:2, because MuseScore 4.7 reads it the wrong way round and plays that
+  as 2:1; it crashes if one `<sound>` has both a tempo and `<swing>`
 - **Clefs with an 8**: below for low parts, above for parts with at least 25% of their notes over three ledger lines (`is_high()`), but not for strings
   and woodwinds, whose players read those. Xylophone, celesta and glockenspiel are written where they sound if the game plays them below the real one's range
 - **Checking all scores**: `tools/score_check.py` validates the scores of whole folders and ranks them by signs of bad notation (12 s for all games)
