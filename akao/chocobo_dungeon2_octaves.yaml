@@ -1,0 +1,18 @@
+# Chocobo's Dungeon 2: sample set -> sample -> octaves by which its notes sound higher than the game writes them.
+# Written by tools/akao_octaves.py --write; see docs/akao-psx-instruments.md
+11: {84: -1}
+18: {64: 1}
+22: {68: -1}
+50: {80: 1}
+51: {77: 1, 83: -1}
+52: {71: 1}
+53: {64: -1, 80: 1, 81: 1, 82: 1}
+55: {70: 1}
+56: {82: -1, 84: 1}
+58: {75: 1, 76: 1, 77: -1}
+59: {82: -1}
+60: {75: 1, 76: 1, 77: -1}
+61: {82: -1}
+104: {64: -1, 65: 1}
+120: {78: -1}
+196: {11: 1}

@@ -39,6 +39,7 @@ GAMES = {
     'chrono_cross': ('psx/cc/CHRONOCROSS1.BIN', [0x14, 0x18, 0x46]),
     'vs': ('psx/vs/SLUS-01040.BIN', [0x15, 0x1D, 0x2F, 0x59]),
     'chocobo_racing': ('PSFs/chocoboracing', [0x0D, 0x1C, 0x1E]),  # A folder of PSF files
+    'chocobo_dungeon2': ("PSFs/Chocobo's Mysterious Dungeon 2", [0x33, 0x6F, 0x79]),
 }
 PLAYERS = {'ct/15', 'ff2/15', 'ff3/06', 'ff3/53', 'som/0D', 'ff7/08'}  # Also extracted with --patch-based-tracks
 

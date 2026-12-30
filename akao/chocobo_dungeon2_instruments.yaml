@@ -1,0 +1,17 @@
+# General MIDI instruments for Chocobo's Dungeon 2: sample set -> sample -> GM program (0-127),
+# or a negative GM drum key. Add names with label_instruments.py.
+# The first drums were not named by ear. Songs play them at keys that mean something else in General MIDI, but the kits have
+# the same samples at one General MIDI drum key as well, in the same or another song.
+0x32: {0x44: -36, 0x46: -40, 0x4A: -39}
+0x33: {0x4F: -40, 0x52: -39}
+0x34: {0x46: -39}
+0x35: {0x49: -42, 0x4B: -49}
+0x37: {0x42: -36}
+0x38: {0x44: -36, 0x4F: -40}
+0x39: {0x49: -36, 0x4B: -40}
+0x3A: {0x46: -40}
+0x3B: {0x44: -36, 0x4F: -40}
+0x3C: {0x46: -40}
+0x3D: {0x44: -36, 0x4F: -40}
+0x68: {0x49: -42, 0x4B: -49}
+0x72: {0x4A: -39}

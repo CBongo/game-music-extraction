@@ -36,6 +36,7 @@ class IREventType(Enum):
     SLUR_OFF = "slur_off"
     ROLL_ON = "roll_on"
     ROLL_OFF = "roll_off"
+    EARLY_RELEASE = "early_release"  # Whether notes end a little before the next one (PSX)
     PERCUSSION_MODE_ON = "percussion_mode_on"
     PERCUSSION_MODE_OFF = "percussion_mode_off"
     LOOP_START = "loop_start"
@@ -546,6 +547,11 @@ def make_roll_on(offset: int) -> IREvent:
 def make_roll_off(offset: int) -> IREvent:
     """Create a roll off event."""
     return IREvent(type=IREventType.ROLL_OFF, offset=offset)
+
+
+def make_early_release(offset: int, on: bool) -> IREvent:
+    """Create an event that turns the gap before the next note on or off."""
+    return IREvent(type=IREventType.EARLY_RELEASE, offset=offset, value=int(on))
 
 
 def make_percussion_mode_on(offset: int, drums: Optional[List[Tuple[float, int]]] = None,

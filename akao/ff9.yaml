@@ -55,8 +55,8 @@ opcodes:
   0xFE17: {semantic: "halt", params: 0}  # Unused; ends the track
   0xFE18: {semantic: "halt", params: 0}  # Unused; ends the track
   0xFE19: {semantic: "unknown", params: 3}
-  0xFE1A: {semantic: "unknown", params: 0}
-  0xFE1B: {semantic: "unknown", params: 0}
+  0xFE1A: {semantic: "early_release_off", params: 0}
+  0xFE1B: {semantic: "early_release_on", params: 0}
   0xFE1C: {semantic: "unknown", params: 1}
   0xFE1D: {semantic: "unknown", params: 0}
   0xFE1E: {semantic: "unknown", params: 0}

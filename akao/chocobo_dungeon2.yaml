@@ -1,0 +1,464 @@
+game: "Chocobo's Dungeon 2"
+format: "akao_newstyle"
+console_type: "psx"
+instrument_file: "chocobo_dungeon2_instruments.yaml"  # See label_instruments.py
+octave_file: "chocobo_dungeon2_octaves.yaml"  # See tools/akao_octaves.py
+split_by_lowest_key: true  # The driver (800973B0) looks only at the lower limits of the regions of a key split instrument
+forte_level: 84  # Level written as f in scores: the median over the songs of the loudest voice's usual level
+
+# Source: a folder with the PSF rip by CaitSith2, one file per song. The numbers in front of the titles are the rip's. Tracks 01 and 43 are
+# streamed, and 90-94 aren't on the soundtrack. The driver is version 3.1, as in FF8
+
+# Tables in memory
+duration_table:
+  address: 0x800B7188
+  size: 11
+  type: "ushort"
+
+opcode_table:
+  address: 0x800B7108
+  size: 96
+  type: "byte"
+
+fe_opcode_table:
+  address: 0x800B7168
+  size: 128
+  type: "byte"
+
+# Opcode definitions: those of FF8, apart from FE1C-FE1E. The handlers of all commands that songs use do the same (gme-55b.4)
+opcodes:
+  # FE-prefixed subcodes (0xFE00-0xFE1F)
+  0xFE00: {semantic: "tempo", params: 2}
+  0xFE01: {semantic: "tempo_fade", params: 3}
+  0xFE02: {semantic: "reverb_volume", params: 2}
+  0xFE03: {semantic: "reverb_volume_fade", params: 3}
+  0xFE04: {semantic: "percussion_mode_on", params: 0}
+  0xFE05: {semantic: "unknown", params: 0}
+  0xFE06: {semantic: "goto", params: 2}
+  0xFE07: {semantic: "conditional_branch", params: 3}
+  0xFE08: {semantic: "loop_branch", params: 3}
+  0xFE09: {semantic: "loop_break", params: 3}
+  0xFE0A: {semantic: "unknown", params: 1}
+  0xFE0B: {semantic: "unknown", params: 4}
+  0xFE0C: {semantic: "unknown", params: 2}
+  0xFE0D: {semantic: "unknown", params: 0}
+  0xFE0E: {semantic: "unknown", params: 1}  # Not a call as in the later games
+  0xFE0F: {semantic: "unknown", params: 2}  # Not a return as in the later games
+  0xFE10: {semantic: "set_next_avail_pv", params: 1}
+  0xFE11: {semantic: "clear_next_avail_pv", params: 0}
+  0xFE12: {semantic: "unknown", params: 2}
+  0xFE13: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xFE14: {semantic: "split_patch_change", params: 1}
+  0xFE15: {semantic: "time_signature", params: 2}
+  0xFE16: {semantic: "measure_number", params: 2}
+  0xFE17: {semantic: "unknown", params: 1}
+  0xFE18: {semantic: "unknown", params: 2}
+  0xFE19: {semantic: "unknown", params: 3}
+  0xFE1A: {semantic: "early_release_off", params: 0}
+  0xFE1B: {semantic: "early_release_on", params: 0}
+  0xFE1C: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xFE1D: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xFE1E: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xFE1F: {semantic: "halt", params: 0}  # Unused; ends the track
+
+  # Single-byte opcodes 0xA0-0xFF
+  # Notes (0x00-0x9F, 0xF0-0xFD) handled separately
+  0xA0: {semantic: "halt", params: 0}
+  0xA1: {semantic: "patch_change", params: 1}
+  0xA2: {semantic: "utility_duration", params: 1}
+  0xA3: {semantic: "track_volume", params: 1}
+  0xA4: {semantic: "pitch_slide", params: 2}
+  0xA5: {semantic: "set_octave", params: 1}
+  0xA6: {semantic: "inc_octave", params: 0}
+  0xA7: {semantic: "dec_octave", params: 0}
+  0xA8: {semantic: "expression", params: 1}
+  0xA9: {semantic: "expression_fade", params: 2}
+  0xAA: {semantic: "pan", params: 1}
+  0xAB: {semantic: "pan_fade", params: 2}
+  0xAC: {semantic: "unknown", params: 1}
+  0xAD: {semantic: "set_attack", params: 1}
+  0xAE: {semantic: "set_decay", params: 1}
+  0xAF: {semantic: "set_sustain_level", params: 1}
+  0xB0: {semantic: "set_decay_and_sustain", params: 2}
+  0xB1: {semantic: "set_sustain_rate", params: 1}
+  0xB2: {semantic: "set_release", params: 1}
+  0xB3: {semantic: "reset_adsr", params: 0}
+  0xB4: {semantic: "unknown", params: 3}
+  0xB5: {semantic: "unknown", params: 1}
+  0xB6: {semantic: "vibrato_off", params: 0}
+  0xB7: {semantic: "set_attack_mode", params: 1}
+  0xB8: {semantic: "unknown", params: 3}
+  0xB9: {semantic: "unknown", params: 1}
+  0xBA: {semantic: "tremolo_off", params: 0}
+  0xBB: {semantic: "set_sustain_rate_mode", params: 1}
+  0xBC: {semantic: "unknown", params: 2}
+  0xBD: {semantic: "unknown", params: 1}
+  0xBE: {semantic: "pingpong_off", params: 0}
+  0xBF: {semantic: "set_release_mode", params: 1}
+  0xC0: {semantic: "transpose_set", params: 1}
+  0xC1: {semantic: "transpose_change", params: 1}
+  0xC2: {semantic: "reverb_on", params: 0}
+  0xC3: {semantic: "reverb_off", params: 0}
+  0xC4: {semantic: "noise_on", params: 0}
+  0xC5: {semantic: "noise_off", params: 0}
+  0xC6: {semantic: "fm_on", params: 0}
+  0xC7: {semantic: "fm_off", params: 0}
+  0xC8: {semantic: "loop_start", params: 0}
+  0xC9: {semantic: "loop_end", params: 1}
+  0xCA: {semantic: "loop_always", params: 0}
+  0xCB: {semantic: "slur_off", params: 0}  # Turns effects off; the look-ahead ends the slur
+  0xCC: {semantic: "slur_on", params: 0}
+  0xCD: {semantic: "slur_off", params: 0}
+  0xCE: {semantic: "unknown", params: 1}
+  0xCF: {semantic: "unknown", params: 1}
+  0xD0: {semantic: "unknown", params: 0}
+  0xD1: {semantic: "slur_off", params: 0}  # Handler does nothing; the look-ahead ends the slur
+  0xD2: {semantic: "unknown", params: 1}
+  0xD3: {semantic: "unknown", params: 1}
+  0xD4: {semantic: "vibrato_active", params: 0}
+  0xD5: {semantic: "vibrato_inactive", params: 0}
+  0xD6: {semantic: "tremolo_active", params: 0}
+  0xD7: {semantic: "tremolo_inactive", params: 0}
+  0xD8: {semantic: "pitch_bend", params: 1}
+  0xD9: {semantic: "pitch_bend_add", params: 1}
+  0xDA: {semantic: "portamento_on", params: 1}
+  0xDB: {semantic: "slur_off", params: 0}  # Portamento off; the look-ahead ends the slur
+  0xDC: {semantic: "fixed_duration", params: 1}
+  0xDD: {semantic: "unknown", params: 2}
+  0xDE: {semantic: "unknown", params: 2}
+  0xDF: {semantic: "unknown", params: 2}
+  0xE0: {semantic: "unknown", params: 0}
+  0xE1: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xE2: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xE3: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xE4: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xE5: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xE6: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xE7: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xE8: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xE9: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xEA: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xEB: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xEC: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xED: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xEE: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xEF: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xF0: {semantic: "unknown", params: 0}
+  0xF1: {semantic: "unknown", params: 0}
+  0xF2: {semantic: "unknown", params: 0}
+  0xF3: {semantic: "unknown", params: 0}
+  0xF4: {semantic: "unknown", params: 0}
+  0xF5: {semantic: "unknown", params: 0}
+  0xF6: {semantic: "unknown", params: 0}
+  0xF7: {semantic: "unknown", params: 0}
+  0xF8: {semantic: "unknown", params: 0}
+  0xF9: {semantic: "unknown", params: 0}
+  0xFA: {semantic: "unknown", params: 0}
+  0xFB: {semantic: "unknown", params: 0}
+  0xFC: {semantic: "unknown", params: 0}
+  0xFD: {semantic: "unknown", params: 0}
+  0xFE: {semantic: "fe_prefix", params: 0}  # FE prefix marker
+  0xFF: {semantic: "halt", params: 0}
+
+# Default state values
+default_tempo: 255
+default_octave: 4
+default_velocity: 127  # Expression at the start of a voice
+tempo_factor: 13107200000
+
+# MIDI rendering configuration
+midi_render:
+  # Strategy: "velocity" (default) or "expression"
+  # - velocity: Use note-on velocity for dynamics (traditional approach)
+  # - expression: Use CC11 (Expression) + constant velocity (matches PSX FF7 engine)
+  strategy: "velocity"
+
+  # For "expression" strategy: What velocity to use for all notes
+  constant_velocity: 100
+
+  # Apply volume_multiplier IR events to output
+  apply_multiplier: true
+
+  # Apply master_volume IR events to output
+  apply_master_volume: true
+
+  # Global velocity scaling (to reduce clipping or adjust overall loudness)
+  # velocity_scale: 0.85
+
+# Songs
+songs:
+  - id: 0x0C
+    title: "02 Dungeon Discovered"
+    file_path: "02 - Dungeon Discovered.psf"
+    offset: 0x800C0000
+    length: 0x16F0
+
+  - id: 0x0D
+    title: "31 Theme of Love"
+    file_path: "31 - Theme of Love.psf"
+    offset: 0x800C0000
+    length: 0xD10
+
+  - id: 0x0E
+    title: "23 Theme of Love (Piano Solo)"  # Rosa's Theme - FF4
+    file_path: "23 - Theme of Love (Piano Solo).psf"
+    offset: 0x800C0000
+    length: 0x738
+
+  - id: 0x0F
+    title: "04 Shiroma's Theme"
+    file_path: "04 - Shiroma's Theme.psf"
+    offset: 0x800C0000
+    length: 0x860
+
+  - id: 0x10
+    title: "14 Cid's Theme"
+    file_path: "14 - Cid's Theme.psf"
+    offset: 0x800C0000
+    length: 0x1148
+
+  - id: 0x11
+    title: "29 Time of Sorrow"
+    file_path: "29 - Time of Sorrow.psf"
+    offset: 0x800C0000
+    length: 0x7F0
+
+  - id: 0x12
+    title: "33 Village 3"
+    file_path: "33 - Monster Village (Version 3).psf"
+    offset: 0x800C0000
+    length: 0xEF0
+
+  - id: 0x13
+    title: "26 Village 2"
+    file_path: "26 - Monster Village (Version 2).psf"
+    offset: 0x800C0000
+    length: 0xC00
+
+  - id: 0x14
+    title: "11 Village 1"
+    file_path: "11 - Monster Village (Version 1).psf"
+    offset: 0x800C0000
+    length: 0xF48
+
+  - id: 0x15
+    title: "40 Meeting Shiroma Again"
+    file_path: "40 - Meeting Shiroma Again.psf"
+    offset: 0x800C0000
+    length: 0xA50
+
+  - id: 0x16
+    title: "41 The Journey Continues"
+    file_path: "41 - The Journey Continues.psf"
+    offset: 0x800C0000
+    length: 0x5A0
+
+  - id: 0x17
+    title: "42 Staff Roll"
+    file_path: "42 - Staff Roll.psf"
+    offset: 0x800C0000
+    length: 0x1DD0
+
+  - id: 0x33
+    title: "30 Glasgos"
+    file_path: "30 - Glassgoth.psf"
+    offset: 0x800C0000
+    length: 0x3960
+
+  - id: 0x34
+    title: "08 Skull Hammer"
+    file_path: "08 - Skull Hammer.psf"
+    offset: 0x800C0000
+    length: 0x2498
+
+  - id: 0x35
+    title: "24 Ultros"
+    file_path: "24 - Ultros.psf"
+    offset: 0x800C0000
+    length: 0x4358
+
+  - id: 0x36
+    title: "17 Imp Robo Boss"
+    file_path: "17 - Imp Robo Boss.psf"
+    offset: 0x800C0000
+    length: 0x31F0
+
+  - id: 0x37
+    title: "22 The Mysterious Corridor"
+    file_path: "22 - The Mysterious Corridor.psf"
+    offset: 0x800C0000
+    length: 0xBD0
+
+  - id: 0x38
+    title: "25 Wind of an Undiscovered Region"
+    file_path: "25 - Wind of an Undiscovered Region.psf"
+    offset: 0x800C0000
+    length: 0x850
+
+  - id: 0x39
+    title: "38 Glasgos X - Glasgos Z"
+    file_path: "38 - Glass Goth X - Glass Goth Z.psf"
+    offset: 0x800C0000
+    length: 0x42A0
+
+  - id: 0x3A
+    title: "37 The Last Prelude"
+    file_path: "37 - The Last Prelude.psf"
+    offset: 0x800C0000
+    length: 0x6E8
+
+  - id: 0x3B
+    title: "32 Strongest Impact"
+    file_path: "32 - Strongest Impact.psf"
+    offset: 0x800C0000
+    length: 0x1110
+
+  - id: 0x3C
+    title: "12 Enter Cid Tank!"
+    file_path: "12 - Enter Cid Tank!.psf"
+    offset: 0x800C0000
+    length: 0xDB8
+
+  - id: 0x3D
+    title: "39 Illusion Destruction"
+    file_path: "39 - Illusion of Destruction.psf"
+    offset: 0x800C0000
+    length: 0xDB0
+
+  - id: 0x3E
+    title: "18 Advance! Cid Mariner"
+    file_path: "18 - Advance! Cid Mariner.psf"
+    offset: 0x800C0000
+    length: 0x1A40
+
+  - id: 0x65
+    title: "05 Good Night"
+    file_path: "05 - Good Night.psf"
+    offset: 0x800C0000
+    length: 0x1B0
+
+  - id: 0x66
+    title: "06 The Fat Chocobo's Theme"
+    file_path: "06 - The Fat Chocobo's Theme.psf"
+    offset: 0x800C0000
+    length: 0x2508
+
+  - id: 0x67
+    title: "09 Whisper of Time"
+    file_path: "09 - Whisper of Time.psf"
+    offset: 0x800C0000
+    length: 0x1150
+
+  - id: 0x68
+    title: "03 Searching for Treasure"
+    file_path: "03 - Searching for Treasure.psf"
+    offset: 0x800C0000
+    length: 0x2800
+
+  - id: 0x69
+    title: "21 The Time of Trial"
+    file_path: "21 - The Time of Trial.psf"
+    offset: 0x800C0000
+    length: 0x2768
+
+  - id: 0x6A
+    title: "35 Arara"
+    file_path: "35 - Arara.psf"
+    offset: 0x800C0000
+    length: 0x2E8
+
+  - id: 0x6B
+    title: "07 I'm Not Afraid!"
+    file_path: "07 - I'm not Afraid!.psf"
+    offset: 0x800C0000
+    length: 0x1E30
+
+  - id: 0x6C
+    title: "27 Lots of Interesting Things"
+    file_path: "27 - Lots of Interesting Things.psf"
+    offset: 0x800C0000
+    length: 0x2248
+
+  - id: 0x6D
+    title: "15 Old Cid's Castle"
+    file_path: "15 - Old Cid's Castle.psf"
+    offset: 0x800C0000
+    length: 0x30E0
+
+  - id: 0x6E
+    title: "16 The Chant of Truth"
+    file_path: "16 - The Chant of Truth.psf"
+    offset: 0x800C0000
+    length: 0x1C80
+
+  - id: 0x6F
+    title: "34 Kyaa!"
+    file_path: "34 - Kyaa!.psf"
+    offset: 0x800C0000
+    length: 0xC78
+
+  - id: 0x70
+    title: "13 The Mechanical World"
+    file_path: "13 - The Mechanical World.psf"
+    offset: 0x800C0000
+    length: 0x3790
+
+  - id: 0x71
+    title: "10 Partner Moogle"
+    file_path: "10 - Partner Moogle.psf"
+    offset: 0x800C0000
+    length: 0x24A0
+
+  - id: 0x72
+    title: "20 The Phantom Dimension"
+    file_path: "20 - The Phantom Dimension.psf"
+    offset: 0x800C0000
+    length: 0x15F0
+
+  - id: 0x73
+    title: "28 Snow Field"
+    file_path: "28 - Snow Field.psf"
+    offset: 0x800C0000
+    length: 0x2980
+
+  - id: 0x74
+    title: "19 Story of the Bottom of the Sea"
+    file_path: "19 - Story of the Bottom of the Sea.psf"
+    offset: 0x800C0000
+    length: 0x1608
+
+  - id: 0x79
+    title: "36 Charge!"
+    file_path: "36 - Charge!.psf"
+    offset: 0x800C0000
+    length: 0x1AD8
+
+  - id: 0xC4
+    title: "90 Unknown 1"
+    file_path: "90 - Unknown 1.psf"
+    offset: 0x800C0000
+    length: 0x300
+
+  - id: 0xC5
+    title: "91 Unknown 2"
+    file_path: "91 - Unknown 2.psf"
+    offset: 0x800C0000
+    length: 0x290
+
+  - id: 0xC6
+    title: "92 Unknown 3"
+    file_path: "92 - Unknown 3.psf"
+    offset: 0x800C0000
+    length: 0x188
+
+  - id: 0xC7
+    title: "93 Unknown 4"
+    file_path: "93 - Unknown 4.psf"
+    offset: 0x800C0000
+    length: 0x238
+
+  - id: 0xC8
+    title: "94 Unknown 5"
+    file_path: "94 - Unknown 5.psf"
+    offset: 0x800C0000
+    length: 0x2F8

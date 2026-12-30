@@ -1,6 +1,6 @@
 # AKAO Sound Format
 
-The AKAO extractor in this folder extracts music from PlayStation games (Final Fantasy VII, VIII, IX, Chrono Cross, Vagrant Story, Chocobo Racing) and Super NES games that share a common sound driver (AKAO).
+The AKAO extractor in this folder extracts music from PlayStation games (Final Fantasy VII, VIII, IX, Chrono Cross, Vagrant Story, Chocobo Racing, Chocobo's Dungeon 2) and Super NES games that share a common sound driver (AKAO).
 
 ## Specific goals for the AKAO subproject
 - Move from perl scripts to Python to enable more collaboration with other developers
@@ -28,7 +28,7 @@ The extractor is organized into focused modules for maintainability:
 - **akao/psf.py** - PSF rips of PlayStation games: a folder of them can stand in for a disc image
 - **akao/format_base.py** - Base classes: SequenceFormat ABC, GM name tables, MIDI render strategies, shared utilities
 - **akao/format_snes.py** - SNES format handler: SNESUnified class for FF2/3/5, CT, SD3, SoM
-- **akao/format_psx.py** - PSX format handlers: AKAONewStyle for FF8/9, Chrono Cross, Vagrant Story and Chocobo Racing, AKAOFF7 for FF7 (both extend AKAOBase)
+- **akao/format_psx.py** - PSX format handlers: AKAONewStyle for FF8/9, Chrono Cross, Vagrant Story, Chocobo Racing and Chocobo's Dungeon 2, AKAOFF7 for FF7 (both extend AKAOBase)
 - **akao/ir_events.py** - Intermediate representation event definitions
 - **akao/output_generators.py** - MIDI and text output generators
 - **akao/midi_channels.py** - Which voices share a MIDI channel in songs with more than 15

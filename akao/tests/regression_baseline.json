@@ -1,4 +1,94 @@
 {
+ "chocobo_dungeon2/33": {
+  "ir": [
+   "4f9b27c688dc293f"
+  ],
+  "mid": [
+   "c0a8c1d9580d900a"
+  ],
+  "musicxml": [
+   "f8f979c74af8e2b4"
+  ],
+  "score": [
+   {
+    "accents": 0,
+    "dynamics": 24,
+    "hairpins": 0,
+    "measures": 57,
+    "notes": 2289,
+    "repeats": 1,
+    "rests": 1938,
+    "slurs": 0,
+    "ties": 548,
+    "tremolos": 22,
+    "tuplets": 673
+   }
+  ],
+  "txt": [
+   "166356416c356757"
+  ],
+  "warnings": []
+ },
+ "chocobo_dungeon2/6F": {
+  "ir": [
+   "6c28815d0c75c2eb"
+  ],
+  "mid": [
+   "34b2c8b735220bb3"
+  ],
+  "musicxml": [
+   "354f516e28f3dcae"
+  ],
+  "score": [
+   {
+    "accents": 0,
+    "dynamics": 10,
+    "hairpins": 0,
+    "measures": 18,
+    "notes": 608,
+    "repeats": 1,
+    "rests": 385,
+    "slurs": 0,
+    "ties": 26,
+    "tremolos": 0,
+    "tuplets": 150
+   }
+  ],
+  "txt": [
+   "77b80c544bfdbe0a"
+  ],
+  "warnings": []
+ },
+ "chocobo_dungeon2/79": {
+  "ir": [
+   "3bea0419ccac7d68"
+  ],
+  "mid": [
+   "1d9231d0352910ab"
+  ],
+  "musicxml": [
+   "67f23987b06cf3be"
+  ],
+  "score": [
+   {
+    "accents": 0,
+    "dynamics": 20,
+    "hairpins": 1,
+    "measures": 67,
+    "notes": 2941,
+    "repeats": 0,
+    "rests": 1670,
+    "slurs": 0,
+    "ties": 1149,
+    "tremolos": 16,
+    "tuplets": 571
+   }
+  ],
+  "txt": [
+   "81a4b88f55429e21"
+  ],
+  "warnings": []
+ },
  "chocobo_racing/0D": {
   "ir": [
    "26b8f3684db579f7"

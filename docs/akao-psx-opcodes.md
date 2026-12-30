@@ -78,8 +78,8 @@ length (`F0`-`FB`, `A2`, `DC`) is released early before it.
 
 The release counter is the length minus 2, set at FF8 `8001BC08`, FF9 `8005E55C`, CC `80053804` and Vagrant Story `8001AA38`
 (look-ahead `80019FC4`). The key is released when it reaches exactly 0, so a note or last tie of 1-2 ticks sounds until the
-next note, or until a rest, which releases the key at once (Vagrant Story `8001AB78`). `FE1A` turns the early release off;
-no song in the four games uses it. FM3.EXE, MENU.EXE and `SLUS_008.44` on a Square demo disc from 2000 contain the same code.
+next note, or until a rest, which releases the key at once (Vagrant Story `8001AB78`). `FE1A` turns the early release off
+and `FE1B` on again. Of all games here, only one song uses it: "Charge!" (`79`) in Chocobo's Dungeon 2, at the start of every voice. FM3.EXE, MENU.EXE and `SLUS_008.44` on a Square demo disc from 2000 contain the same code.
 
 Transpose does not affect notes in drum mode (`FE04`), because the note number selects a drum there.
 
@@ -118,6 +118,19 @@ Compared with FF8 instruction by instruction, in the memory of a PSF file (`gme-
   sample numbers of `A1`, `FE0A` and notes in key split and drum mode through a function (`8001B400`); Chocobo Racing uses them as they are.
 - `FE10` also stores its operand at 0x50 of the song's state; FF8 skips it.
 - `FE12` has 1 operand in the length table (FF8: no entry), but the handler (`800623AC`) reads 2 as in FF8. No song uses it.
+
+## Chocobo's Dungeon 2
+
+Compared in the same way (`gme-55b.4`). Length tables `800B7108` and `800B7168`, durations `800B7188`, handler tables `800B8018` and `800B8198`, common
+handler for unused opcodes `80099DC4`. The lengths are FF8's, except that `FE1A`-`FE1E` have no entry.
+
+- All opcodes that its 46 songs use have the meanings of FF8's. The driver keeps the parts of the envelope apart instead of in the chip's
+  format, which makes many handlers look different.
+- **Key split instruments:** the driver (`800973B0`) takes the last region that starts at or below the key and ignores the upper limits
+  (`split_by_lowest_key` in the YAML file). 70 of 51,475 notes get another sample that way, in `33` and `36`.
+- `FE10` sets a release rate that replaces the instrument's until `FE11`; in the other games it reserves a voice. No song uses either.
+- `FE1C`-`FE1E` are unused and end the track.
+- vgmtrans can't read `79`, because it doesn't know `FE1A`, or `C4`-`C8` (`gme-8lo.14`).
 
 ## Final Fantasy VII
 

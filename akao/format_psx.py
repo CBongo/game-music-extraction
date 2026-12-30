@@ -27,7 +27,7 @@ from ir_events import (
     make_patch_change, make_time_signature, make_loop_start, make_loop_end, make_loop_branch, make_loop_break, make_goto,
     make_call, make_return, make_game_jump,
     make_pitch_slide, make_portamento_off, make_portamento_on, make_vibrato_on, make_vibrato_off, make_tremolo_on, make_tremolo_off,
-    make_slur_on, make_slur_off, make_roll_on, make_roll_off, make_utility_duration, make_fixed_duration, make_transpose, make_master_volume, make_percussion_mode_on, make_percussion_mode_off, make_halt, make_unknown
+    make_slur_on, make_slur_off, make_roll_on, make_roll_off, make_early_release, make_utility_duration, make_fixed_duration, make_transpose, make_master_volume, make_percussion_mode_on, make_percussion_mode_off, make_halt, make_unknown
 )
 
 
@@ -706,6 +706,10 @@ class AKAOBase(SequenceFormat):
                 state.roll_enabled = False
                 state.i += 1
 
+            elif event.type == IREventType.EARLY_RELEASE:
+                state.gate_time = Pass2State.gate_time if event.value else 0
+                state.i += 1
+
             elif event.type == IREventType.STACCATO:
                 # Set staccato percentage for all subsequent notes
                 assert event.value is not None, "STACCATO event must have value"
@@ -814,7 +818,8 @@ class AKAONewStyle(AKAOBase):
         0x10: 'Set NextAvailPV', 0x11: 'Clear NextAvailPV',
         0x12: 'Track Vol Fade',
         0x14: 'Program Change', 0x15: 'Time Signature',
-        0x16: 'Measure #'
+        0x16: 'Measure #',
+        0x1A: 'Early Release Off', 0x1B: 'Early Release On'
     }
 
     # Default values for Pass 2 execution
@@ -936,6 +941,9 @@ class AKAONewStyle(AKAOBase):
             return header['drum_samples'].get(key)
         if split:
             regions = header['split_instruments'].get(number, [])
+            if self.config.get('split_by_lowest_key'):  # Up to the last region that starts at or below the key
+                above = next((i for i, (_, low, _) in enumerate(regions[1:]) if key < low), len(regions) - 1)
+                return regions[above][0] if regions else None
             # The driver takes the first region that reaches the key, or the last one (FF8 8001B460, CC 80053094). After
             # a higher note it searches by the lower limits (CC 800530EC), which only matters where regions overlap or have a gap
             return next((sample for sample, _, high in regions if key <= high), regions[-1][0] if regions else None)
@@ -1467,6 +1475,9 @@ class AKAONewStyle(AKAOBase):
                         ir_events.append(event)
                         if full_opcode == 0xDB:
                             ir_events.append(make_portamento_off(p_start))
+
+                    elif semantic in ("early_release_on", "early_release_off"):
+                        ir_events.append(make_early_release(p_start, semantic == "early_release_on"))
 
                     elif semantic == "percussion_mode_on":
                         # Enable percussion mode

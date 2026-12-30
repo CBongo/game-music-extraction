@@ -32,8 +32,15 @@ Paths below that are gitignored exist only on the owner's machine.
   `akao/mid/review/instruments_chocobo_racing.html` (gitignored): 26 sounds from "Mythril Mines", "F.F.VIII Circuit", "Gurugu Volcano" and "Illusion World".
   It works like the other PlayStation pages. The game shares no samples with FF8, so nothing you named there carries over.
 
-- [ ] **Add your music folder to `GME_IMAGE_PATH`** (`gme-55b.3`, asked 2026-12-30; ~1 minute.) In `.claude/settings.local.json`, add the folder that holds
-  `PSFs/` to the end of the value, after a semicolon. Without it, `akao/tests/regression.py` skips Chocobo Racing.
+- [ ] **Name the instruments of four Chocobo's Dungeon 2 songs** (`gme-55b.9`, asked 2026-12-30; any part of the page helps.) Open
+  `akao/mid/review/instruments_chocobo_dungeon2.html` (gitignored): 49 sounds from "Skull Hammer", "Lots of Interesting Things", "Village 3" and "Charge!".
+  The drums matter here: the game has them at keys of its own, so most play as the wrong drum until they have names.
+
+- [ ] **Unpack `Chocobo Mysterious Dungeon 2.rar`** (`gme-55b.4`, asked 2026-12-30; ~1 minute.) In the `PSFs` folder of your music collection, where it is. It makes the
+  folder `Chocobo's Mysterious Dungeon 2`, which the extractor reads. I worked from a temporary copy.
+
+- [ ] **Add your music folder to `GME_IMAGE_PATH`** (`gme-55b.3`, `gme-55b.4`, asked 2026-12-30; ~1 minute.) In `.claude/settings.local.json`, add the folder that holds
+  `PSFs/` to the end of the value, after a semicolon. Without it, `akao/tests/regression.py` skips Chocobo Racing and Chocobo's Dungeon 2.
 
 - [ ] **Is there a disc image of Legend of Dragoon?** (`gme-55b.7`, asked 2026-12-30.) The `lod` folder below `psx/` has files copied from the US disc in 2004, but no
   image. The work can start with those. An image of each disc would show whether songs are missing from them. Put them in the same folder.
