@@ -118,6 +118,8 @@ The AKAO extractor uses a two-pass architecture:
   makes them notes; slower slides get a line, or a scoop, fall or the like at the edge of a note. In MIDI files, `midi_slides.py`
   does the same with quick slides and writes the others as pitch bends (range 24 semitones; a wider slide is a jump). A slide that interrupts another
   goes on from the pitch of the moment (FF7 `800317A8`). Where a sliding note sounds together with another on its channel, it jumps too. Check with `tools/akao_slide_check.py`
+- **Grace notes in scores**: `find_graces()` takes up to three notes of at most a 32nd and 0.08 s that lead into a note three times as long as all of
+  them. The long note moves to the beat if the first grace note was on it. Not for drums (flams), and not in MIDI files
 - **Trills in scores**: `merge_trills()` writes six or more notes faster than sixteenths that alternate by a semitone or whole tone as a trill on the lower one
 - **Keys in scores**: estimated by `estimate_key()`; `key: "D major"` on a song in the YAML file replaces the estimate. Where two keys
   fit about equally, the tonic chord with more weight decides, unless C fits best. That choice is uncertain: on songs with a clear key it is right in 64%,

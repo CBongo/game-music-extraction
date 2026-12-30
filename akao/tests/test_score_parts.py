@@ -7,7 +7,7 @@ import xml.etree.ElementTree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from musicxml_generator import QUARTER, MusicXmlGenerator, build_measures, estimate_key, mark_dynamics, mark_staccato, restate_tempos, set_keys, tempo_unit, write_tempos  # noqa: E402
-from score_parts import SHIFT, Part, ScoreNote, Span, align_strums, arrange_parts, choose_clefs, divide, drop_echoes, mark_instruments, merge_trills, split_slides, two_voices  # noqa: E402
+from score_parts import SHIFT, Part, ScoreNote, Span, align_strums, arrange_parts, choose_clefs, divide, drop_echoes, find_graces, mark_instruments, merge_trills, split_slides, two_voices  # noqa: E402
 
 
 def note(start, end, pitch, voice=0, program=73, instrument='17', named=True):
@@ -95,6 +95,23 @@ class ScorePartsTest(unittest.TestCase):
     def test_dip_is_no_note(self):
         self.assertEqual(self.slid((0, 24, -1), (24, 24, 1)), [(0, 384, 60, 0, 1)])
         self.assertEqual(self.slid((96, 24, -1), (120, 24, 1)), [(0, 384, 60, 0, 0)])
+
+    def graced(self, *notes, bpm=120):
+        part = Part('', [note(*n) for n in notes])
+        find_graces(part, [(0, bpm)])
+        return [(n.start, n.end, n.pitch, n.graces) for n in part.notes]
+
+    def test_grace_notes(self):
+        self.assertEqual(self.graced((96, 104, 61), (104, 192, 60)), [(96, 192, 60, (61,))])  # On the beat
+        self.assertEqual(self.graced((0, 88, 64), (88, 96, 61), (96, 192, 60)), [(0, 96, 64, ()), (96, 192, 60, (61,))])  # Before it
+        self.assertEqual(self.graced((96, 102, 57), (102, 108, 59), (108, 192, 60)), [(96, 192, 60, (57, 59))])
+
+    def test_not_grace_notes(self):
+        for notes, bpm in ((((0, 8, 60), (8, 96, 60)), 120),  # Struck again
+                           (((0, 12, 61), (12, 96, 60)), 60),  # Slow enough to count
+                           (((0, 12, 61), (12, 36, 60)), 120),
+                           ([(i * 12, i * 12 + 12, 60 + i) for i in range(4)] + [(48, 192, 64)], 120)):  # A run
+            self.assertFalse(any(n[3] for n in self.graced(*notes, bpm=bpm)))
 
     def test_trills(self):
         def written(pitches, ticks=12):

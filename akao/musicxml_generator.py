@@ -18,7 +18,7 @@ from typing import Callable, Dict, List, NamedTuple, Optional, Set, Tuple
 
 from format_base import GM_DRUMS, GM_INSTRUMENTS, instrument_name, merge_tempos
 from output_generators import time_signatures
-from score_parts import QUARTER, SHIFT, Mark, Part, ScoreNote, Span, arrange_parts, choose_clefs, link_slides, mark_echo, mark_instruments, mark_ringing, mark_strums, merge_trills, split_slides, two_voices
+from score_parts import QUARTER, SHIFT, Mark, Part, ScoreNote, Span, arrange_parts, choose_clefs, find_graces, link_slides, mark_echo, mark_instruments, mark_ringing, mark_strums, merge_trills, split_slides, two_voices
 
 # Plain note values in ticks, and the same values inside a 3:2 tuplet
 TYPES = {384: 'whole', 192: 'half', 96: 'quarter', 48: 'eighth', 24: '16th', 12: '32nd', 6: '64th', 3: '128th'}
@@ -282,6 +282,7 @@ def quantize(part: Part, measures: List[Measure]) -> int:
                          slide=next((span.slide for span in spans if span.slide), 0),
                          approach=next((span.approach for span in spans if span.approach), 0),
                          change=merge_changes(spans),
+                         graces=[sorted(set(chord)) for chord in zip(*(span.graces for span in spans if span.graces))],
                          instrument=(spans[0].program, spans[0].instrument, spans[0].named))
         dropped += len(spans) - len(note.pitches)
         notes.append(note)
@@ -977,6 +978,10 @@ class MusicXmlGenerator:
         if self.patch_based_tracks:
             # After the search for the repeat, so that both loops can't be shared out differently
             parts = arrange_parts(parts, [measure.start for measure in measures])
+        for part in parts:
+            for staff in part.staves:
+                if not staff.percussion:
+                    find_graces(staff, tempos)
         dropped = sum(quantize(staff, measures) for part in parts for staff in part.staves)
         parts = [part for part in parts if any(staff.voices for staff in part.staves)]
         staves = [staff for part in parts for staff in part.staves]
@@ -1303,6 +1308,16 @@ class MusicXmlGenerator:
         if mark.time > position:
             ET.SubElement(direction, 'offset').text = str(mark.time - position)
 
+    @staticmethod
+    def _write_pitch(note_elem: ET.Element, pitch: int, key: Tuple[int, bool]):
+        """Write a pitch as the player sees it."""
+        step, alter, octave = spell(pitch, *key)
+        pitch_elem = ET.SubElement(note_elem, 'pitch')
+        ET.SubElement(pitch_elem, 'step').text = step
+        if alter:
+            ET.SubElement(pitch_elem, 'alter').text = str(alter)
+        ET.SubElement(pitch_elem, 'octave').text = str(octave)
+
     def _write_voice(self, elem: ET.Element, part_id: str, part: Part, measure: Measure,
                      spans: List[Tuple[int, int, Optional[ScoreNote]]], voice: str, spelling: Callable, marks: List[Mark],
                      staff: Optional[int]):
@@ -1327,6 +1342,20 @@ class MusicXmlGenerator:
         for i, (pos, ticks, triplet, note) in enumerate(pieces):
             while marks and (marks[0].time < pos + ticks or i == len(pieces) - 1):
                 self._write_mark(elem, marks.pop(0), pos)
+            grace_slur = str(int(voice) + 8)  # Apart from the slur of the voice
+            for grace_idx, grace in enumerate(note.graces if note and pos == note.start else []):
+                for chord_idx, pitch in enumerate(grace):
+                    note_elem = ET.SubElement(elem, 'note')
+                    ET.SubElement(note_elem, 'grace', {'slash': 'yes'} if len(note.graces) == 1 else {})
+                    if chord_idx:
+                        ET.SubElement(note_elem, 'chord')
+                    self._write_pitch(note_elem, pitch - part.transposition[0], spelling(note.start))
+                    ET.SubElement(note_elem, 'voice').text = voice
+                    ET.SubElement(note_elem, 'type').text = 'eighth' if len(note.graces) == 1 else '16th'
+                    if staff:
+                        ET.SubElement(note_elem, 'staff').text = str(staff)
+                    if not grace_idx and not chord_idx:
+                        ET.SubElement(ET.SubElement(note_elem, 'notations'), 'slur', type='start', number=grace_slur)
             for chord_idx, pitch in enumerate(note.pitches if note else [None]):
                 note_elem = ET.SubElement(elem, 'note')
                 if chord_idx:
@@ -1340,12 +1369,7 @@ class MusicXmlGenerator:
                     ET.SubElement(unpitched, 'display-step').text = step
                     ET.SubElement(unpitched, 'display-octave').text = str(octave)
                 else:
-                    step, alter, octave = spell(pitch - part.transposition[0], *spelling(note.start))
-                    pitch_elem = ET.SubElement(note_elem, 'pitch')
-                    ET.SubElement(pitch_elem, 'step').text = step
-                    if alter:
-                        ET.SubElement(pitch_elem, 'alter').text = str(alter)
-                    ET.SubElement(pitch_elem, 'octave').text = str(octave)
+                    self._write_pitch(note_elem, pitch - part.transposition[0], spelling(note.start))
                 ET.SubElement(note_elem, 'duration').text = str(ticks)
 
                 ties = []
@@ -1397,7 +1421,8 @@ class MusicXmlGenerator:
                         articulations.append('doit' if note.slide > 0 else 'falloff')
                 trill = note.trill if note and not chord_idx else 0
                 strum = note.strum if note and pos == note.start else ''
-                if ties or tuplet or slur or lines or articulations or strum or trill:
+                after_grace = note and note.graces and pos == note.start and not chord_idx
+                if ties or tuplet or slur or after_grace or lines or articulations or strum or trill:
                     notations = ET.SubElement(note_elem, 'notations')
                     for tie in ties:
                         ET.SubElement(notations, 'tied', type=tie)
@@ -1405,6 +1430,8 @@ class MusicXmlGenerator:
                         ET.SubElement(notations, 'tuplet', type=kind)
                     if slur:
                         ET.SubElement(notations, 'slur', type=slur, number=voice)
+                    if after_grace:
+                        ET.SubElement(notations, 'slur', type='stop', number=grace_slur)
                     for kind in lines:
                         ET.SubElement(notations, 'slide', {'line-type': 'solid', 'number': voice, 'type': kind})
                     if trill:

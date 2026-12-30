@@ -62,6 +62,9 @@ def check_score(path: Path) -> dict:
             totals = {}
             tuplet_sum = 0
             for note in measure.findall('note'):
+                if note.find('grace') is not None:
+                    counts['graces'] = counts.get('graces', 0) + 1
+                    continue
                 duration, voice = int(note.findtext('duration')), note.findtext('voice')
                 if duration <= 0:
                     raise ValueError(f"{where}: duration {duration}")

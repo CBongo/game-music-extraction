@@ -51,6 +51,10 @@ SAME_RHYTHM = 0.6  # Guitar lines have one rhythm if this part of the shorter on
 QUICK_SLIDE = 24  # Ticks. Slides that take no longer are a change of note
 HEARD_SLIDE = 12  # Shorter ones into a note are part of its attack, and not written
 SHORTEST = 12  # Ticks. What a slide leaves of a note is not a note of its own if it is shorter
+GRACE_TICKS = 12  # Longest grace note: a 32nd,
+GRACE_SECONDS = 0.08  # or shorter in slow songs
+GRACE_RATIO = 3  # The note after them lasts this many times as long as all of them
+MOST_GRACES = 3
 TRILL_NOTES = 6  # Fewer notes that alternate are written as they are
 TRILL_TICKS = 16  # And so are longer ones: from sixteenths on it is a figure
 TRANSPOSITIONS: Dict[int, Tuple[int, int]] = {
@@ -94,6 +98,7 @@ class Span(NamedTuple):
     change: Optional[Tuple[int, int]] = None  # When the level begins and stops changing, if known
     slide: int = 0  # Semitones by which the pitch slides up to the end, slowly enough to be written
     approach: int = 0  # Semitones by which the pitch slides into the note
+    graces: Tuple[int, ...] = ()  # Pitches of the grace notes before it
 
 
 def split_slides(span: Span, slides: List[Tuple[int, int, int]]) -> List[Span]:
@@ -144,6 +149,48 @@ def split_slides(span: Span, slides: List[Tuple[int, int, int]]) -> List[Span]:
     return [piece._replace(levels=(level(piece.start), level(piece.end)), change=None) for piece in pieces]
 
 
+def find_graces(part: 'Part', tempos: List[Tuple[int, float]]) -> None:
+    """Turn up to three very short notes that lead into a long one into its grace notes.
+
+    The long note is written on the beat, or the roundest fraction of it, that it or the first grace note starts on. In the
+    second case it starts earlier than played, in the first one the note before the grace notes lasts longer.
+    """
+    lines: Dict[int, List[Span]] = defaultdict(list)
+    for span in sorted(part.notes, key=lambda span: span.start):
+        lines[span.voice if part.ring else 0].append(span)
+    times = [time for time, _ in tempos]
+
+    def is_short(span: Span) -> bool:
+        bpm = tempos[max(0, bisect_right(times, span.start) - 1)][1] if tempos else 120
+        return span.end - span.start <= min(GRACE_TICKS, GRACE_SECONDS * bpm / 60 * QUARTER)
+
+    def roundness(time: int) -> int:
+        return next((step for step in (96, 48, 24, 32, 12, 16) if time % step == 0), 0)
+
+    part.notes = []
+    for line in lines.values():
+        result: List[Span] = []
+        first = 0
+        while first < len(line):
+            last = first  # The long note
+            while last + 1 < len(line) and is_short(line[last]) and abs(line[last + 1].start - line[last].end) <= 1:
+                last += 1
+            run, main = line[first:last], line[last]
+            if (run and len(run) <= MOST_GRACES and main.end - main.start >= GRACE_RATIO * (main.start - run[0].start)
+                    and all(a.pitch != b.pitch for a, b in zip(run, line[first + 1:last + 1]))
+                    and (last + 1 == len(line) or line[last + 1].start >= main.end - 1)
+                    and (not result or result[-1].end <= run[0].start + 1)):
+                if roundness(run[0].start) >= roundness(main.start):
+                    main = main._replace(start=run[0].start)
+                elif result and result[-1].end >= run[0].start - 1:
+                    result[-1] = result[-1]._replace(end=main.start)
+                result.append(main._replace(graces=tuple(span.pitch for span in run)))
+            else:
+                result.extend([*run, main])
+            first = last + 1
+        part.notes += result
+
+
 def merge_trills(voice: List['ScoreNote']) -> List['ScoreNote']:
     """Write fast alternation between neighbouring notes as a trill on the lower one."""
     merged: List[ScoreNote] = []
@@ -154,7 +201,7 @@ def merge_trills(voice: List['ScoreNote']) -> List['ScoreNote']:
                 len(note.pitches) == 1 and note.end - note.start <= TRILL_TICKS and not note.slide for note in voice[last - 1:last + 1]) \
                 and 1 <= abs(voice[last].pitches[0] - voice[last - 1].pitches[0]) <= 2 \
                 and (last < first + 2 or voice[last].pitches == voice[last - 2].pitches) \
-                and voice[last].instrument == voice[first].instrument:
+                and voice[last].instrument == voice[first].instrument and not voice[last].graces:
             last += 1
         if last - first < TRILL_NOTES:
             merged.append(voice[first])
@@ -198,6 +245,7 @@ class ScoreNote:
     slur: str = ''  # 'start' or 'stop' if a written slur begins or ends here
     slide: int = 0  # As in Span
     approach: int = 0  # As in Span
+    graces: List[List[int]] = field(default_factory=list)  # Pitches of the grace notes (or chords) before it
     trill: int = 0  # Semitones up to the other note, if it is a trill
     line_from: bool = False  # A slide line from the note before ends here
     line_to: bool = False  # And one to the next note begins here

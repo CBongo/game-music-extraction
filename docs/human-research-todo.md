@@ -28,6 +28,10 @@ Paths below that are gitignored exist only on the owner's machine.
 
 ## 1. Listen and look
 
+- [ ] **Are these grace notes, or should they be written out?** (`gme-9rr.65`, asked 2026-12-30; ~3 minutes.) Five PDFs of single parts are in
+  `akao/xml/review/2026-12-30-grace/` (gitignored): "Harvest November", "Oh I'm a Flamelet", "The Landing", "Ogre" and Pac-Man's Intermission.
+  Notes count as grace notes up to 0.08 seconds. Is that about right, or too many or too few?
+
 - [ ] **Do the slides and trills read well?** (`gme-9rr.60`, asked 2026-12-30; ~5 minutes.) Seven PDFs of single parts are in `akao/xml/review/2026-12-30-slides/` (gitignored).
   - Slides: the bass of "Secret of the Forest", the oboe of "Schala's Theme" (a dip of a semitone at the start of a note, written as a scoop).
   - "You Can Hear the Cry of the Planet" (FF7) has an arpeggio D A D Bb G A that was missing before. Do you hear it in the game?
