@@ -91,12 +91,19 @@ def align(voices: list, intro: int, beats: int, beat_type: int) -> tuple[int, li
     return intro + shift, [(0, *metre)]
 
 
-def write(generator: MusicXmlGenerator, forte: float, options: dict, metre: str, song: tuple[str, list, int, int], path: Path) -> None:
-    """Write a score of (title, voices, intro, loop) to path, with the settings of the song. metre is used if they have none."""
+def write(generator: MusicXmlGenerator, forte: float, options: dict, metres: list, song: tuple[str, list, int, int], path: Path) -> None:
+    """Write a score of (title, voices, intro, loop) to path, with the settings of the song.
+
+    metres are (time, beats, beat type), used if the settings have none. Without either, the score is in 4/4.
+    """
     title, voices, intro, loop = song
-    beats, beat_type = map(int, options.get("time_signature", metre).split("/"))
-    signatures = [(0, beats, beat_type)]
-    if "barline" in options:
+    if "time_signature" in options:
+        metres = [(0, *map(int, options["time_signature"].split("/")))]
+    signatures = metres or [(0, 4, 4)]
+    _, beats, beat_type = signatures[0]
+    if len(signatures) > 1:  # The composer's own bars
+        pass
+    elif "barline" in options:
         bar = QUARTER * 4 * beats // beat_type
         shift = -round(options["barline"] * QUARTER) % bar
         intro += shift
@@ -132,7 +139,7 @@ def main() -> None:
             continue
         options = game.get("songs", {}).get(name, {})
         song, voices, intro, loop = read_song(path, options.get("ticks", game.get("ticks")))
-        write(generator, game["forte_level"], options, "4/4", (song["title"], voices, intro, loop), output / f"{path.stem}.musicxml")
+        write(generator, game["forte_level"], options, [], (song["title"], voices, intro, loop), output / f"{path.stem}.musicxml")
         count += 1
     print(f"{count} scores in {output}")
 

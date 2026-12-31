@@ -1,0 +1,3 @@
+# Settings for tools/midi_scores.py; nes/scores.yaml describes them. The metres are in the songs
+ffx:
+  forte_level: 98  # Median over the songs of the loudest voice's usual level

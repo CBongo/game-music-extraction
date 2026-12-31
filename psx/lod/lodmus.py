@@ -21,12 +21,12 @@ import yaml
 REPO = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(REPO / 'tools'), str(REPO / 'akao')]
 from format_base import GM_INSTRUMENTS, NOTE_NAMES, linear_to_midi  # noqa: E402
+from midi_writer import DRUMS, assign_channels, meta, tempo as tempo_message, write_midi_file  # noqa: E402
 
 ARCHIVE = 'DRGN0.BIN'
 HEADER = 0x110  # Before the events of a sequence
 GRID = 30  # Ticks: a 64th note. Loops and the lead-in are rounded to it
 DRUM_RANGE = 12  # Semitones. A drum kit has only samples with one key, or with fewer than this and no bend
-DRUMS = 9  # MIDI channel
 CONTROLLERS = {1: 'Vibrato Depth', 2: 'Vibrato Speed', 6: 'Data Entry', 7: 'Volume', 10: 'Pan', 98: 'NRPN Low', 99: 'NRPN High'}
 
 
@@ -310,41 +310,19 @@ def write_midi(path: Path, data: bytes, events: List[Event], patches: Dict[int, 
     def at(time: int) -> int:
         return max(0, time - lead)
 
-    def packed(value: int) -> bytes:
-        out = bytes([value & 0x7F])
-        while value := value >> 7:
-            out = bytes([value & 0x7F | 0x80]) + out
-        return out
-
-    def track(items: List[Tuple[int, int, bytes]]) -> bytes:
-        body, now = b'', 0
-        for time, _, message in sorted(items):
-            body, now = body + packed(time - now) + message, time
-        body += b'\0\xff\x2f\0'
-        return b'MTrk' + struct.pack('>I', len(body)) + body
-
-    def meta(kind: int, content: bytes) -> bytes:
-        return bytes([0xFF, kind]) + packed(len(content)) + content
-
     tempos = {0: tempo}
     for event in events:
         if event.status == 0xFF and event.key == 0x51:
             tempos[at(event.time)] = event.value
     conductor = [(0, 0, meta(3, settings['title'].encode('cp1252', 'replace')))]
-    conductor += [(time, 1, meta(0x51, round(6e7 / bpm).to_bytes(3, 'big'))) for time, bpm in tempos.items()]
+    conductor += [(time, 1, tempo_message(bpm)) for time, bpm in tempos.items()]
     if loop:
         start = round(at(loop[0]) / GRID) * GRID
         length = round((loop[1] - loop[0]) / GRID) * GRID
         conductor += [(start, 2, meta(6, b'loopStart')), (start + length, 2, meta(6, b'loopEnd'))]
-    tracks = [track(conductor)]
+    tracks = [conductor]
 
-    melodic = sorted({note.channel for note in notes if not patches[note.program].is_kit})
-    # Channel 10 is for drums, so the 16th channel goes to a second port
-    places = [(0, i) for i in range(16) if i != DRUMS] + [(1, 0)]
-    order = [c for c in melodic if c != DRUMS] + [c for c in melodic if c == DRUMS]
-    taken = {channel: (0, channel) for channel in order if channel != DRUMS}
-    for channel in order:
-        taken.setdefault(channel, next(place for place in places if place not in taken.values()))
+    taken = assign_channels({note.channel for note in notes if not patches[note.program].is_kit})
     for channel, program in sorted({(note.channel, note.program) for note in notes}):
         kit = patches[program].is_kit
         gm = None if kit else next((settings['instruments'][layer.hash] for layer in patches[program].layers
@@ -361,8 +339,8 @@ def write_midi(path: Path, data: bytes, events: List[Event], patches: Dict[int, 
             if (note.channel, note.program) == (channel, program):
                 start, end = at(note.start), max(at(note.start) + 1, at(note.end))
                 items += [(start, late + 1, bytes([0x90 | out, note.key, note.velocity])), (end, -1, bytes([0x80 | out, note.key, 0]))]
-        tracks.append(track(items))
-    path.write_bytes(b'MThd' + struct.pack('>IHHH', 6, 1, len(tracks), division) + b''.join(tracks))
+        tracks.append(items)
+    write_midi_file(path, division, tracks)
     return silent
 
 

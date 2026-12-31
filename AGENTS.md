@@ -7,6 +7,7 @@ edit the rules here. Some folders have their own guide; read it before working t
 - `instrument_analysis/CLAUDE.md`: General MIDI matching and pitch analysis
 - `arcade/gradius3/CLAUDE.md`: the Gradius III arcade tools
 - `psx/lod/FORMAT.md`: the music format of The Legend of Dragoon
+- `ps2/ffx/FORMAT.md`: the music format of Final Fantasy X
 - `tools/README.md`: scripts for checking drivers and comparing with vgmtrans
 
 ## Purpose
@@ -120,7 +121,7 @@ There is no build step. From the repository root:
 ```bash
 python -m unittest discover -s instrument_analysis/tests -p 'test_*.py'   # about 45 seconds
 python akao/tests/regression.py                                           # about 30 seconds
-python -m unittest akao/tests/test_score_parts.py akao/tests/test_chords.py akao/tests/test_midi_channels.py akao/tests/test_part_scores.py akao/tests/test_midi_slides.py akao/tests/test_psf.py psx/lod/test_lodmus.py   # about a second
+python -m unittest akao/tests/test_score_parts.py akao/tests/test_chords.py akao/tests/test_midi_channels.py akao/tests/test_part_scores.py akao/tests/test_midi_slides.py akao/tests/test_psf.py psx/lod/test_lodmus.py ps2/ffx/test_ffxmus.py   # about a second
 ruff check .
 ```
 

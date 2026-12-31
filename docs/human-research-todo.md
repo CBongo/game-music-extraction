@@ -47,16 +47,10 @@ Paths below that are gitignored exist only on the owner's machine.
 - [ ] **Add the Front Mission 3 disc images** (`gme-55b.10`, offered 2026-12-30.) Put them in a folder `fm3` below `psx/`, next to the other games. The rip has no samples
   for part of "Vs. In Unit" and "Silence", and a disc would show whether songs are missing from it.
 
-- [ ] **Add your music folder to `GME_IMAGE_PATH`** (`gme-55b.3`, `gme-55b.4`, asked 2026-12-30; ~1 minute.) In `.claude/settings.local.json`, add the folder that holds
-  `PSFs/` to the end of the value, after a semicolon. Without it, `akao/tests/regression.py` skips Chocobo Racing, both Chocobo's Dungeon games and Front Mission 3.
-
 - [ ] **Name the instruments of The Legend of Dragoon** (`gme-55b.12`, asked 2026-12-30; any part of the page helps.) Open `akao/mid/review/instruments_legend_of_dragoon.html`
   (gitignored): 37 sounds from "Last Battle 1", "Dart's Theme", "Sorrow", "Boss Battle 3" and "Long, Long Ago", which play 48% of the melodic notes without a name (13% have one now, from the game's patch numbers). Each has one note, a
   passage alone and the same with the band, and five folded suggestions by an audio model: listen first. Save in the same folder.
   - The sounds are played from the game's samples and envelopes by our own code, without reverb and vibrato. If something sounds plainly wrong, say so.
-
-- [ ] **Move a Legend of Dragoon disc image to a lasting place** (`gme-55b.7`, asked 2026-12-30.) You said they are on `D:` only for now. Disc 1 is enough, because the file with the
-  music is the same on all four. The `lod` folder below `psx/`, next to the other games, would do.
 
 - [ ] **What is this FF5 instrument?** (`gme-9rr.69`, asked 2026-12-30; ~2 minutes.) Open `akao/mid/review/instruments_ff5.html` (gitignored). It has one sound, sample `13`,
   and saves `ff5_labels.json`. We call it an electric bass, but in "Harvest" it holds a high drone under the tune. A bagpipe or hurdy-gurdy?
@@ -364,6 +358,8 @@ Tell an agent when that happens, or when a maintainer comments.
 
 | question | answer | bead |
 |---|---|---|
+| May the music folder go into `GME_IMAGE_PATH`? | 2026-12-31: yes, added. `akao/tests/regression.py` now runs all 52 songs. | `gme-55b.3`, `gme-55b.4` |
+| Where is the lasting place of the Legend of Dragoon discs? | 2026-12-31: found in `psx/lod` on the drive with the FF7 disc. `lodmus.py` gives the same files from there. | `gme-55b.7` |
 | Are the PSF rips of both Chocobo's Dungeon games and Front Mission 3 unpacked? | 2026-12-31: yes, in the music folder, the same as the temporary copies. Final Fantasy X (PS2) is unpacked too. | `gme-55b.4` to `gme-55b.6` |
 | Is there a disc image of Legend of Dragoon? | 2026-12-30: all four discs, on `D:` for the moment. Only disc 1 is needed: `DRGN0.BIN` is the same on all. | `gme-55b.7` |
 | Where does ACS "Endless Fantasy" change key? | 2026-12-30: it is a fugue. The owner's transcription has the answer (English horn, bar 4) in C minor (as it sounds, checked with the C64 driver: its English horn part is in G minor, `gme-9rr.63`) and goes back to F minor where the subject returns in the bass (bassoon, bar 10). Leaving all of it in F minor, as the detector does, can be argued for too, so nothing was changed. | `gme-9rr.57` |

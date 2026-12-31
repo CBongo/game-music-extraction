@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write scores (MusicXML) from the MIDI files of the NES extractors (gme-9rr.55) and psx/lod (gme-55b.7).
+"""Write scores (MusicXML) from the MIDI files of the NES extractors (gme-9rr.55), psx/lod (gme-55b.7) and ps2/ffx (gme-55b.15).
 
 One staff per voice of the sound chip or track of the file, and one for the drums. The files have full note lengths, levels, tempo and drums, and the markers
 loopStart and loopEnd where the game repeats the song. Metres and keys are in the scores.yaml next to the folder, such as nes/scores.yaml; a metre in the MIDI file counts too.
@@ -9,6 +9,7 @@ Usage: python tools/midi_scores.py FOLDER [SONG ...] [--output FOLDER]
   OUTPUT is FOLDER/xml if not given.
 """
 import argparse
+from bisect import bisect_right
 from collections import defaultdict
 from pathlib import Path
 import sys
@@ -21,19 +22,23 @@ from vgmtrans_compare import midi_events  # noqa: E402
 
 LEAD = 80  # GM program of the voices without one: a square wave
 FULL = 127  # Volume of a channel that has none
+SHORT = QUARTER // 16  # Shorter notes are plucks that ring on after they are let go. They are written as 16ths, or up to the next note
 
 
-def read_midi(path: Path) -> tuple[list, int, int, str | None]:
-    """Voices with events in ticks of the score writer, intro, loop (0 if none), and the metre if the file has one.
+def read_midi(path: Path) -> tuple[list, int, int, list[tuple[int, int, int]]]:
+    """Voices with events in ticks of the score writer, intro, loop (0 if none), and the metres of the file as (time, beats, beat type).
 
-    The voices have the loop twice, as in AKAO songs.
+    The voices and metres have the loop twice, as in AKAO songs.
     """
     division = int.from_bytes(path.read_bytes()[12:14], "big")
 
     def scaled(tick: float) -> int:
         return round(tick * QUARTER / division)
 
-    names, programs, volumes, markers, metre, tempos, texts = {}, {}, {}, {}, None, {}, []
+    def level(track: int) -> float:
+        return volumes.get(track, FULL) * expressions.get(track, FULL) / FULL
+
+    names, programs, volumes, expressions, markers, metres, tempos, texts = {}, {}, {}, {}, {}, {}, {}, []
     sounding, notes, end = defaultdict(list), [], 0
     for track, time, status, data in midi_events(path):
         kind = status >> 4
@@ -46,16 +51,18 @@ def read_midi(path: Path) -> tuple[list, int, int, str | None]:
         elif status == 0xFF and data[0] == 0x51:
             tempos[time] = 6e7 / int.from_bytes(data[2:5], "big")
         elif status == 0xFF and data[0] == 0x58:
-            metre = f"{data[2]}/{1 << data[3]}"
+            metres[time] = (data[2], 1 << data[3])
         elif kind == 12:
             programs[track] = data[0]
         elif kind == 11 and data[0] == 7:
             volumes[track] = data[1]
+        elif kind == 11 and data[0] == 11:
+            expressions[track] = data[1]
         elif kind == 9 and data[1]:
-            sounding[track, status & 15, data[0]].append((time, data[1], volumes.get(track, FULL), programs.get(track, LEAD)))
+            sounding[track, status & 15, data[0]].append((time, data[1], level(track), programs.get(track, LEAD)))
         elif kind in (8, 9) and sounding[track, status & 15, data[0]]:
             start, velocity, volume, program = sounding[track, status & 15, data[0]].pop(0)
-            levels = tuple(max(1, round(velocity * v / FULL)) for v in (volume, volumes.get(track, FULL)))
+            levels = tuple(max(1, round(velocity * v / FULL)) for v in (volume, level(track)))
             notes.append((track, status & 15, start, time, data[0], levels, program))
             end = max(end, time)
 
@@ -69,10 +76,16 @@ def read_midi(path: Path) -> tuple[list, int, int, str | None]:
         if len(tempos) > 1 and opening:
             tempos[stop] = opening[0]
         tempos.update(again)
-    voices = {}
+        metres = repeat_metres(metres, first, stop, division)
+    voices, starts = {}, defaultdict(list)
+    for track, _, start, *_ in sorted(notes):
+        starts[track].append(scaled(start))
     for track, channel, start, finish, key, levels, program in sorted(notes, key=lambda n: (n[0], n[2], n[4])):
         voice = voices.setdefault(track, {"voice_num": len(voices), "name": names.get(track), "events": []})
         duration = scaled(finish) - scaled(start)
+        if duration < SHORT:
+            following = starts[track][bisect_right(starts[track], scaled(start)):][:1]
+            duration = max(duration, min([QUARTER // 4] + [time - scaled(start) for time in following]))
         voice["events"].append({"type": "note", "time": scaled(start), "duration": duration, "written_duration": duration, "note": key,
                                 "velocity": levels[0], "levels": levels, "slurred": False, "percussion": channel == 9,
                                 "program": None if channel == 9 else program, "instrument": names.get(track, ""),
@@ -80,7 +93,39 @@ def read_midi(path: Path) -> tuple[list, int, int, str | None]:
     voices = list(voices.values())
     if voices:
         voices[0]["events"] += [{"type": "tempo", "time": scaled(time), "tempo": bpm} for time, bpm in sorted(tempos.items())] + texts
-    return (voices, scaled(first), scaled(stop) - scaled(first), metre) if stop is not None else (voices, 0, 0, metre)
+    signatures = [(scaled(time), *metre) for time, metre in sorted(metres.items())]
+    return (voices, scaled(first), scaled(stop) - scaled(first), signatures) if stop is not None else (voices, 0, 0, signatures)
+
+
+def repeat_metres(metres: dict, first: int, stop: int, division: int) -> dict:
+    """Add the metres of the second pass of the loop. Bars of other lengths fill the gaps if the loop starts or ends inside a bar."""
+    changes = sorted((time, metre) for time, metre in metres.items() if time < stop)
+    if not changes or changes[0][0] > first:
+        return metres
+
+    def bar(metre: tuple) -> int:
+        return 4 * division * metre[0] // metre[1]
+
+    def odd_bar(length: int) -> tuple:
+        unit = next(u for u in (4, 8, 16, 32, 64) if not length % (4 * division // u) or u == 64)
+        return round(length * unit / (4 * division)), unit
+
+    repeated = dict(changes)
+    start, metre = changes[-1]
+    rest = (stop - start) % bar(metre)
+    if rest:
+        if rest < division and stop - rest - bar(metre) >= start:  # A very short bar joins the one before
+            rest += bar(metre)
+        repeated[stop - rest] = odd_bar(rest)
+    start, metre = [change for change in changes if change[0] <= first][-1]
+    lead = -(first - start) % bar(metre)
+    if len(changes) == 1 and not rest and not lead:
+        return metres
+    if lead:
+        repeated[stop] = odd_bar(lead)
+    repeated[stop + lead] = metre
+    repeated.update({time + stop - first: metre for time, metre in changes if time > first})
+    return repeated
 
 
 def main() -> None:
@@ -102,9 +147,9 @@ def main() -> None:
         if args.songs and name not in args.songs:
             continue
         options = game.get("songs", {}).get(name, {})
-        voices, intro, loop, metre = read_midi(path)
+        voices, intro, loop, metres = read_midi(path)
         if voices:
-            write(generator, game["forte_level"], options, metre or "4/4", (path.stem, voices, intro, loop), output / f"{path.stem}.musicxml")
+            write(generator, game["forte_level"], options, metres, (path.stem, voices, intro, loop), output / f"{path.stem}.musicxml")
             count += 1
     print(f"{count} scores in {output}")
 
