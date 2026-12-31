@@ -49,6 +49,11 @@ Paths below that are gitignored exist only on the owner's machine.
 - [ ] **Add your music folder to `GME_IMAGE_PATH`** (`gme-55b.3`, `gme-55b.4`, asked 2026-12-30; ~1 minute.) In `.claude/settings.local.json`, add the folder that holds
   `PSFs/` to the end of the value, after a semicolon. Without it, `akao/tests/regression.py` skips Chocobo Racing, Chocobo's Dungeon 2 and Front Mission 3.
 
+- [ ] **Name the instruments of The Legend of Dragoon** (`gme-55b.12`, asked 2026-12-30; any part of the page helps.) Open `akao/mid/review/instruments_legend_of_dragoon.html`
+  (gitignored): 43 sounds from "Last Battle 1", "Dart's Theme", "Sorrow", "Banquet Music" and "Boss Battle 3", which play 37% of the melodic notes in the game. Each has one note, a
+  passage alone and the same with the band, and five folded suggestions by an audio model: listen first. Save in the same folder.
+  - The sounds are played from the game's samples and envelopes by our own code, without reverb and vibrato. If something sounds plainly wrong, say so.
+
 - [ ] **Move a Legend of Dragoon disc image to a lasting place** (`gme-55b.7`, asked 2026-12-30.) You said they are on `D:` only for now. Disc 1 is enough, because the file with the
   music is the same on all four. The `lod` folder below `psx/`, next to the other games, would do.
 

@@ -151,5 +151,5 @@ octaves:
   'fb723521': -1
   'fd94f704': -1
 
-# General MIDI programs (0-127) by the hash of a patch's first sample. None named yet
+# General MIDI programs (0-127) by the hash of any sample of a patch. None named yet; tools/lod_instrument_page.py makes a page for it
 instruments: {}

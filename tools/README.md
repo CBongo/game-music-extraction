@@ -48,4 +48,5 @@ Useful scripts that live elsewhere:
 |---|---|
 | Did an extractor change alter any sample song, or break a score? | `akao/tests/regression.py` |
 | What do the unnamed instruments of a PSX song sound like, and which songs teach the most (a page for naming them)? | `psx_instrument_page.py`, then `akao/label_instruments.py` |
+| The same for The Legend of Dragoon, from its samples without vgmtrans? | `lod_instrument_page.py` |
 | Merge interleaved arcade ROM pairs | `arcade/gradius3/zippermerge.py` |

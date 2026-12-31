@@ -48,6 +48,7 @@ class Layer(NamedTuple):
     level: int
     pan: int
     bend: int  # Semitones
+    envelope: Tuple[int, int]  # ADSR registers of the sound chip
     data: bytes
 
     @property
@@ -148,13 +149,13 @@ def read_bank(head: bytes, samples: bytes) -> Dict[int, Patch]:
         following = min([other for other in offsets if offset < other < 0xFFFF] + [end])
         layers = []
         for pos in range(base + offset + 8, base + following - 15, 16):
-            low, high, root, tune, start, level_, pan_, bend = struct.unpack_from('<3BbH5x3B', head, pos)
+            low, high, root, tune, start, attack, release, level_, pan_, bend = struct.unpack_from('<3Bb3Hx3B', head, pos)
             stop = start = start * 8
             while stop + 16 <= len(samples):
                 stop += 16
                 if samples[stop - 15] & 1:  # End flag
                     break
-            layers.append(Layer(low, high, root, tune, start, level_, pan_, bend, samples[start:stop]))
+            layers.append(Layer(low, high, root, tune, start, level_, pan_, bend, (attack, release), samples[start:stop]))
         patches[program] = Patch(bool(count & 0x80), level, pan, layers[:(count & 0x7F) + 1])
     return patches
 
@@ -188,6 +189,13 @@ def read_events(data: bytes) -> List[Event]:
             if not data[pos - 1] & 0x80:
                 break
         time += delta
+
+
+def load_song(archive: List[bytes], song: Dict) -> Tuple[List[Event], bytes, Dict[int, Patch]]:
+    """Read the events, sequence block and patches of a song in songs.yaml."""
+    files = unpack(archive[song['entry']], 1)
+    data = files[find_block(files, b'SSsq')]
+    return read_events(data), data, load_bank(archive, song.get('bank', song['entry']))
 
 
 def find_loop(events: List[Event]) -> Optional[Tuple[int, int]]:
@@ -339,12 +347,12 @@ def write_midi(path: Path, data: bytes, events: List[Event], patches: Dict[int, 
     for channel, program in sorted({(note.channel, note.program) for note in notes}):
         kit = patches[program].is_kit
         port, out = (0, DRUMS) if kit else taken[channel]
-        sample = patches[program].layers[0].hash
+        gm = next((settings['instruments'][layer.hash] for layer in patches[program].layers if layer.hash in settings['instruments']), 0)
         name = f'{"Drums" if kit else "Instrument"} {program:02X} (channel {channel + 1})'
         items = [(0, 0, meta(3, name.encode())), (0, 1, meta(0x21, bytes([port])))]
         if not kit:
             first = at(min(time for time, _, _ in controls[channel, program]))
-            items.append((first, 2, bytes([0xC0 | out, settings['instruments'].get(sample, 0)])))
+            items.append((first, 2, bytes([0xC0 | out, gm])))
             items += [(at(time), 3 + i, bytes([kind << 4 | out, *values])) for i, (time, kind, values) in enumerate(controls[channel, program])]
         late = len(items) + 3
         for note in notes:
@@ -423,21 +431,15 @@ def main() -> None:
     config = yaml.safe_load(Path(__file__).with_name('songs.yaml').read_text(encoding='utf-8'))
     settings = {'octaves': config.get('octaves') or {}, 'instruments': config.get('instruments') or {}}
     archive = unpack(read_archive(args.image), 2048)
-
-    def load(song: Dict) -> Tuple[List[Event], bytes, Dict[int, Patch]]:
-        files = unpack(archive[song['entry']], 1)
-        data = files[find_block(files, b'SSsq')]
-        return read_events(data), data, load_bank(archive, song.get('bank', song['entry']))
-
     songs = {name: song for name, song in config['songs'].items() if not args.songs or name in args.songs}
     if args.octaves:
-        for name, move in measure_octaves([load(song) for song in songs.values()]).items():
+        for name, move in measure_octaves([load_song(archive, song) for song in songs.values()]).items():
             print(f'  {name!r}: {move}')
         return
     for folder in ('mid', 'txt'):
         Path(folder).mkdir(exist_ok=True)
     for name, song in songs.items():
-        events, data, patches = load(song)
+        events, data, patches = load_song(archive, song)
         stem = f'{name}-' + ''.join('_' if c in '<>:"/\\|?*' else c for c in song['title'])
         silent = write_midi(Path('mid', stem + '.mid'), data, events, patches, {**settings, 'title': song['title']})
         write_text(Path('txt', stem + '.txt'), f'{name} {song["title"]}', data, events, patches, settings)
