@@ -42,6 +42,14 @@ UNUSUAL_CLEF = 0.3  # Treble clef for the left hand in a bar, or bass clef for t
 BOTH_HANDS = 0.3
 TORN = 0.15  # Per ringing note that goes on in the other hand, and per chord divided between them
 CHANGED_HAND = 0.5  # Per line, or once if all lines change together
+# Costs of giving single notes to a hand, see keyboard_hands()
+HANDS = 52.0, 72.0  # Usual middle of the left and the right hand
+HAND_MOVES = 0.05  # Per semitone
+WIDTH = 0.03  # Per semitone between the lowest and highest note of a hand
+OUT_OF_REACH = 0.3  # Per semitone, of a chord that is too wide, or of crossed hands
+SECOND_RHYTHM = 0.8  # New notes while the hand holds others
+FAR_SIDE = 0.02  # Per semitone more than an octave above the left hand's usual place, or below the right one's
+WAYS = 60  # Followed at the same time
 # Ledger lines x quarter notes that a new clef must save: in general, after a bar of rest, or for a first clef that isn't the usual one
 CLEF_CHANGE, CLEF_AFTER_REST, FIRST_CLEF = 12, 8, 8
 RINGING_NOTES = 3  # As many cut notes within a whole note get the direction
@@ -395,7 +403,9 @@ def arrange_parts(parts: List[Part], bars: List[int]) -> List[Part]:
         lines = divide(align_strums(spans) if ring else spans)
         if ring:
             lines = [[note._replace(voice=idx) for note in line] for idx, line in enumerate(lines)]
-        if two_staves and len(lines) > 1:
+        if two_staves and chordal_voices(spans):
+            players = [keyboard_hands(align_strums(spans))]
+        elif two_staves and len(lines) > 1:
             players = [keyboard_staves(lines, bars)]
         else:
             players = [Part('', line) for line in (join_guitars(lines) if program in GUITARS else lines)]
@@ -544,8 +554,7 @@ def divide(spans: List[Span]) -> List[List[Span]]:
 
     lines: List[List[Span]] = [[] for _ in range(count)]
     last_of_voice = {note.voice: note.start for note in notes}
-    starts = Counter((note.start, note.voice) for note in notes)
-    chordal = {voice for (_, voice), count in starts.items() if count > 1}
+    chordal = chordal_voices(notes)
     seat: Dict[int, int] = {}  # Voice -> the line that played it last
     for _, chord in groupby(notes, lambda note: note.start):
         # Voices that keep their player come first
@@ -564,6 +573,56 @@ def divide(spans: List[Span]) -> List[List[Span]]:
             if note.voice not in chordal:
                 seat[note.voice] = idx
     return sorted(lines, key=lambda line: -median(note.pitch for note in line))
+
+
+def chordal_voices(spans: List[Span]) -> Set[int]:
+    """Voices that start several notes at once. The sound channels of a game never do, but a track of a MIDI-like format can."""
+    return {voice for (_, voice), count in Counter((span.start, span.voice) for span in spans).items() if count > 1}
+
+
+def keyboard_hands(spans: List[Span]) -> Part:
+    """Share the notes of a voice that plays chords between the hands, note by note.
+
+    At each time the lowest new notes go to the left hand. How many is decided over the whole song, so that the hands move little,
+    reach their notes, and don't cross.
+    """
+    # Ways to play the song so far: cost, middle of the last notes of the left and the right hand, their sounding notes, and the left hand's notes
+    ways: List[Tuple[float, Tuple[float, float], Tuple[List[Span], List[Span]], Optional[tuple]]] = [(0.0, HANDS, ([], []), None)]
+    chords = [list(group) for _, group in groupby(sorted(spans, key=lambda s: (s.start, s.pitch)), key=lambda s: s.start)]
+    for chord in chords:
+        following = []
+        for cost, places, sounding, path in ways:
+            held = [[span for span in hand if span.end > chord[0].start + SHIFT] for hand in sounding]
+            for count in range(len(chord) + 1):
+                new = chord[:count], chord[count:]
+                total, middles = cost, list(places)
+                for hand in (0, 1):
+                    if not new[hand]:
+                        continue
+                    middles[hand] = mean(span.pitch for span in new[hand])
+                    pitches = [span.pitch for span in (*new[hand], *held[hand])]
+                    width = max(pitches) - min(pitches)
+                    total += HAND_MOVES * abs(middles[hand] - places[hand]) + WIDTH * width + OUT_OF_REACH * max(0, width - HAND_SPAN)
+                    total += SECOND_RHYTHM * bool(held[hand]) + FAR_SIDE * max(0, (middles[hand] - HANDS[hand]) * (1 - 2 * hand) - HAND_SPAN)
+                lower, upper = ([span.pitch for span in (*new[hand], *held[hand])] for hand in (0, 1))
+                if lower and upper:
+                    total += OUT_OF_REACH * max(0, max(lower) - min(upper))
+                following.append((total, (middles[0], middles[1]), (held[0] + new[0], held[1] + new[1]), (path, count)))
+        ways = sorted(following, key=lambda way: way[0])[:WAYS]
+
+    counts, path = [], ways[0][3]
+    while path:
+        path, count = path
+        counts.append(count)
+    staves = []
+    for hand in (1, 0):
+        notes = [span for chord, count in zip(chords, reversed(counts)) for span in (chord[count:] if hand else chord[:count])]
+        staves.append(Part('', sorted(note._replace(voice=idx) for idx, line in enumerate(divide(notes)) for note in line)))
+    upper, lower = staves
+    if not upper.notes or not lower.notes:
+        return upper if upper.notes else lower
+    upper.lower = lower
+    return upper
 
 
 def keyboard_staves(lines: List[List[Span]], bars: List[int]) -> Part:

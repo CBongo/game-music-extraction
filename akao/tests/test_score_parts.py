@@ -30,6 +30,15 @@ class ScorePartsTest(unittest.TestCase):
             for line in lines:
                 self.assertTrue(all(a.end <= b.start for a, b in zip(line, line[1:])))
 
+    def test_hands_of_a_voice_with_chords(self):
+        # An arpeggio in eighths up to the middle of the keyboard and back, below a held chord and two more, twice
+        arpeggio, melody = (52, 59, 64, 66, 64, 59), ((0, 144, (67, 76)), (144, 48, (71,)), (192, 48, (74, 76)), (240, 48, (73, 78)))
+        left = [note(bar + 48 * i, bar + 48 * i + 48, pitch, program=0) for bar in (0, 288) for i, pitch in enumerate(arpeggio)]
+        right = [note(bar + start, bar + start + length, pitch, program=0) for bar in (0, 288) for start, length, chord in melody for pitch in chord]
+        part, = arrange_parts([Part('', left + right)], [0, 288])
+        self.assertEqual([sorted((n.start, n.pitch) for n in staff.notes) for staff in part.staves],
+                         [sorted((n.start, n.pitch) for n in hand) for hand in (right, left)])
+
     def test_tiny_notes_of_a_chord(self):
         rng = random.Random(2)
         for _ in range(200):
