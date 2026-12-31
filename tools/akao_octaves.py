@@ -16,7 +16,6 @@ the instrument a bass or a melodic tom (akao/GAME_instruments.yaml).
 
 import argparse
 import contextlib
-import hashlib
 import io
 import math
 import struct
@@ -31,7 +30,7 @@ from typing import Dict, List, Optional, Tuple
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'akao'))
 from extractor import SequenceExtractor
 from format_base import SongMetadata
-from label_instruments import decode_adpcm, find_sample, read_sample_sets, used_samples
+from label_instruments import decode_adpcm, find_sample, parse_note_table_set, read_sample_sets, used_samples
 
 PERIOD = 64  # Steps per cycle of the written note, after resampling
 WINDOW = 4096
@@ -43,27 +42,13 @@ LOW_INSTRUMENTS = {*range(32, 40), 117}  # General MIDI basses and melodic tom
 
 
 def read_ff7_samples(extractor: SequenceExtractor) -> Dict[int, Dict[int, Dict]]:
-    """Read FF7's samples in the form of read_sample_sets(): INSTR as set 0, and INSTR2, from instrument 53, as set 1.
-
-    An instrument has 64 bytes: start, loop, ADSR and the pitch registers of the 12 notes from key 72 (8003145C).
-    """
+    """Read FF7's samples in the form of read_sample_sets(): INSTR as set 0, and INSTR2, from instrument 53, as set 1."""
     sets: Dict[int, Dict[int, Dict]] = {}
     for number, (name, first) in enumerate((('INSTR', 0), ('INSTR2', 53))):
         table = extractor._read_file_from_iso(f'/SOUND/{name}.DAT')
         block = extractor._read_file_from_iso(f'/SOUND/{name}.ALL')
         address, size = struct.unpack_from('<2I', block)
-        samples = sets[number] = {}
-        for i in range(len(table) // 64):
-            start, loop, pitch = struct.unpack_from('<II8xI', table, i * 64)
-            if not address <= start < address + size:
-                continue
-            begin = end = 16 + start - address
-            while end + 16 <= len(block):
-                end += 16
-                if block[end - 15] & 1:  # End flag
-                    break
-            samples[first + i] = {'data': block[begin:end], 'loop': loop - start, 'unity': 72, 'tune': pitch / 0x1000,
-                                  'hash': hashlib.md5(block[begin:end] + struct.pack('<I', pitch)).hexdigest()}
+        sets[number] = parse_note_table_set(table, block[16:16 + size], address, first)
     return sets
 
 

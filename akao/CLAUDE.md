@@ -1,6 +1,6 @@
 # AKAO Sound Format
 
-The AKAO extractor in this folder extracts music from PlayStation games (Final Fantasy VII, VIII, IX, Chrono Cross, Vagrant Story, Chocobo Racing, Chocobo's Dungeon 2, Front Mission 3) and Super NES games that share a common sound driver (AKAO).
+The AKAO extractor in this folder extracts music from PlayStation games (Final Fantasy VII, VIII, IX, Chrono Cross, Vagrant Story, Chocobo Racing, Chocobo's Mysterious Dungeon and its sequel Chocobo's Dungeon 2, Front Mission 3) and Super NES games that share a common sound driver (AKAO).
 
 ## Specific goals for the AKAO subproject
 - Move from perl scripts to Python to enable more collaboration with other developers
@@ -28,7 +28,7 @@ The extractor is organized into focused modules for maintainability:
 - **akao/psf.py** - PSF rips of PlayStation games: a folder of them can stand in for a disc image
 - **akao/format_base.py** - Base classes: SequenceFormat ABC, GM name tables, MIDI render strategies, shared utilities
 - **akao/format_snes.py** - SNES format handler: SNESUnified class for FF2/3/5, CT, SD3, SoM
-- **akao/format_psx.py** - PSX format handlers: AKAONewStyle for FF8/9, Chrono Cross, Vagrant Story, Chocobo Racing, Chocobo's Dungeon 2 and Front Mission 3, AKAOFF7 for FF7 (both extend AKAOBase)
+- **akao/format_psx.py** - PSX format handlers: AKAONewStyle for FF8/9, Chrono Cross, Vagrant Story, Chocobo Racing, Chocobo's Dungeon 2 and Front Mission 3, AKAOFF7 for FF7 (both extend AKAOBase), AKAODungeon for Chocobo's Mysterious Dungeon (extends AKAOFF7)
 - **akao/ir_events.py** - Intermediate representation event definitions
 - **akao/output_generators.py** - MIDI and text output generators
 - **akao/midi_channels.py** - Which voices share a MIDI channel in songs with more than 15
@@ -70,6 +70,7 @@ A PSF file is the console's memory with the driver and one song. The source can 
   sound effects have the number of the set of song `1C`
 - In Front Mission 3 all songs name set 0, but each has its own. `sample_set_per_song: true` in the YAML file numbers them `0x100` + the song's
   number, also in the instrument and octave files
+- Songs of Chocobo's Mysterious Dungeon are packed in memory, so `length` is the packed length
 - A rip can be trimmed to the bytes that each song needs. Where a table or function has zeros, merge the memory of all files
 - Check that the driver in a rip is the game's own. Some rips play the data with another game's driver, and only a tag says so
 

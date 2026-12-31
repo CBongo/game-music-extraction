@@ -233,17 +233,17 @@ def build_snes(args: argparse.Namespace) -> None:
 
 def build_psx(args: argparse.Namespace) -> None:
     from extractor import SequenceExtractor
-    from label_instruments import decode_adpcm, find_sample, play_songs, read_sample_blocks, read_sample_sets
+    from label_instruments import decode_adpcm, find_sample, play_songs, read_sample_sets
     labels = json.loads(args.labels.read_text(encoding="utf-8"))
     labels = {key: value if isinstance(value, int) else value["gm"] for key, value in labels.items()}
     with contextlib.redirect_stdout(io.StringIO()):
         extractor = SequenceExtractor(args.config, str(args.image))
         songs = play_songs([extractor])
-    sets, registers = read_sample_sets(args.image), {}
-    for number, (first, count, data) in read_sample_blocks(args.image).items():
-        for i in range(count):
-            if first + i in sets[number]:
-                registers.setdefault(sets[number][first + i]["hash"], struct.unpack_from("<HH", data, 0x40 + 16 * i + 12))
+    sets = read_sample_sets(args.image)
+    registers = {}
+    for samples in sets.values():
+        for sample in samples.values():
+            registers.setdefault(sample["hash"], sample["adsr"])
     # An instrument is the group of samples that one patch plays; its most used sample stands for it
     groups = defaultdict(Counter)
     for _, header, used in songs:

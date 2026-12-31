@@ -828,7 +828,7 @@ class Pass2State:
     sample: str = '00'  # Number of the sample last selected (SNES)
     named: bool = False  # Whether it has a GM instrument yet (SNES)
     percussion_mode: bool = False  # PSX drum kit mode: the note number selects a drum
-    drums: Optional[List[Tuple[float, int]]] = None  # Expression and pan of each drum, if the kit sets them (FF7)
+    drums: Optional[List[Tuple[float, int, int, int]]] = None  # Expression, pan, sample and key of each drum, if the kit sets them (FF7)
     transpose_octaves: int = 0  # From the patch map
     transpose_semitones: float = 0.0  # From the sequence
 

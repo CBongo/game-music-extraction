@@ -30,6 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'akao'))
 from extractor import SequenceExtractor
 from format_base import SongMetadata
 from label_instruments import COMMON_SETS, read_sample_blocks
+from psf import make_psf
 
 PADDING = bytes(0x60)  # vgmtrans rejects a sequence that ends right at the end of the file
 
@@ -55,7 +56,8 @@ def main() -> None:
     def export(song: SongMetadata) -> str:
         name = re.sub(r'[<>:"/\\|?*]', '_', f'{song.id:02X} {song.title}')
         folder = args.out / name
-        files = export_song(sequences[song.id], extractor.format_handler.parse_header(sequences[song.id])['sample_set'], blocks, args.shell, folder)
+        files = export_song(sequences[song.id], extractor.format_handler.parse_header(sequences[song.id], song.id)['sample_set'], blocks, args.shell, folder,
+                            game_title(extractor.config))
         if not files:
             return f'FAILED  {name}'
         if args.render:
@@ -67,12 +69,22 @@ def main() -> None:
             print(line)
 
 
-def export_song(sequence: bytes, sample_set: int, blocks: Dict[int, Tuple[int, int, bytes]], shell: str, folder: Path) -> Optional[Tuple[Path, Path]]:
-    """Write a song's MIDI and SF2 files. Returns their paths, or None if vgmtrans fails."""
+def game_title(config: Dict) -> str:
+    """The title for export_song(), or nothing if vgmtrans recognizes the version without it."""
+    return config['game'] if config['format'] == 'akao_dungeon' else ''
+
+
+def export_song(sequence: bytes, sample_set: int, blocks: Dict[int, Tuple[int, int, bytes]], shell: str, folder: Path,
+                game: str = '') -> Optional[Tuple[Path, Path]]:
+    """Write a song's MIDI and SF2 files. Returns their paths, or None if vgmtrans fails.
+
+    AKAO versions before 3 need the title of the game.
+    """
     folder.mkdir(parents=True, exist_ok=True)
-    source = folder / 'song.akao'
+    source = folder / ('song.psf' if game else 'song.akao')
     numbers = [n for n in sorted(blocks) if n < COMMON_SETS and n != sample_set] + [sample_set] * (sample_set in blocks)
-    source.write_bytes(b''.join(blocks[n][2] for n in numbers) + sequence + PADDING)
+    memory = b''.join(blocks[n][2] for n in numbers) + sequence + PADDING
+    source.write_bytes(make_psf(memory, 0x80010000, game) if game else memory)
     # The shell splits commands at spaces, so run it in the folder. It needs LF line ends
     subprocess.run([shell, source.name], cwd=folder, input=b'collection export 0 .\nexit\n', capture_output=True, timeout=120)
     midi, sf2 = (next(folder.glob(pattern), None) for pattern in ('*.mid', '*.sf2'))

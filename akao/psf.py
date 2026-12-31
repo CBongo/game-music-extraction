@@ -35,6 +35,12 @@ def read_psf(path: Path) -> Tuple[bytes, Dict[str, str]]:
     return program, tags
 
 
+def make_psf(memory: bytes, address: int, game: str) -> bytes:
+    """Make a file from data in memory. vgmtrans tells AKAO versions before 3 apart by the title of the game in it."""
+    program = zlib.compress(bytes(0x18) + struct.pack('<2I', address, len(memory)) + bytes(EXE_HEADER - 0x20) + memory)
+    return b'PSF\x01' + struct.pack('<3I', 0, len(program), zlib.crc32(program)) + program + f'[TAG]game={game}\n'.encode()
+
+
 def _load(path: Path, memory: bytearray, depth: int = 0) -> None:
     """Load a file into memory: the main library first, then the file itself, then the other libraries."""
     if depth > MOST_LIBRARIES:

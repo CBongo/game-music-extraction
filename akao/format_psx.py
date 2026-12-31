@@ -167,6 +167,7 @@ class AKAOBase(SequenceFormat):
     default_velocity = 100
     default_tempo = 120
     DRUM_OCTAVE: Optional[int] = None  # Octave given to drum notes when the driver ignores the octave
+    START_VOLUME = 1.0  # Track volume before the first A3
     PATCH_ENDS_DRUMS = True  # A patch change turns drum mode off (FF8 8001CAEC, FF9 8005F3E8, CC 80054610)
     DOUBLE_CHORUS = 127  # CC 93 for a voice with a detuned double, which is as loud as the voice itself
 
@@ -320,7 +321,10 @@ class AKAOBase(SequenceFormat):
         Returns:
             GM program, or a negative GM drum key. None if nobody has named the sample yet
         """
-        return -max(1, key) if state.percussion_mode else None
+        gm = self.gm_instruments.get(header['sample_set'], {}).get(self._find_sample(header, state, key))
+        if state.percussion_mode and (gm is None or gm >= 0):
+            return -max(1, key)  # FF8 and FF9 drum keys mostly follow GM
+        return gm
 
     def _octaves_above_key(self, header: Dict, state: Pass2State, key: int) -> int:
         """Octaves by which a melodic note sounds above the game's key (below if negative)."""
@@ -343,6 +347,14 @@ class AKAOBase(SequenceFormat):
     def _find_sample(self, header: Dict, state: Pass2State, key: int) -> Optional[int]:
         """Find the sample that plays a note, numbered within the song's sample set."""
         raise NotImplementedError
+
+    @staticmethod
+    def _read_instruments(config: Dict) -> Dict[int, Dict[int, int]]:
+        """Read sample set -> sample -> GM program, or negative GM drum key."""
+        if 'instrument_file' not in config:
+            return {}
+        with open(Path(__file__).with_name(config['instrument_file']), encoding='utf-8') as f:
+            return yaml.safe_load(f)
 
     @staticmethod
     def _read_octaves(config: Dict) -> Dict[int, Dict[int, int]]:
@@ -389,6 +401,7 @@ class AKAOBase(SequenceFormat):
             # Playback state from defaults
             octave=self.default_octave,
             tempo=self.default_tempo,
+            master_volume=self.START_VOLUME,
 
             # References
             current_voice_num=start_voice_num,
@@ -491,7 +504,7 @@ class AKAOBase(SequenceFormat):
                     key = (state.octave if self.DRUM_OCTAVE is None else self.DRUM_OCTAVE) * 12 + note_num
                     if state.drums:
                         # The voice keeps these levels until something else sets them (FF7 800312DC)
-                        expression.value, pan.value = state.drums[note_num]
+                        expression.value, pan.value = state.drums[note_num][:2]
                         set_pan(pan.value, state.total_time)
                 else:
                     key = state.octave * 12 + note_num + state.transpose_notes
@@ -880,12 +893,7 @@ class AKAONewStyle(AKAOBase):
         tempo_resolution = config.get('tempo_resolution', 65536)
         self.tempo_factor = timer_period_us * timer_count * tempo_resolution
 
-        # Sample set -> sample -> GM program, or negative GM drum key
-        self.gm_instruments: Dict[int, Dict[int, int]] = {}
-        if 'instrument_file' in config:
-            with open(Path(__file__).with_name(config['instrument_file']), encoding='utf-8') as f:
-                self.gm_instruments = yaml.safe_load(f)
-
+        self.gm_instruments = self._read_instruments(config)
         self.sample_octaves = self._read_octaves(config)
 
         # Build opcode dispatch table from config
@@ -927,13 +935,6 @@ class AKAONewStyle(AKAOBase):
                     info['params'] = length - 1
 
         return dispatch
-
-    def _gm_instrument(self, header: Dict, state: Pass2State, key: int) -> Optional[int]:
-        """Find the General MIDI instrument for a note (see AKAOBase)."""
-        gm = self.gm_instruments.get(header['sample_set'], {}).get(self._find_sample(header, state, key))
-        if state.percussion_mode and (gm is None or gm >= 0):
-            return -max(1, key)  # FF8 and FF9 drum keys mostly follow GM
-        return gm
 
     def _find_sample(self, header: Dict, state: Pass2State, key: int) -> Optional[int]:
         """Find the sample that plays a note (see AKAOBase)."""
@@ -1514,6 +1515,7 @@ class AKAOFF7(AKAOBase):
     # Drum kits have 12 entries, one per note name. This octave only puts them in the GM drum range.
     DRUM_OCTAVE = 3
     PATCH_ENDS_DRUMS = False  # Each drum note loads its own sample (800310CC)
+    SPLIT_PATCH: Optional[int] = None  # Opcode that changes to a key split instrument
 
     HALTS = {0xA0, *range(0xE0, 0xE8), 0xFA, 0xFB, 0xFC, 0xFF}  # All but A0 are unused opcodes, which end the track
 
@@ -1563,6 +1565,7 @@ class AKAOFF7(AKAOBase):
         self.default_tempo = config.get('default_tempo', 255)
         self.default_octave = config.get('default_octave', 4)
         self.default_velocity = config.get('default_velocity', 100)
+        self.gm_instruments = self._read_instruments(config)
         self.sample_octaves = self._read_octaves(config)
 
         # Tempo calculation
@@ -1650,7 +1653,9 @@ class AKAOFF7(AKAOBase):
 
     def _find_sample(self, header: Dict, state: Pass2State, key: int) -> Optional[int]:
         """Find the sample that plays a note (see AKAOBase)."""
-        return None if state.percussion_mode else state.instrument[1]
+        if state.percussion_mode:
+            return state.drums[key % 12][2] if state.drums else None
+        return state.instrument[1]
 
     def get_track_offsets(self, data: bytes, header: Dict) -> List[int]:
         """Calculate voice/track offsets from FF7 header.
@@ -1690,10 +1695,14 @@ class AKAOFF7(AKAOBase):
         return content[start:start + 0x10 + length]
 
     @staticmethod
-    def _read_drums(data: bytes, table: int) -> List[Tuple[float, int]]:
-        """Read the expression and pan of the 12 drums. The sample and its key come first in each entry."""
+    def _read_drums(data: bytes, table: int) -> List[Tuple[float, int, int, int]]:
+        """Read the expression, pan, sample and key of the 12 drums."""
         entries = data[table:table + 60].ljust(60, b'\0')
-        return [(level / (127 << 7), pan_to_midi(pan)) for _, _, level, pan in struct.iter_unpack('<BBhB', entries)]
+        return [(level / (127 << 7), pan_to_midi(pan), sample, key) for sample, key, level, pan in struct.iter_unpack('<BBhB', entries)]
+
+    def _read_command(self, data: bytes, p: int) -> Tuple[int, int, int]:
+        """Read the command at p: its opcode, the bytes before its operands, and its length."""
+        return data[p], 1, self.oplen[data[p] - 0xA0]
 
     def _parse_track_pass1(self, data: bytes, offset: int, track_num: int,
                           instrument_table: List[int], vaddroffset: int = 0,
@@ -1738,9 +1747,10 @@ class AKAOFF7(AKAOBase):
 
             else:
                 # Control opcode
-                idx = cmd - 0xA0
-                oplen = self.oplen[idx] if idx < len(self.oplen) else 1
-                operands = list(data[p+1:p+oplen]) if oplen > 1 else []
+                cmd, prefix, oplen = self._read_command(data, p)
+                operands = list(data[p+prefix:p+oplen])
+                if prefix > 1:
+                    line += ' '.join(f'{b:02X}' for b in data[p+1:p+prefix]) + ' '
                 p += oplen
 
                 line += f"{' '.join(f'{b:02X}' for b in operands):<12}{self.OPCODE_NAMES.get(cmd, f'Unknown_{cmd:02X}')}"
@@ -1753,6 +1763,10 @@ class AKAOFF7(AKAOBase):
                         break
                 elif cmd in (0xA1, 0xF2) and operands:  # Program change
                     ir_events.append(make_patch_change(p-oplen, operands[0]))
+                elif cmd == self.SPLIT_PATCH and len(operands) >= 2:
+                    table = p + struct.unpack('<h', bytes(operands))[0]
+                    line += f" ${table:04X}"
+                    ir_events.append(make_patch_change(p-oplen, table, operands=operands, split=True))
                 elif cmd == 0xA2 and operands:  # Utility duration
                     ir_events.append(make_utility_duration(p-oplen, operands[0]))
                 elif cmd == 0xDC and operands:  # Fixed duration
@@ -1843,3 +1857,88 @@ class AKAOFF7(AKAOBase):
             disasm.append(line)
 
         return disasm, ir_events
+
+
+class AKAODungeon(AKAOFF7):
+    """Handler for Chocobo's Mysterious Dungeon (AKAO version 1.2), which is close to FF7's.
+
+    - Songs are compressed, in another way than FF7's
+    - FF7's commands E8-FF come after an FC, with other numbers
+    - Key split instruments, whose tables are among the voices' data
+    """
+
+    START_VOLUME = 110 / 127  # 8005FE28
+    SPLIT_PATCH = 0x114
+
+    # FC subcodes. Those that do the same as a command of FF7 get its number, the others get 0x100 + their own
+    SUBCODES = {**{sub: 0xE8 + sub for sub in range(0x12)}, 0x15: 0xFD, 0x16: 0xFE}
+    # Lengths without the FC (80081158). The game's table has zeros for 12, 17 and 18, which look-ahead code doesn't know
+    SUBCODE_LENGTHS = [3, 4, 3, 4, 3, 1, 3, 4, 4, 4, 2, 5, 3, 1, 2, 3, 2, 1, 3, 1, 3, 3, 3, 2, 3]
+
+    HALTS = {0xA0, *range(0xE1, 0x100)} - {*SUBCODES.values()}
+    OPCODE_NAMES = {
+        **AKAOFF7.OPCODE_NAMES, 0xE0: 'Unknown Flag', 0xF3: 'Sound Effect',
+        0x112: 'Track Vol Fade', 0x113: 'Halt', SPLIT_PATCH: 'Split Patch Change',
+        0x117: 'Third Voice Balance', 0x118: 'Third Voice Balance Fade', 0x1FF: 'Halt'
+    }
+
+    @staticmethod
+    def unpack(data: bytes) -> bytes:
+        """Unpack a song: its packed length with these 2 bytes, then groups of 8 items led by a flag byte (8003299C)."""
+        end, = struct.unpack_from('<H', data)
+        out = bytearray()
+        p = 2
+        while p < end:
+            flags = data[p] | 0x100
+            p += 1
+            while flags > 1 and p < end:
+                if flags & 1:  # A byte as it is
+                    out.append(data[p])
+                    p += 1
+                else:  # A copy from a 1024-byte ring buffer, which starts out as zeros
+                    copy, = struct.unpack_from('<H', data, p)
+                    p += 2
+                    distance = (len(out) - 66 - copy) & 0x3FF or 0x400
+                    for _ in range((copy >> 10) + 3):
+                        out.append(out[-distance] if distance <= len(out) else 0)
+                flags >>= 1
+        return bytes(out)
+
+    def _read_command(self, data: bytes, p: int) -> Tuple[int, int, int]:
+        """Read a command (see AKAOFF7)."""
+        if data[p] != 0xFC:
+            return (data[p], 1, self.oplen[data[p] - 0xA0]) if data[p] <= 0xE0 else (0xFF, 1, 1)  # E1-FF end the track
+        sub = data[p + 1]
+        if sub >= len(self.SUBCODE_LENGTHS):
+            return 0xFF, 2, 2
+        return self.SUBCODES.get(sub, 0x100 + sub), 2, 1 + self.SUBCODE_LENGTHS[sub]
+
+    def parse_header(self, data: bytes, song_id: int = 0, use_alternate_pointers: bool = False) -> Dict:
+        """Parse the header and find the key split instruments and drum kits that the voices use."""
+        header = super().parse_header(data, song_id, use_alternate_pointers)
+        if header['id'] != song_id & 0xFF:  # Two songs have the number 13, so one of them is 113 here
+            raise ValueError(f"Found song {header['id']:02X} instead of {song_id:02X}; check its location in the configuration")
+        splits: Dict[int, List[Tuple[int, int, int]]] = {}
+        pitches: Dict[int, int] = {}
+        for offset in header['track_offsets']:
+            for event in self._parse_track_pass1(data, offset, 0, [])[1]:
+                if event.type == IREventType.PATCH_CHANGE and event.metadata['split']:
+                    assert event.inst_id is not None
+                    regions = splits[event.inst_id] = []
+                    pos = event.inst_id
+                    while pos + 8 <= len(data) and data[pos] < 0x80:  # Sample, lowest and highest key, envelope
+                        regions.append((data[pos], data[pos + 1], data[pos + 2]))
+                        pos += 8
+                elif event.type == IREventType.PERCUSSION_MODE_ON:
+                    for i, drum in enumerate(event.metadata['drums']):
+                        pitches.setdefault(self.DRUM_OCTAVE * 12 + i, drum[3])
+        return {**header, 'split_instruments': splits, 'drum_pitches': pitches}
+
+    def _find_sample(self, header: Dict, state: Pass2State, key: int) -> Optional[int]:
+        """Find the sample that plays a note (see AKAOBase)."""
+        split, number = state.instrument
+        if state.percussion_mode or not split:
+            return super()._find_sample(header, state, key)
+        # As in the later games: 80063368, or 8006347C after a higher note
+        regions = header['split_instruments'].get(number, [])
+        return next((sample for sample, _, high in regions if key <= high), regions[-1][0] if regions else None)

@@ -18,7 +18,7 @@ from ir_events import IREventType
 
 # Import format handlers
 from format_snes import SNESUnified
-from format_psx import AKAONewStyle, AKAOFF7, Raw2352FileWrapper
+from format_psx import AKAODungeon, AKAONewStyle, AKAOFF7, Raw2352FileWrapper
 
 # Import output generators
 from output_generators import (
@@ -100,6 +100,8 @@ class SequenceExtractor:
             self.format_handler = AKAONewStyle(self.config, self.rom_data, exe_iso_reader=self)
         elif format_name == 'akao_ff7':
             self.format_handler = AKAOFF7(self.config, self.rom_data, exe_iso_reader=self)
+        elif format_name == 'akao_dungeon':
+            self.format_handler = AKAODungeon(self.config, self.rom_data, exe_iso_reader=self)
         elif format_name == 'snes_unified':
             self.format_handler = SNESUnified(self.config, self.rom_data)
         else:
@@ -309,7 +311,8 @@ class SequenceExtractor:
         if self.psf_folder:
             assert song.file_path and song.offset is not None and song.length, "PSF songs must have a file_path, offset and length"
             offset = song.offset & 0x1FFFFF
-            return memory_of(self.psf_folder / song.file_path)[offset:offset + song.length]
+            data = memory_of(self.psf_folder / song.file_path)[offset:offset + song.length]
+            return self.format_handler.unpack(data) if isinstance(self.format_handler, AKAODungeon) else data
 
         # PSX: Check if song specifies a file path with offset
         if song.file_path:

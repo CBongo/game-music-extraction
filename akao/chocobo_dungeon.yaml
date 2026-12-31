@@ -1,0 +1,188 @@
+game: "Chocobo's Mysterious Dungeon"
+format: "akao_dungeon"
+console_type: "psx"
+octave_file: "chocobo_dungeon_octaves.yaml"  # See tools/akao_octaves.py
+forte_level: 84  # Level written as f in scores: the median over the songs of the loudest voice's usual level
+
+# Source: a folder with the PSF rip by zoopd, one file per song. The numbers in front of the titles are the rip's, 9xx for songs that aren't on
+# the soundtrack. The rip lacks tracks 01, 02, 09, 17, 28, 30 and the first part of 16. The driver is version 1.2, between FF7's and FF8's
+
+# Default state values
+default_velocity: 100  # Expression at the start of a voice (8005FE28)
+
+# MIDI rendering
+midi_render:
+  strategy: "velocity"       # Use note velocity for dynamics
+  constant_velocity: 100     # For expression/cc7 strategies
+  apply_multiplier: true     # Handle volume_multiplier events
+  apply_master_volume: true  # Handle master_volume events
+
+# Offset and length are those of the packed song in memory. The last item of a packed song may end one byte after the length it gives
+songs:
+  - id: 0x02
+    title: "103 Chocobo's House"
+    file_path: "103 Chocobo's House.minipsf"
+    offset: 0x80100000
+    length: 0x240
+
+  - id: 0x04
+    title: "124 God's Errand"
+    file_path: "124 God's Errand.minipsf"
+    offset: 0x80100000
+    length: 0x708
+
+  - id: 0x06
+    title: "106 In Search of a Rare Item"
+    file_path: "106 In Search of a Rare Item.minipsf"
+    offset: 0x80100000
+    length: 0x5CC
+
+  - id: 0x07
+    title: "121 Atora's Trip"
+    file_path: "121 Atora's Trip.minipsf"
+    offset: 0x80100000
+    length: 0x5B6
+
+  - id: 0x09
+    title: "104 The First Dungeon"
+    file_path: "104 The First Dungeon.minipsf"
+    offset: 0x80100000
+    length: 0x7F6
+
+  - id: 0x0B
+    title: "107 Whisper of the Water"
+    file_path: "107 Whisper of the Water.minipsf"
+    offset: 0x80100000
+    length: 0x6FF
+
+  - id: 0x0C
+    title: "114 Let's Go Underground"
+    file_path: "114 Let's Go Underground.minipsf"
+    offset: 0x80100000
+    length: 0x45F
+
+  - id: 0x0D
+    title: "902 Chocobo Village (alternate 2)"
+    file_path: "902 Chocobo Village (alternate 2).minipsf"
+    offset: 0x80100000
+    length: 0xB56
+
+  - id: 0x0E
+    title: "115 Challenge"
+    file_path: "115 Challenge.minipsf"
+    offset: 0x80100000
+    length: 0x4A8
+
+  - id: 0x0F
+    title: "123 Let's Have a Dream"
+    file_path: "123 Let's Have a Dream.minipsf"
+    offset: 0x80100000
+    length: 0x6C6
+
+  - id: 0x10
+    title: "110 Store Man"
+    file_path: "110 Store Man.minipsf"
+    offset: 0x80100000
+    length: 0x5BF
+
+  - id: 0x11
+    title: "119 The Unknown Space"
+    file_path: "119 The Unknown Space.minipsf"
+    offset: 0x80100000
+    length: 0x551
+
+  - id: 0x12
+    title: "112 Wooden Room"
+    file_path: "112 Wooden Room.minipsf"
+    offset: 0x80100000
+    length: 0x5B9
+
+  - id: 0x13
+    title: "113 Scythe Man Is Coming!"
+    file_path: "113 Scythe Man Is Coming!.minipsf"
+    offset: 0x80100000
+    length: 0x5D8
+
+  - id: 0x14
+    title: "118 Searching For You"
+    file_path: "118 Searching For You.minipsf"
+    offset: 0x80100000
+    length: 0x601
+
+  - id: 0x15
+    title: "122 Your Subject of Research"
+    file_path: "122 Your Subject of Research.minipsf"
+    offset: 0x80100000
+    length: 0x48B
+
+  - id: 0x16
+    title: "120 Unresting Wings"
+    file_path: "120 Unresting Wings.minipsf"
+    offset: 0x80100000
+    length: 0x540
+
+  - id: 0x17
+    title: "129 Fight, Chocobo!"
+    file_path: "129 Fight, Chocobo!.minipsf"
+    offset: 0x80100000
+    length: 0x581
+
+  - id: 0x18
+    title: "127 Where We Reached"
+    file_path: "127 Where We Reached.minipsf"
+    offset: 0x80100000
+    length: 0x435
+
+  - id: 0x19
+    title: "111 I Don't Know Which Way to Go"
+    file_path: "111 I Don't Know Which Way to Go.minipsf"
+    offset: 0x80100000
+    length: 0x5C1
+
+  - id: 0x1A
+    title: "105 A Mystery"
+    file_path: "105 A Mystery.minipsf"
+    offset: 0x80100000
+    length: 0x589
+
+  - id: 0x1B
+    title: "108 Chocobo Village"
+    file_path: "108 Chocobo Village.minipsf"
+    offset: 0x80100000
+    length: 0x7B8
+
+  - id: 0x1C
+    title: "901 Chocobo Village (alternate 1)"
+    file_path: "901 Chocobo Village (alternate 1).minipsf"
+    offset: 0x80100000
+    length: 0x936
+
+  - id: 0x1D
+    title: "125 The World of Darkness"
+    file_path: "125 The World of Darkness.minipsf"
+    offset: 0x80100000
+    length: 0x345
+
+  - id: 0x1F
+    title: "126 Iron Warrior"
+    file_path: "126 Iron Warrior.minipsf"
+    offset: 0x80100000
+    length: 0x4B4
+
+  - id: 0x20
+    title: "116 After the Battle (part 2)"
+    file_path: "116 After the Battle (part 2).minipsf"
+    offset: 0x80100000
+    length: 0x7CE
+
+  - id: 0x25
+    title: "999 Unknown 25"
+    file_path: "999 Unknown 25.minipsf"
+    offset: 0x80100000
+    length: 0xE9
+
+  - id: 0x113  # Its number in the game is 13, like that of "Scythe Man Is Coming!"
+    title: "999 Unknown 13"
+    file_path: "999 Unknown 13.minipsf"
+    offset: 0x80100000
+    length: 0x1BA

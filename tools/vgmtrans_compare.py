@@ -38,13 +38,16 @@ def build_corpus(config: str, image: str, out: Path) -> None:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'akao'))
     from extractor import SequenceExtractor
     from format_base import SongMetadata
+    from psf import make_psf
 
     with contextlib.redirect_stdout(io.StringIO()):
         extractor = SequenceExtractor(config, image)
         songs = [SongMetadata(**song) for song in extractor.config['songs']]
         data = {song.id: extractor.extract_sequence_data(song) for song in songs}
     for song_id, sequence in data.items():
-        if sequence[:4] == b'AKAO':
+        if sequence[:4] == b'AKAO' and extractor.config['format'] == 'akao_dungeon':
+            (out / f'{Path(config).stem}_{song_id:03X}.psf').write_bytes(make_psf(sequence + PADDING, 0x80010000, extractor.config['game']))
+        elif sequence[:4] == b'AKAO':
             (out / f'{Path(config).stem}_{song_id:03X}.bin').write_bytes(sequence + PADDING)
 
 
@@ -60,7 +63,7 @@ def export(exe: str, corpus: Path, out: Path) -> None:
         return path.stem, {'exported': midi.exists(), 'unknown': unknown, 'exit': result.returncode}
 
     with ThreadPoolExecutor(8) as pool:
-        results = dict(pool.map(run, sorted(p for p in corpus.iterdir() if p.suffix in ('.bin', '.spc'))))
+        results = dict(pool.map(run, sorted(p for p in corpus.iterdir() if p.suffix in ('.bin', '.psf', '.spc'))))
     (out / 'summary.json').write_text(json.dumps(results, indent=1))
     print(f"{len(results)} sequences, {sum(r['exported'] for r in results.values())} exported")
     print('not exported:', [name for name, r in results.items() if not r['exported']])

@@ -554,13 +554,13 @@ def make_early_release(offset: int, on: bool) -> IREvent:
     return IREvent(type=IREventType.EARLY_RELEASE, offset=offset, value=int(on))
 
 
-def make_percussion_mode_on(offset: int, drums: Optional[List[Tuple[float, int]]] = None,
+def make_percussion_mode_on(offset: int, drums: Optional[List[Tuple[float, int, int, int]]] = None,
                             operands: Optional[List[int]] = None) -> IREvent:
     """Create a percussion mode on event.
 
     Args:
         offset: Byte offset of the opcode
-        drums: Expression and pan (0-127) that each drum gives the voice, if the drum kit sets them (FF7)
+        drums: Expression and pan (0-127) that each drum gives the voice, its sample and the key that plays it (FF7)
         operands: Raw operand bytes
     """
     return IREvent(type=IREventType.PERCUSSION_MODE_ON, offset=offset, operands=operands or [],

@@ -167,6 +167,25 @@ Compared with vgmtrans over the 92 songs of disc 1, about 124,000 melodic notes 
 differences: vgmtrans reads `83` as a tie (18 notes in `25` and `54`), holds the last note of a slur 2 ticks too long, and stops at `F5`
 in `0A` when the file has no PSF album tag to tell it the driver version.
 
+## Chocobo's Mysterious Dungeon
+
+Version 1.2, between FF7 and FF8, read in the memory of the PSF rip (`gme-55b.6`). Length tables `800810F8` and `80081158`, durations
+`80081178`, handler tables `80081D5C` and `80081EDC`, look-ahead `8006316C`, notes `8006367C`, start values `8005FE28`.
+
+- **Songs are packed** (`8003299C`): LZSS with a window of 1 KB and copies of 3 to 66 bytes. FF7 has 4 KB and 3 to 18. All 28 songs unpack to the size in their header.
+- The header is FF7's. `A0`-`DF` are FF7's commands. `E1`-`FB` and `FD`-`FF` end the track.
+- **`FC`** leads the others: `FC00`-`FC11` do the same as FF7's `E8`-`F9`, `FC15` and `FC16` as `FD` and `FE`. Drum kits (`FC04`) are FF7's, too.
+- **`FC10`** has the release rate of the notes as its operand, from which `FC11` returns to the sample's. The two voices let a note ring into the next.
+- **`FC14`**: key split instrument. A relative pointer leads to regions of 8 bytes, as in FF8, but ended by a byte from `80` up.
+- **`FC12`** fades the track volume, and **`FC17`** / **`FC18`** set and fade a level of a third voice. Only `1D` has `FC17`, and none has the others.
+- **Start values:** track volume 110, expression 100. Only `02` has voices that play before setting the volume.
+- **Samples:** one set for all songs. An instrument has 64 bytes as in FF7.
+
+Compared with vgmtrans over the 28 songs, 40,351 melodic notes have the same time, pitch and length, and 74 another length. Of those, 64 are in
+`10`, where a slide down and back up makes two notes in ours. Levels and pans differ in about 1% of the notes. The one case looked into (`1B`) is a fade
+that `A8` ends (`8006422C`) and vgmtrans lets run on. vgmtrans stops at `FC17` in `1D`, which costs it a drum voice. For most songs, one more
+loop gives the rip's length tag within 1%.
+
 ## Fades
 
 In each tick, the drivers run a voice's commands and then its fades, so a fade takes its first step on the tick of its command

@@ -31,7 +31,7 @@ import wave
 REPO = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(REPO / "tools"), str(REPO / "akao")]
 
-from akao_soundfonts import export_song, render  # noqa: E402
+from akao_soundfonts import export_song, game_title, render  # noqa: E402
 from extractor import SequenceExtractor  # noqa: E402
 from label_instruments import find_sample, play_songs, read_sample_blocks, read_sample_sets  # noqa: E402
 from snes_instrument_page import NOTE, OPTIONS, PAGE, PASSAGE, clip  # noqa: E402
@@ -220,7 +220,7 @@ def main() -> None:
             song = entry[0]
             source = next(e for e in extractors if e.disc in (None, song.disc))
             folder = Path(scratch) / f"{song.id:02X}"
-            files = export_song(source.extract_sequence_data(song), entry[1]["sample_set"], blocks, args.shell, folder)
+            files = export_song(source.extract_sequence_data(song), entry[1]["sample_set"], blocks, args.shell, folder, game_title(source.config))
             if not files:
                 raise RuntimeError(f"vgmtrans can't export song {song.id:02X}")
             return Song(files[0].read_bytes()), files[1]
@@ -239,6 +239,11 @@ def main() -> None:
                 seen.add(hashes)
                 # number is the drum key, or (whether it is a key split instrument, its number)
                 instrument = (DRUM_BANK, number) if drum else (int(number[0]), number[1])
+                if game_title(extractors[0].config):  # vgmtrans puts drums an octave lower, and numbers the split instruments
+                    if drum:
+                        instrument = DRUM_BANK, number - 12
+                    elif number[0]:
+                        instrument = 1, sorted(header["split_instruments"]).index(number[1])
                 work.append((song, midi, sf2, instrument, hashes, counts.total(), midi.passage(instrument)))
         ends = {song.id: max((w[6][0].start for w in work if w[0].id == song.id and w[6]), default=0) + PASSAGE + 1
                 for song, _, _ in chosen}

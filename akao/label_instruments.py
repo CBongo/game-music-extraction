@@ -63,6 +63,13 @@ def read_sample_blocks(image: Path) -> Dict[int, Tuple[int, int, bytes]]:
             add(lambda size, block=block: block[:size], song if per_song else None)
         for block in others:
             add(lambda size, block=block: block[:size])
+        if not sets:  # Version 1.2 (Chocobo's Mysterious Dungeon): one set for all songs
+            memory = memory_of(list_psfs(image)[0])
+            for pos, number, length in akao_blocks(memory[:-0x44]):
+                address, size, first, end, start = struct.unpack_from('<4I32xI', memory, pos + 0x10)
+                # The first sample starts at an address of sound memory. In version 3 it starts at 0
+                if not number and not length and start == address >= 0x1000 and first < end <= 256 and size < 0x80000:
+                    sets[0] = first, end - first, memory[pos:pos + 0x40 + 64 * (end - first) + size]
         return sets
     with open(image, 'rb') as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as raw:
         pos = raw.find(b'AKAO')
@@ -81,20 +88,53 @@ def read_sample_blocks(image: Path) -> Dict[int, Tuple[int, int, bytes]]:
 
 
 def read_sample_sets(image: Path) -> Dict[int, Dict[int, Dict]]:
-    """Read the samples of all sample sets on a disc image.
+    """Read the samples of all sample sets on a disc image, or in a folder of PSF files.
 
     Returns:
         Set number -> sample number -> dict with 'data' (ADPCM), 'loop' (byte offset), 'unity'
-        (key), 'tune' (frequency factor) and 'hash'
+        (key), 'tune' (frequency factor), 'adsr' (the chip's two envelope registers) and 'hash'
     """
     return {number: _parse_sample_set(data, first, count)
             for number, (first, count, data) in read_sample_blocks(image).items()}
 
 
+def parse_note_table_set(table: bytes, block: bytes, address: int, first: int) -> Dict[int, Dict]:
+    """Read samples of versions before 3 in the form of read_sample_sets().
+
+    An instrument has 64 bytes: start, loop, envelope and the pitch registers of the 12 notes from key 72 (FF7 8003145C).
+
+    Args:
+        table: The instruments
+        block: The samples
+        address: Where the samples go in sound memory
+        first: Number of the first instrument
+    """
+    samples = {}
+    for i in range(len(table) // 64):
+        start, loop, attack, decay, sustain, fall, release, attack_mode, fall_mode, release_mode, pitch = struct.unpack_from(
+            '<II8BI', table, i * 64)
+        if not address <= start < address + len(block):
+            continue
+        begin = end = start - address
+        while end + 16 <= len(block):
+            end += 16
+            if block[end - 15] & 1:  # End flag
+                break
+        samples[first + i] = {
+            'data': block[begin:end], 'loop': loop - start, 'unity': 72, 'tune': pitch / 0x1000,
+            'adsr': ((attack_mode & 4) << 13 | attack << 8 | decay << 4 | sustain,
+                     (fall_mode & 6) << 13 | fall << 6 | (release_mode & 4) << 3 | release),
+            'hash': hashlib.md5(block[begin:end] + struct.pack('<I', pitch)).hexdigest()}
+    return samples
+
+
 def _parse_sample_set(data: bytes, first: int, count: int) -> Dict[int, Dict]:
+    if data[0x40:0x44] != bytes(4):  # Version 1.2
+        table = 0x40 + 64 * count
+        return parse_note_table_set(data[0x40:table], data[table:], struct.unpack_from('<I', data, 0x10)[0], first)
     samples = {}
     for i in range(count):
-        start, loop, tune, unity = struct.unpack_from('<IIhH', data, 0x40 + 16 * i)
+        start, loop, tune, unity, *adsr = struct.unpack_from('<IIhHHH', data, 0x40 + 16 * i)
         end = begin = 0x40 + 16 * count + start
         while end + 16 <= len(data):
             end += 16
@@ -102,7 +142,7 @@ def _parse_sample_set(data: bytes, first: int, count: int) -> Dict[int, Dict]:
                 break
         if end > begin:
             samples[first + i] = {
-                'data': data[begin:end], 'loop': loop - start, 'unity': unity,
+                'data': data[begin:end], 'loop': loop - start, 'unity': unity, 'adsr': tuple(adsr),
                 'tune': 1 + tune / 0x8000 if tune >= 0 else (tune + 0x10000) / 0x10000,
                 'hash': hashlib.md5(data[begin:end]).hexdigest()}
     return samples

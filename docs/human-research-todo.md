@@ -36,18 +36,23 @@ Paths below that are gitignored exist only on the owner's machine.
   `akao/mid/review/instruments_chocobo_dungeon2.html` (gitignored): 49 sounds from "Skull Hammer", "Lots of Interesting Things", "Village 3" and "Charge!".
   The drums matter here: the game has them at keys of its own, so most play as the wrong drum until they have names.
 
+- [ ] **Name the instruments of Chocobo's Mysterious Dungeon** (`gme-55b.14`, asked 2026-12-31; any part of the page helps.) Open
+  `akao/mid/review/instruments_chocobo_dungeon.html` (gitignored): 42 sounds, among them all drums and 97% of the melodic notes of the whole game. All its songs share
+  one set of samples, so this page gives the most for your time. The drums play as the wrong ones until they have names. Each sound has folded suggestions by an audio model: listen first.
+
 - [ ] **Name the instruments of four Front Mission 3 songs** (`gme-55b.11`, asked 2026-12-30; any part of the page helps.) Open
   `akao/mid/review/instruments_front_mission3.html` (gitignored): 71 sounds from "Setup 2", "Setup 1", "Plain (China)" and "A Final".
   Nearly every song in this game has samples of its own, so names help fewer songs than in the other games. Do this one last.
 
-- [ ] **Unpack `Chocobo Mysterious Dungeon 2.rar` and `Front Mission 3.rar`** (`gme-55b.4`, `gme-55b.5`, asked 2026-12-30; ~2 minutes.) In the `PSFs` folder of your music
-  collection, where they are. They make the folders `Chocobo's Mysterious Dungeon 2` and `Front Mission 3`, which the extractor reads. I worked from temporary copies.
+- [ ] **Unpack `Chocobo Mysterious Dungeon.rar`, `Chocobo Mysterious Dungeon 2.rar` and `Front Mission 3.rar`** (`gme-55b.4` to `gme-55b.6`, asked 2026-12-30; ~3 minutes.) In the `PSFs` folder of your music
+  collection, where they are. The last two make the folders `Chocobo's Mysterious Dungeon 2` and `Front Mission 3`, which the extractor reads. The first makes a folder in a folder:
+  the inner `Chocobo's Mysterious Dungeon` should be directly in `PSFs`. I worked from temporary copies.
 
 - [ ] **Add the Front Mission 3 disc images** (`gme-55b.10`, offered 2026-12-30.) Put them in a folder `fm3` below `psx/`, next to the other games. The rip has no samples
   for part of "Vs. In Unit" and "Silence", and a disc would show whether songs are missing from it.
 
 - [ ] **Add your music folder to `GME_IMAGE_PATH`** (`gme-55b.3`, `gme-55b.4`, asked 2026-12-30; ~1 minute.) In `.claude/settings.local.json`, add the folder that holds
-  `PSFs/` to the end of the value, after a semicolon. Without it, `akao/tests/regression.py` skips Chocobo Racing, Chocobo's Dungeon 2 and Front Mission 3.
+  `PSFs/` to the end of the value, after a semicolon. Without it, `akao/tests/regression.py` skips Chocobo Racing, both Chocobo's Dungeon games and Front Mission 3.
 
 - [ ] **Name the instruments of The Legend of Dragoon** (`gme-55b.12`, asked 2026-12-30; any part of the page helps.) Open `akao/mid/review/instruments_legend_of_dragoon.html`
   (gitignored): 37 sounds from "Last Battle 1", "Dart's Theme", "Sorrow", "Boss Battle 3" and "Long, Long Ago", which play 48% of the melodic notes without a name (13% have one now, from the game's patch numbers). Each has one note, a
