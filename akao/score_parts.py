@@ -105,6 +105,8 @@ class Span(NamedTuple):
     approach: int = 0  # Semitones by which the pitch slides into the note
     graces: Tuple[int, ...] = ()  # Pitches of the grace notes before it
     tremolo: int = 0  # Ticks from stroke to stroke, if it is a tremolo or roll
+    fermata: bool = False
+    pedal: int = 0  # Time at which the pedal is let go, if it holds the note after its end
 
 
 def split_slides(span: Span, slides: List[Tuple[int, int, int]]) -> List[Span]:
@@ -319,6 +321,8 @@ class ScoreNote:
     graces: List[List[int]] = field(default_factory=list)  # Pitches of the grace notes (or chords) before it
     trill: int = 0  # Semitones up to the other note, if it is a trill
     tremolo: int = 0  # As in Span
+    fermata: bool = False
+    pedal: int = 0  # As in Span
     line_from: bool = False  # A slide line from the note before ends here
     line_to: bool = False  # And one to the next note begins here
 
@@ -492,7 +496,7 @@ def align_strums(spans: List[Span]) -> List[Span]:
         strum = strum_direction(chord) if alone else ''
         for span in chord:
             start, end = times[span.start], times.get(span.end, span.end)
-            result.append(span._replace(start=start, end=end if end > start else span.end + start - span.start, strum=strum))
+            result.append(span._replace(start=start, end=end if end > start else span.end + start - span.start, strum=strum or span.strum))
     return result
 
 
@@ -508,7 +512,8 @@ def strum_direction(chord: List[Span]) -> str:
 def divide(spans: List[Span]) -> List[List[Span]]:
     """Share the notes of an instrument among as few players as can each play one note at a time.
 
-    A player follows one voice of the game where possible, and takes over notes of others close to their last one.
+    A player follows one voice of the game where possible, and takes over notes of others close to their last one. A voice that
+    plays chords is no line to follow.
 
     Returns:
         Notes of each player, the highest player first
@@ -539,6 +544,8 @@ def divide(spans: List[Span]) -> List[List[Span]]:
 
     lines: List[List[Span]] = [[] for _ in range(count)]
     last_of_voice = {note.voice: note.start for note in notes}
+    starts = Counter((note.start, note.voice) for note in notes)
+    chordal = {voice for (_, voice), count in starts.items() if count > 1}
     seat: Dict[int, int] = {}  # Voice -> the line that played it last
     for _, chord in groupby(notes, lambda note: note.start):
         # Voices that keep their player come first
@@ -554,7 +561,8 @@ def divide(spans: List[Span]) -> List[List[Span]]:
                 last = line[-1]
                 line[-1] = last._replace(end=min(last.end, note.start), slurred=last.slurred and last.voice == note.voice)
             line.append(note)
-            seat[note.voice] = idx
+            if note.voice not in chordal:
+                seat[note.voice] = idx
     return sorted(lines, key=lambda line: -median(note.pitch for note in line))
 
 
@@ -756,6 +764,8 @@ def two_voices(notes: List[ScoreNote], bars: List[int]) -> List[List[ScoreNote]]
                 chord = max(together, key=lambda note: note.end)
                 chord.pitches = sorted({note.pitches[0] for note in together})
                 chord.strum = next((note.strum for note in together if note.strum), '')
+                chord.fermata = any(note.fermata for note in together)
+                chord.pedal = max(note.pedal for note in together)
                 chord.levels = max(note.levels[0] for note in together), max(note.levels[1] for note in together)
                 if voice:
                     cut(voice[-1], start)

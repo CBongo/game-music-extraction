@@ -693,3 +693,25 @@ percussion:
   - 'fe386e0f'
   - 'feba1f8b'
   - 'fefb53aa'
+# General MIDI programs, from 0. By hand
+instruments:
+  'd313060d': 0  # The piano of "In Zanarkand"
+  'c43d6402': 0
+  '22ce4afd': 0
+  '37e521bb': 0
+  '918daf60': 0
+  '8bf941f7': 0
+  '8759d6dd': 0
+  '33b29cd1': 0
+  'c74e4d7e': 0
+  '1410ede6': 0
+  '8eabbb81': 0
+  'f8d24542': 0
+  'e7603d3f': 0
+  '4dae0161': 0
+  '7df14ca3': 0
+  'b745e8b0': 0
+  '7b65e3b5': 0
+  '1a578a57': 0
+  'ed2f3da9': 0
+  'd90ff2fd': 0

@@ -12,11 +12,13 @@ import argparse
 from bisect import bisect_right
 from collections import defaultdict
 from pathlib import Path
+import re
 import sys
 
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from follow_beat import OVERLAP, follow_beat  # noqa: E402
 from nspc_scores import QUARTER, MusicXmlGenerator, write  # noqa: E402
 from vgmtrans_compare import midi_events  # noqa: E402
 
@@ -25,10 +27,11 @@ FULL = 127  # Volume of a channel that has none
 SHORT = QUARTER // 16  # Shorter notes are plucks that ring on after they are let go. They are written as 16ths, or up to the next note
 
 
-def read_midi(path: Path) -> tuple[list, int, int, list[tuple[int, int, int]]]:
+def read_midi(path: Path, bar: float | None = None) -> tuple[list, int, int, list[tuple[int, int, int]]]:
     """Voices with events in ticks of the score writer, intro, loop (0 if none), and the metres of the file as (time, beats, beat type).
 
-    The voices and metres have the loop twice, as in AKAO songs.
+    The voices and metres have the loop twice, as in AKAO songs. BAR is the length of a bar in quarter notes, for songs that were played freely.
+    They get the rhythm that follow_beat() finds.
     """
     division = int.from_bytes(path.read_bytes()[12:14], "big")
 
@@ -40,6 +43,9 @@ def read_midi(path: Path) -> tuple[list, int, int, list[tuple[int, int, int]]]:
 
     names, programs, volumes, expressions, markers, metres, tempos, texts = {}, {}, {}, {}, {}, {}, {}, []
     sounding, notes, end = defaultdict(list), [], 0
+    pedals = defaultdict(list)  # Times at which each track's pedal goes down and up in turn
+    # Of songs that were played freely: fermatas, rolled chords, grace notes, and until when the pedal holds the notes that end at a time
+    held, rolled, graces, pedalled = set(), set(), {}, {}
     for track, time, status, data in midi_events(path):
         kind = status >> 4
         if status == 0xFF and data[0] == 3:
@@ -58,6 +64,9 @@ def read_midi(path: Path) -> tuple[list, int, int, list[tuple[int, int, int]]]:
             volumes[track] = data[1]
         elif kind == 11 and data[0] == 11:
             expressions[track] = data[1]
+        elif kind == 11 and data[0] == 64:
+            if (data[1] >= 64) != len(pedals[track]) % 2:
+                pedals[track].append(time)
         elif kind == 9 and data[1]:
             sounding[track, status & 15, data[0]].append((time, data[1], level(track), programs.get(track, LEAD)))
         elif kind in (8, 9) and sounding[track, status & 15, data[0]]:
@@ -67,6 +76,53 @@ def read_midi(path: Path) -> tuple[list, int, int, list[tuple[int, int, int]]]:
             end = max(end, time)
 
     first, stop = markers.get("loopStart"), markers.get("loopEnd")
+    if bar and notes:
+        loop = None if stop is None else (first / division, stop / division)
+        lifts = [time / division for times in pedals.values() for time in times[1::2]]
+        beats = follow_beat([n[2] / division for n in notes], bar, lifts, loop)
+
+        def written(time: int) -> float:
+            return beats.place(time / division) * division
+
+        def written_end(note: tuple) -> float:
+            times = pedals[note[0]]
+            idx = bisect_right(times, note[3])
+            lift = (times[idx] if idx < len(times) else end) / division if idx % 2 else None
+            finish = beats.end(note[2] / division, note[3] / division, lift) * division
+            if lift is not None:
+                pedalled[note[0], finish] = round(beats.place(lift) * 2) / 2 * division
+            return finish
+
+        # Tempo changes after the last note say nothing to the player
+        last = max(n[2] for n in notes)
+        tempos = {written(time): bpm for time, bpm in tempos.items() if time <= last}
+        final = tempos[max(tempos)] if tempos else 120
+        tempos.update({place // bar * bar * division: final / pace for place, pace in beats.slowing()})
+        held = {place * division for place in beats.held}
+        placed, runs = [], defaultdict(list)
+        for note in sorted(notes, key=lambda n: n[2]):
+            target = beats.leads_to(note[2] / division)
+            if target is None:
+                placed.append((*note[:2], written(note[2]), written_end(note), *note[4:]))
+            elif note[3] / division > target + OVERLAP:
+                start = written(target * division)
+                placed.append((*note[:2], start, max(written_end(note), start + division / 2), *note[4:]))
+                rolled.add(start)
+            else:
+                runs[written(target * division)].append(note[4])
+        # Grace notes belong to the highest note
+        for start, run in runs.items():
+            graces[start, max(n[4] for n in placed if n[2] == start)] = tuple(run)
+        notes = placed
+        if stop is not None:
+            first, stop = written(first), written(stop)
+            again = stop - first
+            held |= {place + again for place in held if place >= first}
+            rolled |= {place + again for place in rolled if place >= first}
+            pedalled.update({(track, place + again): lift + again for (track, place), lift in pedalled.items() if place >= first})
+            graces.update({(place + again, key): run for (place, key), run in graces.items() if place >= first})
+        end = max(n[3] for n in notes)
+        metres = {}
     if stop is not None and end < 2 * stop - first - division / 4:  # The file has the loop once
         length = stop - first
         notes = [(*n[:3], min(n[3], stop), *n[4:]) for n in notes if n[2] < stop]
@@ -86,10 +142,13 @@ def read_midi(path: Path) -> tuple[list, int, int, list[tuple[int, int, int]]]:
         if duration < SHORT:
             following = starts[track][bisect_right(starts[track], scaled(start)):][:1]
             duration = max(duration, min([QUARTER // 4] + [time - scaled(start) for time in following]))
+        number = re.search(r"(?:^Instrument |\()(\w\w)\)?$", names.get(track, ""))  # Of the instrument in the game
         voice["events"].append({"type": "note", "time": scaled(start), "duration": duration, "written_duration": duration, "note": key,
                                 "velocity": levels[0], "levels": levels, "slurred": False, "percussion": channel == 9,
-                                "program": None if channel == 9 else program, "instrument": names.get(track, ""),
-                                "named": True})
+                                "program": None if channel == 9 else program, "instrument": number[1] if number else names.get(track, ""),
+                                "named": not names.get(track, "").startswith("Instrument "), "fermata": start in held,
+                                "strum": "up" if start in rolled else "", "graces": graces.get((start, key), ()),
+                                "pedal": scaled(pedalled.get((track, finish), 0))})
     voices = list(voices.values())
     if voices:
         voices[0]["events"] += [{"type": "tempo", "time": scaled(time), "tempo": bpm} for time, bpm in sorted(tempos.items())] + texts
@@ -133,6 +192,7 @@ def main() -> None:
     parser.add_argument("folder", type=Path)
     parser.add_argument("songs", nargs="*")
     parser.add_argument("--chords", action="store_true", help="write estimated chord symbols")
+    parser.add_argument("--patch-based-tracks", action="store_true", help="parts for the players of each instrument instead of one per voice")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     folder = args.folder.resolve()
@@ -147,7 +207,12 @@ def main() -> None:
         if args.songs and name not in args.songs:
             continue
         options = game.get("songs", {}).get(name, {})
-        voices, intro, loop, metres = read_midi(path)
+        bar = None
+        if options.get("follow_beat"):
+            beats, beat_type = map(int, options["time_signature"].split("/"))
+            bar = 4 * beats / beat_type
+        voices, intro, loop, metres = read_midi(path, bar)
+        generator.patch_based_tracks = args.patch_based_tracks or options.get("patch_based_tracks", False)
         if voices:
             write(generator, game["forte_level"], options, metres, (path.stem, voices, intro, loop), output / f"{path.stem}.musicxml")
             count += 1

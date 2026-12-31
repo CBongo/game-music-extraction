@@ -283,7 +283,8 @@ def quantize(part: Part, measures: List[Measure], compound: bool = False) -> int
         following = bisect_right(onsets, start + SHIFT)
         return bool(part.ring) and following < len(onsets) and onsets[following] < end - SHIFT
 
-    for start, end, *_, tremolo in part.notes:
+    for span in part.notes:
+        start, end, tremolo = span.start, span.end, span.tremolo
         # The end of a ringing note or drum says nothing about the rhythm
         for time in (start,) if not tremolo and (part.percussion or rings(start, end)) else (start, end):
             if time < final:
@@ -330,7 +331,8 @@ def quantize(part: Part, measures: List[Measure], compound: bool = False) -> int
                          echoed=any(span.echoed for span in spans),
                          slide=next((span.slide for span in spans if span.slide), 0),
                          approach=next((span.approach for span in spans if span.approach), 0),
-                         change=merge_changes(spans), tremolo=tremolo,
+                         change=merge_changes(spans), tremolo=tremolo, fermata=any(span.fermata for span in spans),
+                         pedal=max(span.pedal for span in spans),
                          graces=[sorted(set(chord)) for chord in zip(*(span.graces for span in spans if span.graces))],
                          instrument=(spans[0].program, spans[0].instrument, spans[0].named))
         dropped += len(spans) - len(note.pitches)
@@ -339,6 +341,9 @@ def quantize(part: Part, measures: List[Measure], compound: bool = False) -> int
         part.voices = two_voices(notes, [measure.start for measure in measures])
         dropped += len(notes) - sum(len(note.pitches) for voice in part.voices for note in voice)
         notes = []
+        for voice in part.voices:
+            for note, following in zip(voice, [*(other.start for other in voice[1:]), final]):
+                note.end = max(note.end, min(note.pedal, following))
     for note in notes:
         for voice in part.voices:
             if voice[-1].end <= note.start:
@@ -1231,8 +1236,10 @@ class MusicXmlGenerator:
     def _make_parts(self, parsed_tracks: List[Dict]) -> List[Part]:
         """Collect notes into parts: one per voice, one for the noise generator and one for all drums."""
         def spans(events: List[Dict]) -> List[Span]:
+            extras = ('change', 'fermata', 'strum', 'graces', 'pedal')
             return [span for e in events for span in split_slides(Span(e['time'], e['time'] + e['written_duration'], e['note'], e['levels'], e['slurred'],
-                         track['voice_num'], e['program'], e['instrument'], e['named'], change=e.get('change')), e.get('slides', []))]
+                         track['voice_num'], e['program'], e['instrument'], e['named'], **{name: e[name] for name in extras if name in e}),
+                                                                  e.get('slides', []))]
 
         parts = []
         noises: List[Span] = []
@@ -1616,7 +1623,8 @@ class MusicXmlGenerator:
                 tremolo = note.tremolo if note and not chord_idx else 0
                 strum = note.strum if note and pos == note.start else ''
                 after_grace = note and note.graces and pos == note.start and not chord_idx
-                if ties or tuplet or slur or after_grace or lines or articulations or strum or trill or tremolo:
+                fermata = note and note.fermata and not chord_idx and pos + ticks == note.end
+                if ties or tuplet or slur or after_grace or lines or articulations or strum or trill or tremolo or fermata:
                     notations = ET.SubElement(note_elem, 'notations')
                     for tie in ties:
                         ET.SubElement(notations, 'tied', type=tie)
@@ -1651,3 +1659,5 @@ class MusicXmlGenerator:
                         group = ET.SubElement(notations, 'articulations')
                         for articulation in articulations:
                             ET.SubElement(group, articulation)
+                    if fermata:
+                        ET.SubElement(notations, 'fermata')

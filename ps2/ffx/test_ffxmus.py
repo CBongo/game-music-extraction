@@ -7,6 +7,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ffxmus  # noqa: E402  (it adds tools/ to the path)
+from follow_beat import follow_beat  # noqa: E402
 from midi_scores import read_midi, repeat_metres  # noqa: E402
 
 BLOCK = bytes([0, 1]) + bytes(14)  # An ADPCM block that ends the sample
@@ -92,6 +93,36 @@ class FfxmusTest(unittest.TestCase):
 
     def test_metres_in_the_loop(self):
         self.assertEqual(repeat_metres({0: (4, 4), 192: (3, 4)}, 0, 336, 48), {0: (4, 4), 192: (3, 4), 336: (4, 4), 528: (3, 4)})
+
+
+class FollowBeatTest(unittest.TestCase):
+    def test_pauses_and_unsteady_notes(self):
+        # Bars of six eighths and a held chord, twice. Everything after the pauses is late
+        starts = [0, 0.55, 1.03, 1.52, 2.05, 2.5, 3.1, 6.5, 7.0, 7.55, 8.02, 8.5, 9.0, 9.6, 13.0]
+        beats = follow_beat(starts, 3, pedal=[3.05, 6.45, 9.55, 12.95])
+        self.assertEqual(beats.written, [0, 0.5, 1, 1.5, 2, 2.5, 3, 6, 6.5, 7, 7.5, 8, 8.5, 9, 12])
+        self.assertEqual(beats.held, [3, 9])
+        self.assertEqual(beats.slowing(), [])
+
+    def test_steady_song_stays_as_it_is(self):
+        starts = [0, 0.5, 1, 1.75, 2, 3, 3.25, 3.5, 4, 6]
+        beats = follow_beat(starts, 3)
+        self.assertEqual((beats.written, beats.held), (starts, []))
+
+    def test_slowing_down(self):
+        starts = [i / 2 for i in range(24)]
+        for step in (0.54, 0.56, *[0.6] * 9):
+            starts.append(starts[-1] + step)
+        beats = follow_beat(starts, 3)
+        self.assertEqual(beats.written, [i / 2 for i in range(35)])
+        self.assertGreaterEqual(beats.slowing()[-1][1], 1.1)
+
+    def test_note_before_the_beat_and_pedal(self):
+        beats = follow_beat([0, 0.5, 1, 1.5, 2, 2.5, 2.88, 3, 3.5, 4], 3)
+        self.assertEqual(beats.leads_to(2.88), 3)
+        self.assertIsNone(beats.leads_to(2.5))
+        # Let go early, but the pedal holds it: up to the next note. Without the pedal, an eighth
+        self.assertEqual((beats.end(0, 0.2, 2.9), beats.end(0, 0.2, None), beats.end(3, 3.56, None)), (0.5, 0.5, 3.5))
 
 
 if __name__ == '__main__':

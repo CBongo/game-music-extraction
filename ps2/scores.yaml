@@ -1,3 +1,6 @@
 # Settings for tools/midi_scores.py; nes/scores.yaml describes them. The metres are in the songs
 ffx:
   forte_level: 98  # Median over the songs of the loudest voice's usual level
+  songs:
+    # follow_beat: it was played freely, so find the written rhythm; needs the time signature. patch_based_tracks: as the option
+    "102": {time_signature: 6/8, follow_beat: true, patch_based_tracks: true}  # In Zanarkand
