@@ -1,0 +1,155 @@
+# Songs of The Legend of Dragoon for lodmus.py (gme-55b.7)
+#
+# Keys are the numbers the game gives its music packages, in hex; an "a" marks a second song with the same number. entry is the number of
+# the package in SECT/DRGN0.BIN, bank that of the package with its instruments if it uses
+# another's: victory songs play with the bank of their battle song. Songs that several packages hold are listed once. Titles come from the PSF rip by Squaresoft74 and DJ Night Force 9; "Alternate" ones aren't in it.
+# Left out: 6 notes that fill 93 packages (6565 and later), and entry 6567, whose patch numbers no bank has.
+songs:
+  '00': {entry: 5815, title: "Main Menu"}
+  '01': {entry: 5820, title: "Opening Theme (No Loop)"}
+  '02': {entry: 5825, title: "Battle 1 (Alternate)"}
+  '07': {entry: 5850, title: "World Map 1"}
+  '08': {entry: 5855, title: "World Map 2"}
+  '09': {entry: 5860, title: "World Map 3"}
+  '0A': {entry: 5865, title: "World Map 4"}
+  '0C': {entry: 702, title: "Battle 1"}
+  '0D': {entry: 707, title: "Battle 2"}
+  '0E': {entry: 712, title: "Boss Battle 1"}
+  '0F': {entry: 717, title: "Boss Battle 2"}
+  '12': {entry: 696, bank: 5825, title: "Battle 1 (Victory)"}
+  '13': {entry: 5910, title: "Unused"}
+  '14': {entry: 5915, title: "Grassy Plains"}
+  '15': {entry: 5920, title: "Valley of Corrupted Gravity - Gigantos"}
+  '16': {entry: 5925, title: "Limestone - Marsh - Nest - Isle"}
+  '17': {entry: 5930, title: "Whispering of the Trees"}
+  '18': {entry: 5935, title: "Volcano Villude"}
+  '19': {entry: 5940, title: "Zeig's Theme"}
+  '1A': {entry: 5945, title: "Silver Land"}
+  '1B': {entry: 5950, title: "Death Frontier"}
+  '1C': {entry: 5955, title: "Village of Tragedy"}
+  '1D': {entry: 5960, title: "Royal Capital"}
+  '1E': {entry: 5965, title: "Hokes Village"}
+  '1F': {entry: 5970, title: "City of Commerce, Lohan"}
+  '20': {entry: 5975, title: "Imperial Capital Kazas"}
+  '21': {entry: 5980, title: "Peace Between Hills"}
+  '24': {entry: 5995, title: "Holy City"}
+  '26': {entry: 6005, title: "Frontier Village"}
+  '27': {entry: 6010, title: "Wingly City"}
+  '28': {entry: 6015, title: "Royal Castle"}
+  '29': {entry: 6020, title: "Requiem"}
+  '2A': {entry: 6025, title: "Shirley Shrine - Fort Magrad"}
+  '2B': {entry: 6030, title: "Sorrow"}
+  '2C': {entry: 6035, title: "Hellena Prison"}
+  '2D': {entry: 6040, title: "Black Castle - Vellweb"}
+  '2E': {entry: 6045, title: "Ghost Ship"}
+  '2F': {entry: 6050, title: "Mt. Mortal Dragon"}
+  '30': {entry: 6055, title: "Queen Fury"}
+  '31': {entry: 6060, title: "Crystal Palace"}
+  '32': {entry: 6065, title: "Forbidden Land"}
+  '34': {entry: 6075, title: "Dead City"}
+  '35': {entry: 6080, title: "Aglis"}
+  '36': {entry: 6085, title: "Divine Tree"}
+  '38': {entry: 6095, title: "Melbu Frahma Chant"}
+  '39': {entry: 6100, title: "Rest Jingle"}
+  '3B': {entry: 6110, title: "Item - Weapon Shop"}
+  '3C': {entry: 6115, title: "Medical Inn"}
+  '3D': {entry: 6120, title: "Arena Games"}
+  '3F': {entry: 6130, title: "Uneasy State"}
+  '40': {entry: 6135, title: "Banquet Music"}
+  '42': {entry: 6145, title: "Dart's Theme (Full version with Loop)"}
+  '43': {entry: 6150, title: "Shana's Theme"}
+  '44': {entry: 6155, title: "Reminiscence"}
+  '45': {entry: 6160, title: "Meru's Theme"}
+  '46': {entry: 6165, title: "Enemy Attack (Alternate)"}
+  '47': {entry: 6170, title: "Lloyd's Theme"}
+  '48': {entry: 6175, title: "Shana's Anxiety"}
+  '4A': {entry: 6185, title: "Twilight of Rose"}
+  '4B': {entry: 6190, title: "Long, Long Ago (Alternate)"}
+  '4C': {entry: 6195, title: "Mysteries"}
+  '4E': {entry: 6205, title: "Together in Peace with You"}
+  '4F': {entry: 6210, title: "Virage Defeated (Alternate)"}
+  '50': {entry: 6215, title: "Riding on a Positive Influence"}
+  '51': {entry: 6220, title: "Tension (51S Loop)"}
+  '52': {entry: 697, bank: 707, title: "Battle 2 (Victory)"}
+  '53': {entry: 698, bank: 712, title: "Boss Battle 1 (Victory)"}
+  '54': {entry: 699, bank: 717, title: "Boss Battle 2 (Victory)"}
+  '56': {entry: 722, title: "Forbidden Land Battle"}
+  '57': {entry: 700, bank: 722, title: "Forbidden Land Battle (Victory)"}
+  '57a': {entry: 6250, bank: 722, title: "Forbidden Land Battle (Victory, Alternate)"}
+  '58': {entry: 727, title: "Boss Battle 3"}
+  '59': {entry: 701, bank: 727, title: "Boss Battle 3 (Victory)"}
+  '59a': {entry: 6260, bank: 727, title: "Boss Battle 3 (Victory, Alternate)"}
+  '5A': {entry: 732, title: "Last Battle 1"}
+  '5B': {entry: 737, title: "Last Battle 2"}
+  '5C': {entry: 742, title: "Last Battle 3"}
+  '5D': {entry: 747, title: "Last Battle 4"}
+  '62': {entry: 6305, title: "Opening Theme (With Loop)"}
+  '64': {entry: 2353, title: "Virage Embryo"}
+  '65': {entry: 2359, title: "Tension"}
+  '66': {entry: 2365, title: "Lennus's Death"}
+  '67': {entry: 2371, title: "Dart's Theme (No Intro with Loop)"}
+  '68': {entry: 2377, title: "Emperor Doel's Death"}
+  '69': {entry: 2383, title: "Dart's Theme (Short Version)"}
+  '6A': {entry: 2389, title: "Shana's Mysterious Powers"}
+  '6C': {entry: 2401, title: "Tension (38s No Loop)"}
+  '6D': {entry: 2407, title: "Tension (53S Loop)"}
+  '6E': {entry: 2413, title: "Death and Mourning (Alternate)"}
+  '6F': {entry: 2419, title: "Emperor Doel's Death (Alternate)"}
+  '70': {entry: 2425, title: "Long, Long Ago"}
+  '71': {entry: 2431, title: "Enemy Attack"}
+  '72': {entry: 6385, title: "Claire's Lullaby"}
+  '75': {entry: 6400, title: "Unknown"}
+  '8C': {entry: 6515, title: "Last Battle 1 (Alternate)"}
+  '8D': {entry: 6520, title: "Last Battle 2 (Alternate)"}
+  '8E': {entry: 6525, title: "Last Battle 3 (Alternate)"}
+  '8F': {entry: 6530, title: "Last Battle 4 (Alternate)"}
+  '95': {entry: 6560, title: "Death and Mourning"}
+
+# Octaves by which samples sound above the key that the game writes, by the first digits of their MD5 hash. Made with --octaves
+octaves:
+  '00056e0b': -2
+  '0015be02': -1
+  '04babf9a': -1
+  '07fd30cc': -1
+  '14480ba4': -1
+  '1a82cc56': -1
+  '1ac76b92': -1
+  '1fee57b8': 1
+  '229d4ae7': -1
+  '2755e358': -1
+  '30b2b079': -1
+  '3a2b7cbd': -1
+  '3ba3fa3c': 1
+  '466c5c87': -1
+  '54d8e63b': -1
+  '5ed2b8f1': -1
+  '5f3ca3ed': -1
+  '6b275d6c': -1
+  '87a2e5b6': -1
+  '99b0bb90': -1
+  '9a0e5c42': -1
+  'a18f893b': -1
+  'b3d7634a': -1
+  'ba3388d0': -1
+  'bed5ee4d': -1
+  'c5ef2bca': 1
+  'c9e082c5': 1
+  'cebfa53c': 1
+  'cfd9cc10': -1
+  'd20a1432': 1
+  'd3a78d1d': -1
+  'd67b2055': -2
+  'd9334ad9': -1
+  'dc31214b': -1
+  'e74b7dcc': 1
+  'e778d187': -1
+  'ef266b59': -1
+  'f3c44509': -1
+  'f4296db5': -1
+  'f4ae0d0d': -1
+  'f5b6fbd8': -1
+  'fb723521': -1
+  'fd94f704': -1
+
+# General MIDI programs (0-127) by the hash of a patch's first sample. None named yet
+instruments: {}

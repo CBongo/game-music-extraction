@@ -7,7 +7,8 @@ The weights come from the PSX songs, which state their metre. 3/4 also stands fo
 
 Usage: python tools/metre_estimate.py FOLDER [--all]
        python tools/metre_estimate.py --fit FOLDER ...
-  FOLDER has the .events files of extracted songs (the mid folder that extract_akao.py writes). Without --all, only songs
+  FOLDER has the .events files of extracted songs (the mid folder that extract_akao.py writes), or MIDI files with the
+  markers loopStart and loopEnd (as for midi_scores.py) if there are none. Without --all, only songs
   in which the estimate isn't a plain 4/4, or is less than 90% sure, are listed. "4/4 pickup 1/4" is a time_signature and
   pickup for the YAML file. Percentages are the model's own; see docs/metre-estimate.md for how often they are right.
   --fit computes new WEIGHTS from songs that state their metre, one folder per game, and tests each game with the weights
@@ -19,6 +20,8 @@ from concurrent.futures import ProcessPoolExecutor
 import json
 import math
 from pathlib import Path
+
+from midi_scores import read_midi
 
 STEP = 12  # Ticks: a 32nd note
 METRES = {24: "3/4", 28: "7/8", 32: "4/4", 40: "5/4"}  # Bar length in steps
@@ -32,7 +35,11 @@ WEIGHTS = {"notes": .99, "rhythm": .78, "two bars": 1.64, "bass": 0, "long": 1.4
 
 def read_song(path: Path) -> tuple[list, list, tuple | None] | None:
     """Notes as (start, length, pitch, is drum, voice), metres as (start, beats, beat type), and (intro, loop), in steps."""
-    song = json.loads(path.read_text(encoding="utf-8"))
+    if path.suffix == ".mid":
+        voices, intro, loop, _ = read_midi(path)
+        song = {"tracks": voices, "loop": (intro, loop)}
+    else:
+        song = json.loads(path.read_text(encoding="utf-8"))
     notes, metres = [], {}
     for track in song["tracks"]:
         for e in track["events"]:
@@ -188,7 +195,7 @@ def main() -> None:
     parser.add_argument("--all", action="store_true", help="also list songs that are clearly in 4/4 without a pickup")
     parser.add_argument("--fit", action="store_true", help="compute new weights from songs that state their metre")
     args = parser.parse_args()
-    files = [f for folder in args.folders for f in sorted(folder.resolve().glob("*.events"))]
+    files = [f for folder in args.folders for f in sorted(folder.resolve().glob("*.events")) or sorted(folder.resolve().glob("*.mid"))]
     with ProcessPoolExecutor(4) as pool:
         songs = [s for s in pool.map(analyze, files, chunksize=8) if s]
         if args.fit:

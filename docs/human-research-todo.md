@@ -49,8 +49,8 @@ Paths below that are gitignored exist only on the owner's machine.
 - [ ] **Add your music folder to `GME_IMAGE_PATH`** (`gme-55b.3`, `gme-55b.4`, asked 2026-12-30; ~1 minute.) In `.claude/settings.local.json`, add the folder that holds
   `PSFs/` to the end of the value, after a semicolon. Without it, `akao/tests/regression.py` skips Chocobo Racing, Chocobo's Dungeon 2 and Front Mission 3.
 
-- [ ] **Is there a disc image of Legend of Dragoon?** (`gme-55b.7`, asked 2026-12-30.) The `lod` folder below `psx/` has files copied from the US disc in 2004, but no
-  image. The work can start with those. An image of each disc would show whether songs are missing from them. Put them in the same folder.
+- [ ] **Move a Legend of Dragoon disc image to a lasting place** (`gme-55b.7`, asked 2026-12-30.) You said they are on `D:` only for now. Disc 1 is enough, because the file with the
+  music is the same on all four. The `lod` folder below `psx/`, next to the other games, would do.
 
 - [ ] **What is this FF5 instrument?** (`gme-9rr.69`, asked 2026-12-30; ~2 minutes.) Open `akao/mid/review/instruments_ff5.html` (gitignored). It has one sound, sample `13`,
   and saves `ff5_labels.json`. We call it an electric bass, but in "Harvest" it holds a high drone under the tune. A bagpipe or hurdy-gurdy?
@@ -238,6 +238,9 @@ Paths below that are gitignored exist only on the owner's machine.
 
 ## 2. Things you know and the data doesn't
 
+- [ ] **Where are the barlines in these Legend of Dragoon songs?** (`gme-55b.7`, asked 2026-12-30; ~5 minutes.) The files are in `psx/lod/xml/` (gitignored). All are written in 4/4
+  from the first beat, but the estimate is unsure about `0F` Boss Battle 2, `15` Valley of Corrupted Gravity, `2B` Sorrow and `66` Lennus's Death. Which note is the first beat of a bar?
+
 - [ ] **Which song is FF9 `66`?** (`gme-9rr.13`, asked 2026-12-25; ~2 minutes.) It is only on disc 4, and it is not in your
   old list. Play `akao/mid/review/66 Unidentified 66.mid` (piano sounds, 120 bpm, about 1:36) and name it. The unused
   soundtrack numbers are 102, 104, 124, 416, 421, 422, 424, 906, 907, 909 and 910.
@@ -337,6 +340,7 @@ Tell an agent when that happens, or when a maintainer comments.
 
 | question | answer | bead |
 |---|---|---|
+| Is there a disc image of Legend of Dragoon? | 2026-12-30: all four discs, on `D:` for the moment. Only disc 1 is needed: `DRGN0.BIN` is the same on all. | `gme-55b.7` |
 | Where does ACS "Endless Fantasy" change key? | 2026-12-30: it is a fugue. The owner's transcription has the answer (English horn, bar 4) in C minor (as it sounds, checked with the C64 driver: its English horn part is in G minor, `gme-9rr.63`) and goes back to F minor where the subject returns in the bass (bassoon, bar 10). Leaving all of it in F minor, as the detector does, can be argued for too, so nothing was changed. | `gme-9rr.57` |
 | Are the shortened parts good to read from? | 2026-12-30: "Play 24 times" is fine for a single bar, and so is "D.S. with repeats" (D.C. where the loop goes back to the beginning). A section played twice needs no "Also bars 12-18"; those labels are gone. Which sections get folded was not commented on and stays. | `gme-9rr.62` |
 | Are the FF4 songs in the list really in three? | 2026-12-28: "Illusionary World" in 6/8, "Calbrena", "Into the Darkness" and "Toroian Beauty" in 3/4. "Cecil becomes a Paladin" isn't: 2/4 or 4/4, with the first drum roll as a pickup. Written in 4/4, because the chords change every four beats. | `gme-9rr.4` |

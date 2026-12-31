@@ -1,0 +1,11 @@
+# Settings for tools/midi_scores.py; nes/scores.yaml describes them
+lod:
+  forte_level: 83  # Median over the songs of the loudest voice's usual level
+  songs:
+    # Estimated by tools/metre_estimate.py, 89% or more. "6E" is another version of "95"
+    "29": {time_signature: 3/4}  # Requiem
+    "40": {time_signature: 3/4}  # Banquet Music
+    "68": {time_signature: 3/4}  # Emperor Doel's Death
+    "6F": {time_signature: 3/4}
+    "6E": {barline: 3.5}  # Death and Mourning
+    "95": {barline: 3.5}

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Write scores (MusicXML) from the MIDI files of the NES extractors (gme-9rr.55).
+"""Write scores (MusicXML) from the MIDI files of the NES extractors (gme-9rr.55) and psx/lod (gme-55b.7).
 
-One staff per voice of the sound chip, and one for the drums. The files have full note lengths, levels, tempo and drums, and the markers
-loopStart and loopEnd where the game repeats the song. Metres and keys are in nes/scores.yaml; a metre in the MIDI file counts too.
+One staff per voice of the sound chip or track of the file, and one for the drums. The files have full note lengths, levels, tempo and drums, and the markers
+loopStart and loopEnd where the game repeats the song. Metres and keys are in the scores.yaml next to the folder, such as nes/scores.yaml; a metre in the MIDI file counts too.
 
 Usage: python tools/midi_scores.py FOLDER [SONG ...] [--output FOLDER]
   FOLDER is a game's folder, such as nes/smb; run its extractor first. SONG is the start of a file name, such as 09.
@@ -20,6 +20,7 @@ from nspc_scores import QUARTER, MusicXmlGenerator, write  # noqa: E402
 from vgmtrans_compare import midi_events  # noqa: E402
 
 LEAD = 80  # GM program of the voices without one: a square wave
+FULL = 127  # Volume of a channel that has none
 
 
 def read_midi(path: Path) -> tuple[list, int, int, str | None]:
@@ -32,7 +33,7 @@ def read_midi(path: Path) -> tuple[list, int, int, str | None]:
     def scaled(tick: float) -> int:
         return round(tick * QUARTER / division)
 
-    names, programs, markers, metre, tempos, texts = {}, {}, {}, None, {}, []
+    names, programs, volumes, markers, metre, tempos, texts = {}, {}, {}, {}, None, {}, []
     sounding, notes, end = defaultdict(list), [], 0
     for track, time, status, data in midi_events(path):
         kind = status >> 4
@@ -48,11 +49,14 @@ def read_midi(path: Path) -> tuple[list, int, int, str | None]:
             metre = f"{data[2]}/{1 << data[3]}"
         elif kind == 12:
             programs[track] = data[0]
+        elif kind == 11 and data[0] == 7:
+            volumes[track] = data[1]
         elif kind == 9 and data[1]:
-            sounding[track, status & 15, data[0]].append((time, data[1], programs.get(track, LEAD)))
+            sounding[track, status & 15, data[0]].append((time, data[1], volumes.get(track, FULL), programs.get(track, LEAD)))
         elif kind in (8, 9) and sounding[track, status & 15, data[0]]:
-            start, velocity, program = sounding[track, status & 15, data[0]].pop(0)
-            notes.append((track, status & 15, start, time, data[0], velocity, program))
+            start, velocity, volume, program = sounding[track, status & 15, data[0]].pop(0)
+            levels = tuple(max(1, round(velocity * v / FULL)) for v in (volume, volumes.get(track, FULL)))
+            notes.append((track, status & 15, start, time, data[0], levels, program))
             end = max(end, time)
 
     first, stop = markers.get("loopStart"), markers.get("loopEnd")
@@ -66,11 +70,11 @@ def read_midi(path: Path) -> tuple[list, int, int, str | None]:
             tempos[stop] = opening[0]
         tempos.update(again)
     voices = {}
-    for track, channel, start, finish, key, velocity, program in sorted(notes, key=lambda n: (n[0], n[2], n[4])):
+    for track, channel, start, finish, key, levels, program in sorted(notes, key=lambda n: (n[0], n[2], n[4])):
         voice = voices.setdefault(track, {"voice_num": len(voices), "name": names.get(track), "events": []})
         duration = scaled(finish) - scaled(start)
         voice["events"].append({"type": "note", "time": scaled(start), "duration": duration, "written_duration": duration, "note": key,
-                                "velocity": velocity, "levels": (velocity, velocity), "slurred": False, "percussion": channel == 9,
+                                "velocity": levels[0], "levels": levels, "slurred": False, "percussion": channel == 9,
                                 "program": None if channel == 9 else program, "instrument": names.get(track, ""),
                                 "named": True})
     voices = list(voices.values())

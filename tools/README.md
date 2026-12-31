@@ -25,7 +25,7 @@ root. Paths come from arguments; the usage is at the top of each file.
 | The same for F-Zero, Mario World, Lemmings and Gradius III (Nintendo's driver, Perl extractors), with pan, loudness and octaves? | `nspc_driver_check.py` |
 | The same for Mega Man, Mega Man 2, Bionic Commando, Legendary Wings, Super Mario Bros., Wizards & Warriors, Tetris (Nintendo's) and Dr. Mario (NES, from a .nes or NSF file)? | `nes_driver_check.py` |
 | Scores (MusicXML) of the F-Zero, Mario World, Lemmings, Gradius III (SNES and arcade) and Pac-Man songs? Settings in `snes/scores.yaml` and `arcade/scores.yaml` | `nspc_scores.py` |
-| Scores of the NES songs, from their MIDI files? Settings in `nes/scores.yaml` | `midi_scores.py` |
+| Scores of the NES songs and The Legend of Dragoon, from their MIDI files? Settings in `nes/scores.yaml` and `psx/scores.yaml` | `midi_scores.py` |
 | Are all scores valid MusicXML, and which look badly notated (tuplets, ties, ledger lines, accidentals)? | `score_check.py` |
 | Each part of a score as a file of its own, shortened with repeats and voltas (any MusicXML file of the extractors)? | `part_scores.py` |
 | The same for Gradius III arcade (Z80, run in MAME), with levels? | `gradius3_driver_check.py` |
