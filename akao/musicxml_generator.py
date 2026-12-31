@@ -1557,7 +1557,7 @@ class MusicXmlGenerator:
                     ET.SubElement(unpitched, 'display-step').text = step
                     ET.SubElement(unpitched, 'display-octave').text = str(octave)
                 elif part.unpitched:
-                    # On the line. MuseScore 4 crashes if the position is left out
+                    # On the line. MuseScore 4 often crashes if the position is left out (gme-9rr.73)
                     unpitched = ET.SubElement(note_elem, 'unpitched')
                     ET.SubElement(unpitched, 'display-step').text = 'E'
                     ET.SubElement(unpitched, 'display-octave').text = '4'

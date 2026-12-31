@@ -345,6 +345,13 @@ holds the master copy, so ask an agent for changes, or edit it there. Tell an ag
   1. `python -I tools/upstream-draft.py gme-8lo.6.2.11`
   2. Paste into [akao-end-fades](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-end-fades?expand=1).
 
+- [ ] **Report three bugs to MuseScore** (`gme-8kd`, `gme-9rr.72`, `gme-9rr.73`, asked 2026-12-31; ~5 minutes, no hurry.) They are in reading MusicXML: the swing
+  ratio is the wrong way round, a tempo next to swing can crash, and so does a percussion note without a position. Our scores already avoid all three.
+  1. Open [a new bug report](https://github.com/musescore/MuseScore/issues/new/choose) for each. The drafts follow the form's fields, so copy each section into its field.
+  2. `python -I tools/upstream-draft.py gme-8kd`, then the same with `gme-9rr.72` and `gme-9rr.73`.
+  3. The form's checklist says that you searched for duplicates. An agent did on 2026-12-31 and found none. The nearest is
+     [36301](https://github.com/musescore/MuseScore/issues/36301), about swing missing from the export.
+
 Two more pull requests follow when earlier ones are merged: `gme-8lo.6.2.3` after
 [984](https://github.com/vgmtrans/vgmtrans/pull/984) and `gme-8lo.6.2.6` after [987](https://github.com/vgmtrans/vgmtrans/pull/987).
 Tell an agent when that happens, or when a maintainer comments.
