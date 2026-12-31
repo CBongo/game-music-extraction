@@ -9,7 +9,7 @@ import struct
 import sys
 import zlib
 from pathlib import Path
-from typing import Dict, Iterator, Tuple
+from typing import Iterator, Tuple
 
 ENTRY = 48  # Bytes: name[36], offset, size, block size
 LARGEST = 1 << 26  # Bytes. No file inside is near this; a damaged size could be
