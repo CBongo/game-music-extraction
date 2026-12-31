@@ -27,7 +27,7 @@ BASELINE = Path(__file__).with_name('regression_baseline.json')
 
 # config -> (image path below an image folder, song ids)
 GAMES = {
-    'ct': ('snes/ct/chrono.smc', [0x15, 0x2A]),
+    'ct': ('snes/ct/chrono.smc', [0x15, 0x2A, 0x32]),
     'ff2': ('snes/ff2/ff2.smc', [0x0D, 0x15]),
     'ff3': ('snes/ff3/f_fan3.fig', [0x06, 0x53]),
     'ff5': ('snes/ff5/ff5e.smc', [0x14, 0x2B]),

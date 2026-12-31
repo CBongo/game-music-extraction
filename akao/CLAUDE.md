@@ -128,6 +128,9 @@ A PSF file is the console's memory with the driver and one song. The source can 
   than a beat is the note's attack and isn't written
 - **Slurs in scores**: `mark_slurs()` follows the driver's slur command (`slurred` on Pass 2 notes). Over 16 beats it writes "legato" instead.
   FF2, FF5 and SoM songs have no slurs. The roll isn't written: it only closes the gaps between notes
+- **Noise generator**: notes played while it is on (`Pass2State.noise`) become `NOISE_NOTE` (format_base.py): Seashore in the MIDI file, and a
+  part on one line in the score. Their key means nothing. Outside sound effects only four songs use it, always for long sounds: Chrono
+  Trigger `11` and `32`, Chocobo's Dungeon 2 `C8`, and FF6 `50`, where it is silent
 - **Pitch slides in scores**: `PitchSlides` (format_base.py) gives Pass 2 notes their `slides` or `glide`. Most slides begin at a tie and are over at
   once, so they are notes without a new attack: FF7 "You Can Hear the Cry of the Planet" has an arpeggio of 583 of them in one held note. `split_slides()`
   makes them notes; slower slides get a line, or a scoop, fall or the like at the edge of a note. In MIDI files, `midi_slides.py`

@@ -16,7 +16,7 @@ from pathlib import Path
 from statistics import median_low
 from typing import Callable, Container, Dict, List, NamedTuple, Optional, Sequence, Set, Tuple
 
-from format_base import GM_DRUMS, GM_INSTRUMENTS, instrument_name, merge_tempos
+from format_base import GM_DRUMS, GM_INSTRUMENTS, NOISE, NOISE_NOTE, instrument_name, merge_tempos
 from output_generators import time_signatures
 from score_parts import LEDGER_READERS, MEASURED_TREMOLO, QUARTER, SHIFT, Mark, Part, ScoreNote, Span, arrange_parts, choose_clefs, find_graces, link_slides, mark_echo, mark_instruments, mark_ringing, mark_strums, merge_tremolos, merge_trills, split_slides, two_voices
 
@@ -1101,12 +1101,13 @@ class MusicXmlGenerator:
         if dropped:
             print(f"WARNING: MusicXML {output_path.stem.split()[0]}: {dropped} notes too short or duplicated, "
                   f"left out of the score", file=sys.stderr)
+        pitched = [staff for staff in staves if not staff.unpitched]
         if key_name:
             key = parse_key(key_name)
-            flat_sixth = has_flat_sixth(staves, key)
+            flat_sixth = has_flat_sixth(pitched, key)
             measures = [replace(measure, key=key, flat_sixth=flat_sixth) for measure in measures]
         elif measures:
-            set_keys(staves, measures)
+            set_keys(pitched, measures)
         repeat_start = next((measure.start for measure in measures if measure.repeat_start), None)
         for part in parts:
             whole = replace(part, voices=[voice for staff in part.staves for voice in staff.voices])  # Shares the marks
@@ -1144,6 +1145,8 @@ class MusicXmlGenerator:
                 inst = ET.SubElement(score_part, 'score-instrument', id=f"P{idx}-I1")
                 ET.SubElement(inst, 'instrument-name').text = GM_INSTRUMENTS[part.program]
                 inst = ET.SubElement(score_part, 'midi-instrument', id=f"P{idx}-I1")
+                if part.unpitched:  # MuseScore would play it with the drums
+                    ET.SubElement(inst, 'midi-channel').text = '1'
                 ET.SubElement(inst, 'midi-program').text = str(part.program + 1)
 
         for idx, part in enumerate(parts, 1):
@@ -1201,12 +1204,13 @@ class MusicXmlGenerator:
             ET.SubElement(margins, f"{side}-margin").text = f"{12 * 40 / staff_mm:.0f}"
 
     def _make_parts(self, parsed_tracks: List[Dict]) -> List[Part]:
-        """Collect notes into parts: one per voice, and one for all drums."""
+        """Collect notes into parts: one per voice, one for the noise generator and one for all drums."""
         def spans(events: List[Dict]) -> List[Span]:
             return [span for e in events for span in split_slides(Span(e['time'], e['time'] + e['written_duration'], e['note'], e['levels'], e['slurred'],
                          track['voice_num'], e['program'], e['instrument'], e['named'], change=e.get('change')), e.get('slides', []))]
 
         parts = []
+        noises: List[Span] = []
         drums: Dict[Tuple[int, int], Tuple[int, int]] = {}  # (time, drum) -> levels
         for track in parsed_tracks:
             notes = [e for e in track['events'] if e['type'] == 'note']
@@ -1215,7 +1219,8 @@ class MusicXmlGenerator:
                 if e['percussion']:
                     hit = (e['time'], e['note'])
                     drums[hit] = max(drums.get(hit, (0, 0)), (e['velocity'], e['velocity']))
-            melodic = [e for e in notes if not e['percussion']]
+            noises.extend(spans([e for e in notes if e['instrument'] == NOISE and e['velocity']]))
+            melodic = [e for e in notes if not e['percussion'] and e['instrument'] != NOISE]
             if melodic:
                 counts = Counter((e['program'], e['instrument'], e['named']) for e in melodic)
                 name = track.get('name')
@@ -1223,6 +1228,8 @@ class MusicXmlGenerator:
                     name = f"Voice {track['voice_num'] + 1}"
                     name += ': ' + ', '.join(instrument_name(*i) for i, n in counts.most_common(2) if n * 5 >= len(melodic))
                 parts.append(Part(name, spans(melodic), program=counts.most_common(1)[0][0][0]))
+        if noises:
+            parts.append(Part(instrument_name(NOISE_NOTE['program'], NOISE, True), sorted(noises), program=NOISE_NOTE['program']))
         if drums:
             parts.append(Part("Drums", [Span(time, time + 1, drum, levels)
                                         for (time, drum), levels in sorted(drums.items())], True))
@@ -1309,7 +1316,7 @@ class MusicXmlGenerator:
                 elem.set('implicit', 'yes')
             if measure.repeat_start:
                 self._write_repeat(elem, 'left', 'heavy-light', 'forward')
-            new_key = (measure.key is not None if number == 1 else measure.new_key) and not part.percussion
+            new_key = (measure.key is not None if number == 1 else measure.new_key) and not part.percussion and not part.unpitched
             if number == 1 or measure.new_metre or new_key or number in clef_changes:
                 attributes = ET.SubElement(elem, 'attributes')
             if number == 1:
@@ -1325,6 +1332,8 @@ class MusicXmlGenerator:
                         ET.SubElement(attributes, 'staves').text = '2'
                     for staff_number, clef in enumerate(clefs, 1):
                         self._write_clef(attributes, part, staff_number, clef)
+                    if part.unpitched:
+                        ET.SubElement(ET.SubElement(attributes, 'staff-details'), 'staff-lines').text = '1'
                     if interval:
                         octaves = int(interval / 12)
                         transpose = ET.SubElement(attributes, 'transpose')
@@ -1399,8 +1408,8 @@ class MusicXmlGenerator:
         """Write a clef (sign, line, octave change)."""
         sign, line, octave_change = clef
         elem = ET.SubElement(attributes, 'clef', {'number': str(staff_number)} if part.lower else {})
-        ET.SubElement(elem, 'sign').text = 'percussion' if part.percussion else sign
-        if not part.percussion:
+        ET.SubElement(elem, 'sign').text = 'percussion' if part.percussion or part.unpitched else sign
+        if not part.percussion and not part.unpitched:
             ET.SubElement(elem, 'line').text = line
             if octave_change:
                 ET.SubElement(elem, 'clef-octave-change').text = str(octave_change)
@@ -1496,6 +1505,11 @@ class MusicXmlGenerator:
                     unpitched = ET.SubElement(note_elem, 'unpitched')
                     ET.SubElement(unpitched, 'display-step').text = step
                     ET.SubElement(unpitched, 'display-octave').text = str(octave)
+                elif part.unpitched:
+                    # On the line. MuseScore 4 crashes if the position is left out
+                    unpitched = ET.SubElement(note_elem, 'unpitched')
+                    ET.SubElement(unpitched, 'display-step').text = 'E'
+                    ET.SubElement(unpitched, 'display-octave').text = '4'
                 else:
                     self._write_pitch(note_elem, pitch - part.transposition[0], spelling(note.start))
                 ET.SubElement(note_elem, 'duration').text = str(ticks)

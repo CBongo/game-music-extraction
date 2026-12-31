@@ -459,6 +459,36 @@
   ],
   "warnings": []
  },
+ "ct/32": {
+  "ir": [
+   "304237496253b523"
+  ],
+  "mid": [
+   "d581cbab846217d9"
+  ],
+  "musicxml": [
+   "6ef003a7de461b1f"
+  ],
+  "score": [
+   {
+    "accents": 0,
+    "dynamics": 20,
+    "hairpins": 6,
+    "measures": 77,
+    "notes": 3029,
+    "repeats": 1,
+    "rests": 624,
+    "slurs": 6,
+    "ties": 747,
+    "tremolos": 0,
+    "tuplets": 497
+   }
+  ],
+  "txt": [
+   "f05688c5991d541d"
+  ],
+  "warnings": []
+ },
  "ff2/0D": {
   "ir": [
    "9027110cf4826c62"

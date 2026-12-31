@@ -4,12 +4,14 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from format_base import Pass2State, PitchSlides  # noqa: E402
+from ir_events import make_pitch_slide  # noqa: E402
 from midi_slides import split_notes, unbend_chords, write_bends  # noqa: E402
 
 
 def note(start, length, pitch, *slides):
     return {'type': 'note', 'time': start, 'duration': length, 'written_duration': length, 'note': pitch, 'velocity': 100,
-            'levels': (100, 100), 'slurred': False, 'percussion': False, **({'slides': list(slides)} if slides else {})}
+            'instrument': '00', 'levels': (100, 100), 'slurred': False, 'percussion': False, **({'slides': list(slides)} if slides else {})}
 
 
 def split(*slides, length=384):
@@ -28,6 +30,18 @@ class SlideTest(unittest.TestCase):
 
     def test_interrupted_slide_goes_on_from_its_pitch(self):
         self.assertEqual(split((0, 96, 4), (48, 96, -4)), [(0, 384, 60, [(0, 96, 0, 4), (48, 96, 2, 0)])])
+
+    def test_noise_does_not_slide(self):
+        state = Pass2State(noise=True, program=40)
+        slides = PitchSlides(2)
+        slides.command(make_pitch_slide(0, 24, 12))
+        noise = {**note(0, 96, 36), **state.noise_note()}
+        slides.note(noise)
+        self.assertNotIn('slides', noise)
+        self.assertEqual((noise['program'], noise['note']), (122, 60))
+        state.noise = False
+        self.assertEqual(state.noise_note(), {})
+        self.assertEqual([e['patch'] for e in state.midi_events], [122, 40])
 
     def test_wide_slide_is_a_jump(self):
         self.assertEqual(split((96, 96, -48)), [(0, 192, 60, []), (192, 192, 12, [])])

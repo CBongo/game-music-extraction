@@ -1026,6 +1026,7 @@ class SNESUnified(SequenceFormat):
                 note_velocity = state.render_strategy.get_note_velocity(state, adjusted_velocity)
                 preamble_events = state.render_strategy.get_note_preamble_events(state, adjusted_velocity)
                 state.midi_events.extend(preamble_events)
+                noise = state.noise_note()
 
                 # Add MIDI note event
                 state.midi_events.append({
@@ -1040,7 +1041,8 @@ class SNESUnified(SequenceFormat):
                     'named': event.metadata.get('named', state.named),
                     'note': midi_note,
                     'velocity': note_velocity,
-                    'slurred': state.slur_enabled  # Into the next note
+                    'slurred': state.slur_enabled,  # Into the next note
+                    **noise
                 })
                 slides.note(state.midi_events[-1])
 
@@ -1125,6 +1127,7 @@ class SNESUnified(SequenceFormat):
                         'time': state.total_time,
                         'patch': event.gm_patch
                     })
+                    state.noise_selected = False
                 state.i += 1
 
             elif event.type == IREventType.OCTAVE_SET:
@@ -1249,6 +1252,10 @@ class SNESUnified(SequenceFormat):
                 if state.apply_multiplier:
                     state.volume_multiplier = float(event.value)
                 # If disabled, keep state.volume_multiplier at 1.0 (no effect)
+                state.i += 1
+
+            elif event.type == IREventType.NOISE:
+                state.noise = bool(event.value)
                 state.i += 1
 
             elif event.type == IREventType.PERCUSSION_MODE_ON:
@@ -2096,6 +2103,9 @@ class SNESUnified(SequenceFormat):
                     # Echo off - SPC700 hardware effect
                     event = make_echo_off(p, operands)
                     ir_events.append(event)
+
+                elif semantic in ("noise_on", "noise_off"):
+                    ir_events.append(IREvent(IREventType.NOISE, p, value=int(semantic == "noise_on"), operands=operands))
 
                 elif semantic == "adsr_default":
                     # ADSR default envelope - SPC700 hardware effect

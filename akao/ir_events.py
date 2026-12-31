@@ -61,7 +61,7 @@ class IREventType(Enum):
     ECHO_VOLUME = "echo_volume"
     ECHO_SETTINGS = "echo_settings"
     PAN_SWEEP = "pan_sweep"
-    NOISE_CLOCK = "noise_clock"
+    NOISE = "noise"  # Whether the sound chip's noise generator replaces the voice's sample
     NOP = "nop"
     UNKNOWN = "unknown"
 

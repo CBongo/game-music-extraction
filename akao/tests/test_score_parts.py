@@ -191,6 +191,10 @@ class ScorePartsTest(unittest.TestCase):
         self.assertEqual(self.names([note(0, 96, 60, 0, 0), note(0, 96, 64, 1, 0, '0A', False)]),
                          ['Acoustic Grand Piano (17)', 'Instrument 0A'])
 
+    def test_noise_is_unpitched(self):
+        parts = arrange_parts([Part('', [note(0, 96, 60, 0, 122, 'noise'), note(96, 192, 60, 0, 122)])], [0, 384])
+        self.assertEqual([(part.name, part.unpitched) for part in parts], [('Seashore (17)', False), ('Seashore (noise)', True)])
+
     def test_samples_with_one_gm_instrument_stay_apart(self):
         parts = arrange_parts([Part('', [note(0, 96, 72, 0), note(0, 96, 67, 1, instrument='1B'), note(0, 96, 60, 2, 71)])], [0, 384])
         self.assertEqual([part.name for part in parts], ['Flute (17)', 'Flute (1B)', 'Clarinet (17)'])

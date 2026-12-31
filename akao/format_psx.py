@@ -512,8 +512,9 @@ class AKAOBase(SequenceFormat):
 
                 named_instrument = self._gm_instrument(all_track_data['header'], state, key)
                 gm_instrument = named_instrument or 0
-                if gm_instrument >= 0 and gm_instrument != state.program:
+                if gm_instrument >= 0 and gm_instrument != state.program and not state.noise:
                     state.program = gm_instrument
+                    state.noise_selected = False
                     state.midi_events.append({
                         'type': 'program_change',
                         'time': state.total_time,
@@ -557,6 +558,7 @@ class AKAOBase(SequenceFormat):
                     max(0, min(127, key + 12 * self._octaves_above_key(all_track_data['header'], state, key))),
                     'velocity': 0,  # Set by advance(), with 'levels' at the start and end of the note
                     'slurred': state.slur_enabled,  # Into the next note
+                    **state.noise_note()
                 }
                 slides.note(note)
                 state.midi_events.append(note)
@@ -753,6 +755,10 @@ class AKAOBase(SequenceFormat):
             elif event.type == IREventType.PERCUSSION_MODE_ON:
                 state.percussion_mode = True
                 state.drums = event.metadata.get('drums')
+                state.i += 1
+
+            elif event.type == IREventType.NOISE:
+                state.noise = bool(event.value)
                 state.i += 1
 
             elif event.type == IREventType.PERCUSSION_MODE_OFF:
@@ -1478,6 +1484,8 @@ class AKAONewStyle(AKAOBase):
                         ir_events.append(event)
                         if full_opcode == 0xDB:
                             ir_events.append(make_portamento_off(p_start))
+                        elif full_opcode == 0xCB:
+                            ir_events.append(IREvent(IREventType.NOISE, p_start, value=0))
 
                     elif semantic in ("early_release_on", "early_release_off"):
                         ir_events.append(make_early_release(p_start, semantic == "early_release_on"))
@@ -1491,6 +1499,9 @@ class AKAONewStyle(AKAOBase):
                         # Disable percussion mode
                         event = make_percussion_mode_off(p_start)
                         ir_events.append(event)
+
+                    elif semantic in ("noise_on", "noise_off"):
+                        ir_events.append(IREvent(IREventType.NOISE, p_start, value=int(semantic == "noise_on")))
 
                     # For all other semantic tags, no special handling yet
                     # (will be implemented as needed)
@@ -1820,6 +1831,10 @@ class AKAOFF7(AKAOBase):
                     ir_events.append(make_roll_off(p-oplen))
                     if cmd == 0xDB:
                         ir_events.append(make_portamento_off(p-oplen))
+                    elif cmd == 0xCB:
+                        ir_events.append(IREvent(IREventType.NOISE, p-oplen, value=0))
+                elif cmd in (0xC4, 0xC5):
+                    ir_events.append(IREvent(IREventType.NOISE, p-oplen, value=int(cmd == 0xC4)))
                 elif cmd == 0xE8 and len(operands) >= 2:  # Tempo
                     tempo_raw = operands[0] | (operands[1] << 8)
                     bpm = (60_000_000.0 * tempo_raw) / self.tempo_factor

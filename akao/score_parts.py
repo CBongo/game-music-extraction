@@ -12,7 +12,7 @@ from itertools import groupby, product
 from statistics import mean, median, median_low
 from typing import Dict, Iterator, List, NamedTuple, Optional, Set, Tuple
 
-from format_base import GM_INSTRUMENTS, instrument_name
+from format_base import GM_INSTRUMENTS, NOISE, instrument_name
 
 QUARTER = 96  # MIDI ticks per quarter note; also the MusicXML divisions value
 SHIFT = 8  # Echo voices and some loops run up to this many ticks late
@@ -347,6 +347,11 @@ class Part:
     keyboard: bool = False  # Its clef can change
     ring: str = ''  # Direction for notes held into the next. If set, a staff has two voices at most
     lower: Optional['Part'] = None  # Lower staff of a keyboard instrument; its marks are on the upper one
+
+    @property
+    def unpitched(self) -> bool:
+        """Whether it is the noise generator, which has a staff of one line."""
+        return all(note.instrument == NOISE for note in self.notes)
 
     @property
     def staves(self) -> List['Part']:

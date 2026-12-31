@@ -71,6 +71,11 @@ GM_INSTRUMENTS = [
 ]
 
 
+# How a note of the sound chip's noise generator is written. Its key means nothing, only the generator's frequency does,
+# which all voices share. In the games' music it is always a long noise, such as wind; short ones are in sound effects.
+NOISE = 'noise'  # In place of a sample's number
+NOISE_NOTE = {'percussion': False, 'program': 122, 'instrument': NOISE, 'named': True, 'note': 60}  # Seashore
+
 # General MIDI drum names by key
 GM_DRUMS = {
     35: "Acoustic Bass Drum", 36: "Bass Drum", 37: "Side Stick", 38: "Snare Drum", 39: "Hand Clap",
@@ -775,8 +780,8 @@ class PitchSlides:
 
     def note(self, note: Dict) -> None:
         """Give a new note its slides."""
-        if note['percussion']:
-            self.pending = None
+        if note['percussion'] or note['instrument'] == NOISE:
+            self.pending = self.previous = None
             return
         if self.portamento and self.previous not in (None, note['note']):
             note['glide'] = (self.portamento * self.tick_scale, note['note'] - self.previous)
@@ -787,7 +792,7 @@ class PitchSlides:
 
     def add(self, note: Optional[Dict], start: int) -> None:
         """Give the waiting slide to a note, from a time after its start: 0, or where a tie extends it."""
-        if note and self.pending and self.pending[1]:
+        if note and self.pending and self.pending[1] and note['instrument'] != NOISE:
             note.setdefault('slides', []).append((start, self.pending[0] * self.tick_scale, self.pending[1]))
             self.previous = (self.previous or note['note']) + self.pending[1]
         self.pending = None
@@ -827,6 +832,8 @@ class Pass2State:
     instrument: Tuple[bool, int] = (False, 0)  # The game's number (True if a key split instrument; PSX)
     sample: str = '00'  # Number of the sample last selected (SNES)
     named: bool = False  # Whether it has a GM instrument yet (SNES)
+    noise: bool = False  # The noise generator replaces the sample
+    noise_selected: bool = False  # Whether the last MIDI program change was for it
     percussion_mode: bool = False  # PSX drum kit mode: the note number selects a drum
     drums: Optional[List[Tuple[float, int, int, int]]] = None  # Expression, pan, sample and key of each drum, if the kit sets them (FF7)
     transpose_octaves: int = 0  # From the patch map
@@ -868,6 +875,14 @@ class Pass2State:
             assert event.duration is not None, "Note events must have duration"
             event = replace(event, duration=self.lengths.take(event.duration))
         return event
+
+    def noise_note(self) -> Dict:
+        """What the noise generator changes about the next note, if it is on. Writes the program changes for it."""
+        if self.noise != self.noise_selected:
+            self.midi_events.append({'type': 'program_change', 'time': self.total_time,
+                                     'patch': NOISE_NOTE['program'] if self.noise else self.program})
+            self.noise_selected = self.noise
+        return NOISE_NOTE if self.noise else {}
 
     def begin_slur(self) -> None:
         """Turn on a slur."""

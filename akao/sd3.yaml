@@ -75,9 +75,9 @@ opcodes:
   0xC5: {semantic: "octave_dec"}      # Decrement octave
   0xC6: {semantic: "octave_set"}      # Set octave
   0xC7: {semantic: "nop"}             # No operation
-  0xC8: {semantic: "nop"}             # Set noise frequency (SPC hardware - skip)
-  0xC9: {semantic: "nop"}             # Enable noise (SPC hardware - skip)
-  0xCA: {semantic: "nop"}             # Disable noise (SPC hardware - skip)
+  0xC8: {semantic: "noise_clock"}
+  0xC9: {semantic: "noise_on"}
+  0xCA: {semantic: "noise_off"}
   0xCB: {semantic: "nop"}             # Pitch modulation on (SPC hardware - skip)
   0xCC: {semantic: "nop"}             # Pitch modulation off (SPC hardware - skip)
   0xCD: {semantic: "nop"}             # Jump to SFX (sound effects - skip)
@@ -98,7 +98,7 @@ opcodes:
   0xDC: {semantic: "adsr_release"}    # ADSR Release (SPC hardware - track for completeness)
   0xDD: {semantic: "note_length"}     # Sounding part of each note in 1/16, 0 = full (0EA0)
   0xDE: {semantic: "patch_change"}    # Instrument/patch change
-  0xDF: {semantic: "nop"}             # Change noise frequency (SPC hardware - skip)
+  0xDF: {semantic: "noise_clock"}  # Adds to it
   0xE0: {semantic: "volume"}          # Set voice volume
   0xE1: {semantic: "nop"}             # Unused
   0xE2: {semantic: "volume"}          # Set voice volume (variant)
