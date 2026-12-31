@@ -350,7 +350,18 @@ def write_midi(path: Path, song: Song, settings: Dict) -> Counter:
     return missing
 
 
-def write_text(path: Path, song: Song, settings: Dict) -> None:
+def event_bytes(data: bytes, event: Event) -> bytes:
+    """The operands of an event as they are in the file."""
+    end = event.pos + 1
+    if event.code in TIMED:
+        while data[end] & 0x80:
+            end += 1
+        end += 1
+    return data[event.pos + 1:end + EVENTS[event.code][1]]
+
+
+def write_text(path: Path, song: Song, data: bytes, settings: Dict) -> None:
+    """List the events. Each line has its place in the BGM file, its bytes with the time before it, and its time in quarter notes."""
     kits = find_kits(song, settings['percussion'])
     lines = [f'{song.id} {song.title}', '', f'{song.division} ticks per quarter note, tempo {song.tempo}', '']
     for number, regions in enumerate(song.bank):
@@ -358,10 +369,12 @@ def write_text(path: Path, song: Song, settings: Dict) -> None:
         lines += [f'  keys to {region.high:3}, velocity to {region.velocity:3}  root {region.root:6.2f}  volume {region.level:3}  pan {region.pan:02X}  '
                   f'envelope {region.envelope[0]:04X} {region.envelope[1]:04X}  sample {region.hash}' + ('  and the next' if region.stereo else '')
                   + (f'  {o:+} octaves' if (o := settings['octaves'].get(region.hash)) else '') for region in regions]
+    lines += ['', 'Header', *(f'  {i:05X}  {data[i:i + 16].hex(" ")}' for i in range(0, HEADER, 16))]
     key: Dict[int, int] = defaultdict(int)
     for event in sorted(song.events, key=lambda event: (event.track, event.pos)):
         if event.code != 0 and event.track not in key:
-            lines += ['', f'Track {event.track}']
+            start = 4 + max((other.pos + 1 for other in song.events if other.track == event.track - 1), default=HEADER)
+            lines += ['', f'Track {event.track}: {start - 4:05X}  {data[start - 4:start].hex(" ")}']
         text = EVENTS[event.code][0]
         values = list(event.values)
         if event.code in (0x11, 0x12, 0x19, 0x1A):
@@ -374,7 +387,9 @@ def write_text(path: Path, song: Song, settings: Dict) -> None:
         elif values:
             text += ' ' + ('/' if event.code == 0x0C else ' ').join(map(str, values))
         key[event.track] += 0
-        lines.append(f'  {event.pos:05X} {event.time / song.division:9.3f}  {text}')
+        end = event.pos + 1 + len(event_bytes(data, event))
+        lines.append(f'  {start:05X}  {data[start:event.pos].hex(" "):8}  {data[event.pos:end].hex(" "):11}  {event.time / song.division:9.3f}  {text}')
+        start = end
     path.write_text('\n'.join(lines) + '\n', encoding='utf-8')
 
 
@@ -444,7 +459,7 @@ def main() -> None:
     config = yaml.safe_load(config_file.read_text(encoding='utf-8')) or {}
     settings = {'octaves': config.get('octaves') or {}, 'instruments': config.get('instruments') or {},
                 'percussion': set(config.get('percussion') or ())}
-    songs, seen = [], {}
+    songs, sources, seen = [], {}, {}
     for path in sorted(args.rip.glob('*.minipsf2')):
         if args.songs and path.stem.partition(' ')[0] not in args.songs:
             continue
@@ -454,6 +469,7 @@ def main() -> None:
             continue
         seen[data] = path.stem
         songs.append(song)
+        sources[song.id] = data
     if args.measure:
         octaves, percussion = measure_samples(songs)
         print('octaves:', *(f'  {name!r}: {move}' for name, move in octaves.items()), sep='\n')
@@ -464,7 +480,7 @@ def main() -> None:
     for song in songs:
         stem = f'{song.id}-{song.title}'
         count = sum(0x10 <= event.code <= 0x13 for event in song.events)
-        write_text(Path('txt', stem + '.txt'), song, settings)
+        write_text(Path('txt', stem + '.txt'), song, sources[song.id], settings)
         if count < FEWEST:
             print(f'{stem}: only {count} notes, so no MIDI file')
             continue

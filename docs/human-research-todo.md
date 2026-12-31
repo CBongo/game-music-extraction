@@ -44,9 +44,6 @@ Paths below that are gitignored exist only on the owner's machine.
   `akao/mid/review/instruments_front_mission3.html` (gitignored): 71 sounds from "Setup 2", "Setup 1", "Plain (China)" and "A Final".
   Nearly every song in this game has samples of its own, so names help fewer songs than in the other games. Do this one last.
 
-- [ ] **Add the Front Mission 3 disc images** (`gme-55b.10`, offered 2026-12-30.) Put them in a folder `fm3` below `psx/`, next to the other games. The rip has no samples
-  for part of "Vs. In Unit" and "Silence", and a disc would show whether songs are missing from it.
-
 - [ ] **Name the instruments of The Legend of Dragoon** (`gme-55b.12`, asked 2026-12-30; any part of the page helps.) Open `akao/mid/review/instruments_legend_of_dragoon.html`
   (gitignored): 37 sounds from "Last Battle 1", "Dart's Theme", "Sorrow", "Boss Battle 3" and "Long, Long Ago", which play 48% of the melodic notes without a name (13% have one now, from the game's patch numbers). Each has one note, a
   passage alone and the same with the band, and five folded suggestions by an audio model: listen first. Save in the same folder.
@@ -358,6 +355,7 @@ Tell an agent when that happens, or when a maintainer comments.
 
 | question | answer | bead |
 |---|---|---|
+| Is there a disc image of Front Mission 3? | 2026-12-31: yes, in `psx/fm3` on the drive with the FF7 disc. | `gme-55b.10` |
 | May the music folder go into `GME_IMAGE_PATH`? | 2026-12-31: yes, added. `akao/tests/regression.py` now runs all 52 songs. | `gme-55b.3`, `gme-55b.4` |
 | Where is the lasting place of the Legend of Dragoon discs? | 2026-12-31: found in `psx/lod` on the drive with the FF7 disc. `lodmus.py` gives the same files from there. | `gme-55b.7` |
 | Are the PSF rips of both Chocobo's Dungeon games and Front Mission 3 unpacked? | 2026-12-31: yes, in the music folder, the same as the temporary copies. Final Fantasy X (PS2) is unpacked too. | `gme-55b.4` to `gme-55b.6` |
