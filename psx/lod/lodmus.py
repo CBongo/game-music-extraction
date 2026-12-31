@@ -20,12 +20,12 @@ import yaml
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(REPO / 'tools'), str(REPO / 'akao')]
-from format_base import NOTE_NAMES, linear_to_midi  # noqa: E402
+from format_base import GM_INSTRUMENTS, NOTE_NAMES, linear_to_midi  # noqa: E402
 
 ARCHIVE = 'DRGN0.BIN'
 HEADER = 0x110  # Before the events of a sequence
 GRID = 30  # Ticks: a 64th note. Loops and the lead-in are rounded to it
-DRUM_RANGE = 12  # Semitones. A drum kit has only samples with fewer keys
+DRUM_RANGE = 12  # Semitones. A drum kit has only samples with one key, or with fewer than this and no bend
 DRUMS = 9  # MIDI channel
 CONTROLLERS = {1: 'Vibrato Depth', 2: 'Vibrato Speed', 6: 'Data Entry', 7: 'Volume', 10: 'Pan', 98: 'NRPN Low', 99: 'NRPN High'}
 
@@ -64,7 +64,8 @@ class Patch(NamedTuple):
 
     @property
     def is_kit(self) -> bool:
-        return bool(self.layers) and all(layer.high - layer.low < DRUM_RANGE and not layer.bend for layer in self.layers)
+        widths = [layer.high - layer.low for layer in self.layers]
+        return bool(widths) and (max(widths) == 0 or max(widths) < DRUM_RANGE and not any(layer.bend for layer in self.layers))
 
     def find(self, key: int) -> List[Layer]:
         found = [layer for layer in self.layers if layer.low <= key <= layer.high]
@@ -346,13 +347,14 @@ def write_midi(path: Path, data: bytes, events: List[Event], patches: Dict[int, 
         taken.setdefault(channel, next(place for place in places if place not in taken.values()))
     for channel, program in sorted({(note.channel, note.program) for note in notes}):
         kit = patches[program].is_kit
+        gm = None if kit else next((settings['instruments'][layer.hash] for layer in patches[program].layers
+                                    if layer.hash in settings['instruments']), None)
         port, out = (0, DRUMS) if kit else taken[channel]
-        gm = next((settings['instruments'][layer.hash] for layer in patches[program].layers if layer.hash in settings['instruments']), 0)
-        name = f'{"Drums" if kit else "Instrument"} {program:02X} (channel {channel + 1})'
+        name = f'{"Drums" if kit else "Instrument"} {program:02X}' if gm is None else f'{GM_INSTRUMENTS[gm]} ({program:02X})'
         items = [(0, 0, meta(3, name.encode())), (0, 1, meta(0x21, bytes([port])))]
         if not kit:
             first = at(min(time for time, _, _ in controls[channel, program]))
-            items.append((first, 2, bytes([0xC0 | out, gm])))
+            items.append((first, 2, bytes([0xC0 | out, gm or 0])))
             items += [(at(time), 3 + i, bytes([kind << 4 | out, *values])) for i, (time, kind, values) in enumerate(controls[channel, program])]
         late = len(items) + 3
         for note in notes:

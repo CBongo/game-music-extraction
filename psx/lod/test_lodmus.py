@@ -65,6 +65,11 @@ class LodmusTest(unittest.TestCase):
         self.assertEqual([len(patches[p].find(55)) for p in (0, 1)], [1, 2])
         self.assertEqual(len(patches[0].find(70)), 1)
 
+    def test_drum_kits(self):
+        patches = lodmus.read_bank(bank((1, [layer(36, 36), layer(63, 63)]), (1, [layer(30, 36, bend=0), layer(37, 40, bend=0)]),
+                                        (1, [layer(30, 36), layer(37, 40)]), (0, [layer(0, 127, bend=0)])), BLOCK * 2)
+        self.assertEqual([patches[p].is_kit for p in range(4)], [True, True, False, False])
+
     def test_samples_go_on_in_the_next_entries(self):
         head = bank((0, [layer(0, 127, start=32)]), size=48)
         files = [archive([b'\0\0', head, bytes(16)]), bytes(16), BLOCK, b'']

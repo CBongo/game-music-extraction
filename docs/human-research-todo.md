@@ -50,7 +50,7 @@ Paths below that are gitignored exist only on the owner's machine.
   `PSFs/` to the end of the value, after a semicolon. Without it, `akao/tests/regression.py` skips Chocobo Racing, Chocobo's Dungeon 2 and Front Mission 3.
 
 - [ ] **Name the instruments of The Legend of Dragoon** (`gme-55b.12`, asked 2026-12-30; any part of the page helps.) Open `akao/mid/review/instruments_legend_of_dragoon.html`
-  (gitignored): 43 sounds from "Last Battle 1", "Dart's Theme", "Sorrow", "Banquet Music" and "Boss Battle 3", which play 37% of the melodic notes in the game. Each has one note, a
+  (gitignored): 37 sounds from "Last Battle 1", "Dart's Theme", "Sorrow", "Boss Battle 3" and "Long, Long Ago", which play 48% of the melodic notes without a name (13% have one now, from the game's patch numbers). Each has one note, a
   passage alone and the same with the band, and five folded suggestions by an audio model: listen first. Save in the same folder.
   - The sounds are played from the game's samples and envelopes by our own code, without reverb and vibrato. If something sounds plainly wrong, say so.
 

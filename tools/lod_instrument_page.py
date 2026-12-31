@@ -6,9 +6,9 @@ samples, envelopes, levels and bends that psx/lod/lodmus.py reads. Reverb, vibra
 the choices as PAGE_labels.json: MD5 hashes of the patch's samples -> General MIDI program (0-127), or minus the drum
 key, and a comment.
 
-Usage: python tools/lod_instrument_page.py IMAGE PAGE (--next N | --song ID ...) [--all-drums] [--jobs 6]
+Usage: python tools/lod_instrument_page.py IMAGE PAGE (--next N | --song ID ...) [--drums] [--jobs 6]
   --next chooses the songs whose samples without a name (instruments in psx/lod/songs.yaml) play the most notes in all
-  songs, counting those of the songs before as named. Drums on the usual General MIDI keys (35-59) are left out without --all-drums.
+  songs, counting those of the songs before as named. --drums adds the drums on keys other than General MIDI's usual ones (35-59).
   Needs a Python with numpy, scipy and soundfile, such as the one in docs/instrument-models.md.
   The page holds game audio, so keep it in an ignored folder such as akao/mid/review.
 """
@@ -165,7 +165,7 @@ def main() -> None:
     which = parser.add_mutually_exclusive_group(required=True)
     which.add_argument("--next", type=int, metavar="N")
     which.add_argument("--song", nargs="+", metavar="ID")
-    parser.add_argument("--all-drums", action="store_true")
+    parser.add_argument("--drums", action="store_true")
     parser.add_argument("--jobs", type=int, default=6)
     args = parser.parse_args()
     config = yaml.safe_load((REPO / "psx" / "lod" / "songs.yaml").read_text(encoding="utf-8"))
@@ -180,7 +180,7 @@ def main() -> None:
             hashes = song.hashes(played)
             for name in hashes:
                 users[name].add(song.name)
-            if not known.intersection(hashes) and (args.all_drums or key[1] not in USUAL_DRUMS):
+            if not known.intersection(hashes) and (key[1] is None or args.drums and key[1] not in USUAL_DRUMS):
                 unnamed[song.name][key] = hashes
                 notes[hashes[0]] += len(played)
     chosen, covered = [], set()

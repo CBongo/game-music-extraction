@@ -151,5 +151,39 @@ octaves:
   'fb723521': -1
   'fd94f704': -1
 
-# General MIDI programs (0-127) by the hash of any sample of a patch. None named yet; tools/lod_instrument_page.py makes a page for it
-instruments: {}
+# General MIDI programs (0-127) by the hash of any sample of a patch. tools/lod_instrument_page.py makes a page for naming more.
+# These are the game's own patch numbers in songs that keep General MIDI's: 0A, 18, 1E, 1F, 20, 24, 26, 27, 2A, 40, 4E and 75 (gme-55b.13).
+# Left out, because they don't fit the sound or the range: 21 of 1E and 20, 49 of 2A, 06 of 26, and 7F, a filler
+instruments:
+  '5973b232': 0  # Acoustic Grand Piano
+  '5e6ae3fe': 0  # Acoustic Grand Piano
+  '74d23975': 0  # Acoustic Grand Piano
+  '46d4457c': 9  # Glockenspiel
+  '856602cf': 11  # Vibraphone
+  '051efcc3': 24  # Acoustic Guitar (nylon)
+  '62d060bb': 24  # Acoustic Guitar (nylon)
+  'c30717d9': 24  # Acoustic Guitar (nylon)
+  'f6fbcb7e': 24  # Acoustic Guitar (nylon)
+  'fa355aec': 24  # Acoustic Guitar (nylon)
+  '2b4001e3': 33  # Electric Bass (finger)
+  '8c620e97': 38  # Synth Bass 1
+  '38ffa701': 45  # Pizzicato Strings
+  '85419a73': 45  # Pizzicato Strings
+  'e612a81d': 45  # Pizzicato Strings
+  'fdeb657f': 45  # Pizzicato Strings
+  'fe9c44d6': 47  # Timpani
+  '259cf3f2': 48  # String Ensemble 1
+  '2bb661e7': 48  # String Ensemble 1
+  '68c7dcf5': 48  # String Ensemble 1
+  '8efcba54': 48  # String Ensemble 1
+  'a417fda5': 48  # String Ensemble 1
+  '13b4f7f4': 49  # String Ensemble 2
+  '6cbb486a': 49  # String Ensemble 2
+  '304f49d8': 50  # SynthStrings 1
+  'd4a0af6f': 52  # Choir Aahs
+  '9bfd8c34': 60  # French Horn
+  '88139b34': 61  # Brass Section
+  '5065e8d4': 65  # Alto Sax
+  'd9e36ac1': 73  # Flute
+  'bc7cd481': 75  # Pan Flute
+  '01be1894': 104  # Sitar

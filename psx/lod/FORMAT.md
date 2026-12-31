@@ -63,5 +63,12 @@ that is a straight line in every song. Table 0: u16 last patch number, a u16 off
 - 16 bytes per layer: [0] lowest key, [1] highest key, [2] root key, [3] tuning (signed, 1/16 semitone), [4] u16 start of the sample / 8, [6] and [8] SPU envelope,
   [0xB] volume, [0xC] pan, [0xD] bend range in semitones, [0xF] flags (0x80 reverb, 0x20 modulation, 0x10 bend range of the patch, 0x02 noise)
 
-Volumes are linear: channel × patch × velocity × layer. Program numbers mean something else in each song, and they aren't General MIDI. A patch counts as a drum kit in
-`lodmus.py` if all its layers cover less than an octave and don't bend. Kits keep the game's keys, which are General MIDI's for bass drum, snare, cymbals and toms, but not for the rest.
+Volumes are linear: channel × patch × velocity × layer. This block is the song's own map from patch numbers to samples; there is no other one.
+
+**Patch numbers.** Most songs count from 0 or 1. Twelve keep General MIDI programs (0-based), at least for some patches: `0A 18 1E 1F 20 24 26 27 2A 40 4E 75` (`gme-55b.13`).
+Banquet Music has 00 piano, 09 glockenspiel, 2D pizzicato, 30 and 31 strings, and the same sample has the same number in up to four songs. An audio model that didn't know
+the numbers chose the same family of instruments for 55% of 22 such samples, against 62% for samples named by people. Low numbers can be kits or simply counted, and 7F is a filler.
+Samples are named by their hash, so a name counts in every song that has the same data; most songs have their own, so the names reach 24 songs and 13% of the melodic notes.
+
+**Drum kits.** `lodmus.py` takes a patch as a kit if each of its layers has one key (no such patch plays its samples in tune), or if they all cover less than an octave and don't bend.
+Kits keep the game's keys. Many are General MIDI's (36 bass drum, 63 and 64 conga, 75-77 claves and wood blocks), but not all.
