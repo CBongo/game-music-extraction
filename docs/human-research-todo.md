@@ -44,10 +44,6 @@ Paths below that are gitignored exist only on the owner's machine.
   `akao/mid/review/instruments_front_mission3.html` (gitignored): 71 sounds from "Setup 2", "Setup 1", "Plain (China)" and "A Final".
   Nearly every song in this game has samples of its own, so names help fewer songs than in the other games. Do this one last.
 
-- [ ] **Unpack `Chocobo Mysterious Dungeon.rar`, `Chocobo Mysterious Dungeon 2.rar` and `Front Mission 3.rar`** (`gme-55b.4` to `gme-55b.6`, asked 2026-12-30; ~3 minutes.) In the `PSFs` folder of your music
-  collection, where they are. The last two make the folders `Chocobo's Mysterious Dungeon 2` and `Front Mission 3`, which the extractor reads. The first makes a folder in a folder:
-  the inner `Chocobo's Mysterious Dungeon` should be directly in `PSFs`. I worked from temporary copies.
-
 - [ ] **Add the Front Mission 3 disc images** (`gme-55b.10`, offered 2026-12-30.) Put them in a folder `fm3` below `psx/`, next to the other games. The rip has no samples
   for part of "Vs. In Unit" and "Silence", and a disc would show whether songs are missing from it.
 
@@ -368,6 +364,7 @@ Tell an agent when that happens, or when a maintainer comments.
 
 | question | answer | bead |
 |---|---|---|
+| Are the PSF rips of both Chocobo's Dungeon games and Front Mission 3 unpacked? | 2026-12-31: yes, in the music folder, the same as the temporary copies. Final Fantasy X (PS2) is unpacked too. | `gme-55b.4` to `gme-55b.6` |
 | Is there a disc image of Legend of Dragoon? | 2026-12-30: all four discs, on `D:` for the moment. Only disc 1 is needed: `DRGN0.BIN` is the same on all. | `gme-55b.7` |
 | Where does ACS "Endless Fantasy" change key? | 2026-12-30: it is a fugue. The owner's transcription has the answer (English horn, bar 4) in C minor (as it sounds, checked with the C64 driver: its English horn part is in G minor, `gme-9rr.63`) and goes back to F minor where the subject returns in the bass (bassoon, bar 10). Leaving all of it in F minor, as the detector does, can be argued for too, so nothing was changed. | `gme-9rr.57` |
 | Are the shortened parts good to read from? | 2026-12-30: "Play 24 times" is fine for a single bar, and so is "D.S. with repeats" (D.C. where the loop goes back to the beginning). A section played twice needs no "Also bars 12-18"; those labels are gone. Which sections get folded was not commented on and stays. | `gme-9rr.62` |

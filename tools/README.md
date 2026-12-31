@@ -10,6 +10,7 @@ root. Paths come from arguments; the usage is at the top of each file.
 | Do our note lengths and vgmtrans's agree? | `vgmtrans_compare.py lengths` |
 | Do our levels, pans and tempos and vgmtrans's agree? | `vgmtrans_compare.py controls` |
 | Does vgmtrans end the notes of an SPC file when the game's driver does (any SNES game)? | `spc_release_check.py` |
+| What is in a PSF2 rip (PS2), or unpack it? | `psf2_files.py` |
 | Make SPC files of Square's SNES songs from the ROM, to test vgmtrans or listen? | `snes_make_spc.py` |
 | What does this driver routine do, or where does this opcode's handler start (PSX)? | `psx_dis.py` |
 | Which driver commands touch this field, or what does this routine look like as C (PSX, SPC; needs Ghidra)? | `ghidra_ask.py` |
