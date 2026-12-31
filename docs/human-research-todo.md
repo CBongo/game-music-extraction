@@ -345,6 +345,12 @@ holds the master copy, so ask an agent for changes, or edit it there. Tell an ag
   1. `python -I tools/upstream-draft.py gme-8lo.6.2.11`
   2. Paste into [akao-end-fades](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-end-fades?expand=1).
 
+- [ ] **Open a pull request to vgmtrans that adds The Legend of Dragoon** (`gme-8lo.15` P4, asked 2026-12-31; ~5 minutes with listening, no hurry.) It reads the
+  PSF files of the game and exports MIDI and SF2. Someone asked for it in [320](https://github.com/vgmtrans/vgmtrans/issues/320). It doesn't depend on the others.
+  1. Listen first, because nobody has: `akao/xml/review/2026-12-31-dragoon/` has four songs as WAV, with their MIDI and SF2 files. Tell an agent if something is off.
+  2. `python -I tools/upstream-draft.py gme-8lo.15`
+  3. Paste into [ps1-sssq-format](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:ps1-sssq-format?expand=1).
+
 - [ ] **Report three bugs to MuseScore** (`gme-8kd`, `gme-9rr.72`, `gme-9rr.73`, asked 2026-12-31; ~5 minutes, no hurry.) They are in reading MusicXML: the swing
   ratio is the wrong way round, a tempo next to swing can crash, and so does a percussion note without a position. Our scores already avoid all three.
   1. Open [a new bug report](https://github.com/musescore/MuseScore/issues/new/choose) for each. The drafts follow the form's fields, so copy each section into its field.

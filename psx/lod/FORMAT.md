@@ -10,6 +10,7 @@ dropped the music's own note handlers and kept those of the sound effects, whose
 **Checked:** all 250 sequences parse to their end mark without an unknown event, and nearly all lengths tagged in the PSF rip by Squaresoft74 are our
 first pass plus exactly one more loop, or half of one. The rip isn't an authority on the driver: it plays the songs with that of Wild Arms 2.
 The MIDI files haven't been compared with the running game.
+A parser for vgmtrans (`gme-8lo.15`, branch `ps1-sssq-format` of the fork) was written from this file, so it agrees in every note but is no independent evidence.
 
 ## Files
 
@@ -63,7 +64,8 @@ that is a straight line in every song. Table 0: u16 last patch number, a u16 off
 - 16 bytes per layer: [0] lowest key, [1] highest key, [2] root key, [3] tuning (signed, 1/16 semitone), [4] u16 start of the sample / 8, [6] and [8] SPU envelope,
   [0xB] volume, [0xC] pan, [0xD] bend range in semitones, [0xF] flags (0x80 reverb, 0x20 modulation, 0x10 bend range of the patch, 0x02 noise)
 
-Volumes are linear: channel × patch × velocity × layer. This block is the song's own map from patch numbers to samples; there is no other one.
+Volumes are linear: channel × patch × velocity × layer. The pans of layer, patch and channel add up as distances from 64. The result turns down only the far side:
+in the center both sides are at nearly full volume (tables in Severed Chains, `calculatePan`, `getPanVolume`). This block is the song's own map from patch numbers to samples; there is no other one.
 
 **Patch numbers.** Most songs count from 0 or 1. Twelve keep General MIDI programs (0-based), at least for some patches: `0A 18 1E 1F 20 24 26 27 2A 40 4E 75` (`gme-55b.13`).
 Banquet Music has 00 piano, 09 glockenspiel, 2D pizzicato, 30 and 31 strings, and the same sample has the same number in up to four songs. An audio model that didn't know
