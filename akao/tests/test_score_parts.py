@@ -169,7 +169,7 @@ class ScorePartsTest(unittest.TestCase):
         measures = build_measures([(0, 4, 4)], 768)
         measures[0].key, measures[1].key, measures[1].new_key = 4, -4, True
         elem = ET.Element('part')
-        MusicXmlGenerator(None, True)._write_part(elem, 'P1', part, measures, [], {}, False)
+        MusicXmlGenerator(None, True)._write_part(elem, 'P1', part, measures, [], {}, False, [])
         self.assertEqual([step.text for step in elem.iter('step')], ['G', 'G'])
 
     def test_player_keeps_to_a_voice(self):

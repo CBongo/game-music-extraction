@@ -16,6 +16,7 @@ from pathlib import Path
 from statistics import median_low
 from typing import Callable, Container, Dict, List, NamedTuple, Optional, Sequence, Set, Tuple
 
+from chords import Beat, Chord, estimate_chords
 from format_base import GM_DRUMS, GM_INSTRUMENTS, NOISE, NOISE_NOTE, instrument_name, merge_tempos
 from output_generators import time_signatures
 from score_parts import LEDGER_READERS, MEASURED_TREMOLO, QUARTER, SHIFT, Mark, Part, ScoreNote, Span, arrange_parts, choose_clefs, find_graces, link_slides, mark_echo, mark_instruments, mark_ringing, mark_strums, merge_tremolos, merge_trills, split_slides, two_voices
@@ -956,6 +957,25 @@ def cut_parts(parts: List[Part], start: int, end: int) -> List[Part]:
                     voices=[[note for note in voice if start <= note.start < end] for voice in part.voices]) for part in parts]
 
 
+def song_chords(parts: List[Part], measures: List[Measure]) -> List[Chord]:
+    """Estimate the chords of the quantized, pitched parts, beat by beat. A repeated section states its first chord again."""
+    beats = []
+    for measure in measures:
+        length = measure.group if measure.compound else max(QUARTER * 4 // measure.beat_type, QUARTER // 2)
+        times = range(measure.start, measure.start + measure.length, length)
+        for number, time in enumerate(times):
+            middle = len(times) % 2 == 0 and number * 2 == len(times)
+            beats.append(Beat(time, min(length, measure.start + measure.length - time), 2 if not number else int(middle)))
+    notes = [(note.start, note.end, pitch) for part in parts for voice in part.voices for note in voice for pitch in note.pitches]
+    chords = estimate_chords(notes, beats)
+    for measure in measures:
+        if measure.repeat_start:
+            sounding = [chord for chord in chords if chord.start <= measure.start]
+            if sounding and sounding[-1].start < measure.start:
+                chords.insert(len(sounding), sounding[-1]._replace(start=measure.start))
+    return chords
+
+
 def has_flat_sixth(parts: List[Part], key: int) -> bool:
     """Whether the key between the 5th and 6th of the major scale is mostly a flat 6th (in C: Ab), not a sharp 5th (G#).
 
@@ -1001,15 +1021,17 @@ def signature_alter(step: str, key: int) -> int:
 class MusicXmlGenerator:
     """Generates MusicXML files from parsed track data."""
 
-    def __init__(self, format_handler, patch_based_tracks: bool):
+    def __init__(self, format_handler, patch_based_tracks: bool, chords: bool = False):
         """Initialize MusicXML generator.
 
         Args:
             format_handler: Format handler instance (for Pass 2 parsing)
             patch_based_tracks: If True, write parts for the players of each instrument; if False, one per voice
+            chords: If True, write estimated chord symbols above the first pitched part
         """
         self.format_handler = format_handler
         self.patch_based_tracks = patch_based_tracks
+        self.chords = chords
 
     def generate(self, song, track_data: Dict, loop_analysis: Dict, output_path: Path):
         """Generate MusicXML from sequence data.
@@ -1101,7 +1123,7 @@ class MusicXmlGenerator:
         if dropped:
             print(f"WARNING: MusicXML {output_path.stem.split()[0]}: {dropped} notes too short or duplicated, "
                   f"left out of the score", file=sys.stderr)
-        pitched = [staff for staff in staves if not staff.unpitched]
+        pitched = [staff for staff in staves if not staff.percussion and not staff.unpitched]
         if key_name:
             key = parse_key(key_name)
             flat_sixth = has_flat_sixth(pitched, key)
@@ -1149,9 +1171,12 @@ class MusicXmlGenerator:
                     ET.SubElement(inst, 'midi-channel').text = '1'
                 ET.SubElement(inst, 'midi-program').text = str(part.program + 1)
 
+        chords = song_chords(pitched, measures) if self.chords else []
+        lead = next((part for part in parts if part.staves[0] in pitched), None)
         for idx, part in enumerate(parts, 1):
             part_elem = ET.SubElement(root, 'part', id=f"P{idx}")
-            self._write_part(part_elem, f"P{idx}", part, measures, tempos if idx == 1 else [], texts, idx == 1 and feel == 'swing')
+            self._write_part(part_elem, f"P{idx}", part, measures, tempos if idx == 1 else [], texts, idx == 1 and feel == 'swing',
+                             chords if part is lead else [])
 
         ET.indent(root, '  ')
         ET.ElementTree(root).write(output_path, encoding='utf-8', xml_declaration=True)
@@ -1265,8 +1290,8 @@ class MusicXmlGenerator:
         return marks
 
     def _write_part(self, part_elem: ET.Element, part_id: str, part: Part, measures: List[Measure],
-                    tempos: List[Tuple[int, int]], texts: Dict[int, str], swing: bool):
-        """Write all measures of one part. The tempos and swing are for the first part only."""
+                    tempos: List[Tuple[int, int]], texts: Dict[int, str], swing: bool, chords: List[Chord]):
+        """Write all measures of one part. The tempos and swing are for the first part only, the chords for the first pitched one."""
         compound_unit = tempo_unit(measures, tempos) if tempos else ('', 1)
         tempo_marks = write_tempos(tempos, measures[-1].start + measures[-1].length, texts) if tempos else []
         tempo_marks = sorted(tempo_marks + [TempoMark(*t) for t in restate_tempos(measures, tempos) if t not in tempos])
@@ -1377,6 +1402,10 @@ class MusicXmlGenerator:
                         ET.SubElement(direction, 'offset').text = str(time - measure.start)
                     ET.SubElement(direction, 'sound', tempo=str(bpm))
 
+            for chord in chords:
+                if measure.start <= chord.start < stop:
+                    self._write_chord(elem, chord, interval, spelling(chord.start), chord.start - measure.start)
+
             marks = [mark for mark in part.marks if measure.start <= mark.time < stop or mark.time == stop == song_end]
             written = False
             for voice_idx, (staff, voice_number, voice) in enumerate(voices):
@@ -1455,6 +1484,28 @@ class MusicXmlGenerator:
         if alter:
             ET.SubElement(pitch_elem, 'alter').text = str(alter)
         ET.SubElement(pitch_elem, 'octave').text = str(max(0, octave))  # Below 16 Hz, only in effects; MusicXML has no lower one
+
+    @staticmethod
+    def _write_chord(elem: ET.Element, chord: Chord, interval: int, key: Tuple[int, bool], offset: int):
+        """Write a chord symbol as the player of a transposing instrument sees it."""
+        harmony = ET.SubElement(elem, 'harmony')
+
+        def write_note(tag: str, pitch_class: int):
+            step, alter, _ = spell(60 + pitch_class - interval, *key)
+            note = ET.SubElement(harmony, tag)
+            ET.SubElement(note, f"{tag}-step").text = step
+            if alter:
+                ET.SubElement(note, f"{tag}-alter").text = str(alter)
+
+        write_note('root', chord.root)
+        kind = ET.SubElement(harmony, 'kind')
+        kind.text = chord.kind
+        if chord.kind == 'none':
+            kind.set('text', 'N.C.')
+        elif chord.bass is not None:
+            write_note('bass', chord.bass)
+        if offset:
+            ET.SubElement(harmony, 'offset').text = str(offset)
 
     def _write_voice(self, elem: ET.Element, part_id: str, part: Part, measure: Measure,
                      spans: List[Tuple[int, int, Optional[ScoreNote]]], voice: str, spelling: Callable, marks: List[Mark],

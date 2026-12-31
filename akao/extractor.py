@@ -33,7 +33,7 @@ from psf import EXE_HEADER, list_psfs, memory_of
 class SequenceExtractor:
     """Main extractor class."""
 
-    def __init__(self, config_path: str, source_file: str, patch_based_tracks: bool = False):
+    def __init__(self, config_path: str, source_file: str, patch_based_tracks: bool = False, chords: bool = False):
         """Initialize with YAML config file and source ISO/ROM file, or a folder of PSF files."""
         with open(config_path, 'r') as f:
             self.config = yaml.safe_load(f)
@@ -109,7 +109,7 @@ class SequenceExtractor:
 
         # Initialize output generators
         self.midi_generator = MidiGenerator(self.format_handler, self.patch_based_tracks)
-        self.musicxml_generator = MusicXmlGenerator(self.format_handler, self.patch_based_tracks)
+        self.musicxml_generator = MusicXmlGenerator(self.format_handler, self.patch_based_tracks, chords)
 
     def _load_executable(self) -> bytes:
         """Load the console executable from the disc image."""

@@ -188,6 +188,11 @@ Paths below that are gitignored exist only on the owner's machine.
   - Metres are estimated: 12/8 for `81 84 88 89 8A 8C 9D 9E A1`, 5/4 for `85`, 3/4 for `8E 92 93`, 4/4 for the others. Which are wrong? They are in `arcade/scores.yaml`.
   - Pac-Man's "Intermission" has very short notes before the beat, now written as 32nds. They should probably be grace notes; would you write it another way?
 
+- [ ] **Are the estimated chord symbols useful?** (`gme-9rr.61`, asked 2026-12-31; ~5 minutes, low priority.) "Terra" and "Corridors of Time" are in
+  `akao/xml/review/2026-12-31-chords/` (gitignored). They are off unless you add `--chords`.
+  - Are the chords right, and are there too many changes, or too few?
+  - They are above the first pitched part. If that is a transposing instrument, they are in its key. Would you rather have them on a part in concert pitch?
+
 - [ ] **Do the scores of the other SNES games look right?** (`gme-9rr`, asked 2026-12-27; ~10 minutes.) Six PDFs are in
   `akao/xml/review/2026-12-27-snes/` (gitignored): F-Zero "Mute City", Mario World "Water" and "SMWorld 2", Lemmings "Lemming1", Gradius III
   "Desert" and "High Speed". The rest are in `snes/*/xml/`.

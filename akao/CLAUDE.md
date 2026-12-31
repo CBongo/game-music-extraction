@@ -34,6 +34,7 @@ The extractor is organized into focused modules for maintainability:
 - **akao/midi_channels.py** - Which voices share a MIDI channel in songs with more than 15
 - **akao/midi_slides.py** - Pitch slides as notes and pitch bends in MIDI files
 - **akao/musicxml_generator.py** - MusicXML scores: quantizing, ties, rests, tuplets, clefs, estimated keys. `write_score()` is also used by `tools/nspc_scores.py` for other SNES games and two arcade games, and `tools/midi_scores.py` for NES games
+- **akao/chords.py** - Estimates the chords of a song, for the chord symbols of `--chords`
 - **akao/score_parts.py** - Parts for players: shares the notes of each instrument among as few players as can play them
 - **akao/*.yaml** - Song configuration files (ff2.yaml, ff3.yaml, ff9.yaml, etc.)
 - **akao/label_instruments.py** - Writes the names chosen on a page of `tools/psx_instrument_page.py` to `akao/*_instruments.yaml`; see docs/akao-psx-instruments.md
@@ -161,6 +162,10 @@ A PSF file is the console's memory with the driver and one song. The source can 
 - **Checking all scores**: `tools/score_check.py` validates the scores of whole folders and ranks them by signs of bad notation (12 s for all games)
 - **Transposing instruments**: all of `TRANSPOSITIONS` sound right in MuseScore, and their concert keys and spelling equal those of the other parts (`gme-9rr.63`).
   A song in F# with an instrument in Bb is written in Gb, because that part would need 8 sharps
+- **Chord symbols** (`--chords`): `estimate_chords()` divides the song into stretches of up to 8 beats that fit a chord best, with a cost for each change.
+  Its costs were set on three arrangements of Pachelbel's Canon from the Sidplayer collection and checked on three others: root and mode are right in
+  84-93% of the beats of four of the six, and in 66% and 44% of the other two. Typical errors: a lone bass line gets chords, and two triads with common
+  notes become a seventh chord. On a transposing part the symbols are transposed with it
 - **Parts for players** (`--patch-based-tracks`): `arrange_parts()` gives each instrument as many parts as it has notes at the same time.
   An instrument is a sample of the game: two samples with the same `gm_patch` stay apart, in scores and MIDI files. Names hold the sample's number,
   not the song's slot (`instrument_name()`): "Flute 2 (17)". A PSX key split instrument has the numbers of its samples, "20-2B".

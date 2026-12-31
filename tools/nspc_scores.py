@@ -119,12 +119,13 @@ def main() -> None:
     parser.add_argument("game", choices=settings)
     parser.add_argument("songs", nargs="*")
     parser.add_argument("--patch-based-tracks", action="store_true", help="parts for the players of each instrument instead of one per voice")
+    parser.add_argument("--chords", action="store_true", help="write estimated chord symbols")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     folder, game = settings[args.game]
     output = args.output or folder / "xml"
     output.mkdir(parents=True, exist_ok=True)
-    generator, count = MusicXmlGenerator(None, args.patch_based_tracks), 0
+    generator, count = MusicXmlGenerator(None, args.patch_based_tracks, args.chords), 0
     for path in sorted((folder / "xml").glob("*.json")):
         name = path.stem.split(" - ")[0]
         if args.songs and name not in args.songs:

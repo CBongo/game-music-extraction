@@ -16,6 +16,7 @@ def main():
     """Main entry point."""
     # Parse command-line arguments
     patch_based_tracks = False
+    chords = False
     song_id_filter = None
     args = []
 
@@ -24,6 +25,8 @@ def main():
         arg = sys.argv[1 + i]
         if arg == '--patch-based-tracks':
             patch_based_tracks = True
+        elif arg == '--chords':
+            chords = True
         elif arg == '--song' and i + 1 < len(sys.argv[1:]):
             # Next arg is the song ID
             song_id_filter = int(sys.argv[1 + i + 1], 0)  # Support hex with 0x prefix
@@ -41,6 +44,7 @@ def main():
         print()
         print("Options:")
         print("  --patch-based-tracks    - One MIDI track per instrument and score parts for its players, instead of one per voice")
+        print("  --chords                - Write estimated chord symbols above the first pitched part of the score")
         print("  --song <id>             - Extract only the specified song ID (decimal or hex with 0x)")
         print()
         print("Examples:")
@@ -53,7 +57,7 @@ def main():
     source_file = args[1]
 
     try:
-        extractor = SequenceExtractor(config_file, source_file, patch_based_tracks=patch_based_tracks)
+        extractor = SequenceExtractor(config_file, source_file, patch_based_tracks=patch_based_tracks, chords=chords)
         extractor.extract_all(song_id_filter=song_id_filter)
     except Exception as e:
         print(f"\nError: {e}")

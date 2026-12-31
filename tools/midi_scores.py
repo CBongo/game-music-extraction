@@ -87,6 +87,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("folder", type=Path)
     parser.add_argument("songs", nargs="*")
+    parser.add_argument("--chords", action="store_true", help="write estimated chord symbols")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     folder = args.folder.resolve()
@@ -95,7 +96,7 @@ def main() -> None:
         parser.error(f"{folder.parent / 'scores.yaml'} has no {folder.name}")
     game, output, count = settings[folder.name], args.output or folder / "xml", 0
     output.mkdir(parents=True, exist_ok=True)
-    generator = MusicXmlGenerator(None, False)
+    generator = MusicXmlGenerator(None, False, args.chords)
     for path in sorted((folder / "mid").glob("*.mid")):
         name = path.stem.split("-")[0]
         if args.songs and name not in args.songs:

@@ -33,6 +33,7 @@ The scores have two intended uses:
 Scores are MusicXML files, meant to be opened and polished in notation software such as MuseScore.  By default there
 is one staff per voice of the game.  With `--patch-based-tracks` there are parts for the players of each instrument
 instead, and the same file serves as the conductor score: MuseScore makes a part for each instrument when it opens it.
+`--chords` adds estimated chord symbols above the first pitched part, for arrangers.
 
     python akao/extract_akao.py akao/som.yaml ROM --song 0x0D --patch-based-tracks
     python tools/nspc_scores.py mario --patch-based-tracks
