@@ -55,10 +55,8 @@ Paths below that are gitignored exist only on the owner's machine.
   - `instruments_ffx_drums.html`: 25 doubtful drums from "Darkness", "Aeon Battle" and "Illusion". We took them for drums because they have no clear pitch. Pick an instrument if
     one is melodic. This page does more for its length: 36% of the notes of all doubtful drums.
 
-- [ ] **What is this FF5 instrument?** (`gme-9rr.69`, asked 2026-12-30; ~2 minutes.) Open `akao/mid/review/instruments_ff5.html` (gitignored). It has one sound, sample `13`,
-  and saves `ff5_labels.json`. We call it an electric bass, but in "Harvest" it holds a high drone under the tune. A bagpipe or hurdy-gurdy?
-  - Also, by ear from "Slam Shuffle" (FF6): five of its instruments are plain synth waveforms that we call harpsichord (`low 01`), muted trumpet (`low 02`),
-    jazz guitar (`low 03`), "crystal" (`low 05`) and bass (`low 06`). Keep those names for what they play like, or call them synth leads?
+- [ ] **What should we call five synth sounds in FF6?** (`gme-9rr.69`, asked 2026-12-30; ~2 minutes.) Five instruments of "Slam Shuffle" are plain synth waveforms that we call
+  harpsichord (`low 01`), muted trumpet (`low 02`), jazz guitar (`low 03`), "crystal" (`low 05`) and bass (`low 06`). Keep those names for what they play like, or call them synth leads?
 
 - [ ] **Is "Swing" right for these songs?** (`gme-9rr.67`, asked 2026-12-30; ~3 minutes.) Nine songs whose beats are nearly all long-short pairs are now
   written in plain eighths and marked "Swing". Three PDFs are in `akao/xml/review/2026-12-30-swing/` (gitignored). Name any song that should have 12/8 or triplets.
@@ -369,6 +367,7 @@ Tell an agent when that happens, or when a maintainer comments.
 
 | question | answer | bead |
 |---|---|---|
+| What is FF5's sample `13`, the drone in "Harvest"? | 2027-01-01: a Clavi, not an electric bass; gritty like a distortion guitar, with an envelope like an organ's. | `gme-9rr.69` |
 | What instruments are the unnamed F-Zero samples? | 2026-12-31: all 17 named, in `snes/fzero/fzmus.pl`. Their octaves were right already. | `gme-cq9.2` |
 | Should Pac-Man's very short notes in "Intermission" be grace notes? | 2026-12-31: yes, that might clear up the score. They are now, and the notes are on sixteenths. | `gme-9rr.77` |
 | Are the estimated chords of "Terra" right? | 2026-12-31: yes, nearly all. "Corridors of Time" was more random; its 7sus4 chords were missing. | `gme-9rr.61` |
