@@ -37,6 +37,7 @@ Bugs it found (fixed):
 - **Drum samples played as instruments** (`0D`, `10`, `11`) gave program numbers above 127. They are drum notes now.
 - **Drum volume:** the volume commands were lost, because drums are on another channel. It is in the velocity now.
 - **Sample `21`** sounds an octave above the written note. All others with a clear pitch sound as written.
+- **Instruments:** the owner named the 17 samples that played as piano (2026-12-31). `0C` and `0D` are effects without a clear pitch.
 
 Song `11` has a wind sound on voices 3 and 4 that is part of the driver (`0A40`), not of the song. It isn't extracted.
 

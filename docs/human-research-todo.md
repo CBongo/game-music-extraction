@@ -220,10 +220,10 @@ Paths below that are gitignored exist only on the owner's machine.
   - Download the judgment and tell an agent where the file is.
   - **Why it matters:** the pitches and times are measured, but nobody has heard the result.
 
-- [ ] **What instruments are these F-Zero and Mario World samples?** (`gme-cq9.2` and `gme-cq9.4`, asked 2026-12-27; ~8 minutes per page.) Open
-  `instruments_fzero.html` (17 samples) and `instruments_mario.html` (11) in `akao/mid/review/` (gitignored). They work like the Chrono Trigger
-  page: pick the closest General MIDI instrument or drum, press Save, and tell an agent where `fzero_labels.json` and `mario_labels.json` are.
-  - **Short on time?** F-Zero `0A`, `20`, `0E`, `07` and `0D`; Mario World `0D`, `11`, `D0`, `D8` and `D3`.
+- [ ] **What instruments are these Mario World samples?** (`gme-cq9.4`, asked 2026-12-27; ~8 minutes.) Open `instruments_mario.html` (11 samples) in
+  `akao/mid/review/` (gitignored). It works like the F-Zero page: pick the closest General MIDI instrument or drum, press Save, and tell an agent
+  where `mario_labels.json` is.
+  - **Short on time?** `0D`, `11`, `D0`, `D8` and `D3`.
   - Mario World `D0`-`D8` are drum commands. `D3` and `D4` have a guess from 2001 (high bongo, high wood block); is it right?
 
 - [ ] **What instruments are the Lemmings samples?** (`gme-cq9.8`, asked 2026-12-27; ~20 minutes.) Open `instruments_lem.html` (42 samples, 15 of them
@@ -359,6 +359,7 @@ Tell an agent when that happens, or when a maintainer comments.
 
 | question | answer | bead |
 |---|---|---|
+| What instruments are the unnamed F-Zero samples? | 2026-12-31: all 17 named, in `snes/fzero/fzmus.pl`. Their octaves were right already. | `gme-cq9.2` |
 | Should Pac-Man's very short notes in "Intermission" be grace notes? | 2026-12-31: yes, that might clear up the score. They are now, and the notes are on sixteenths. | `gme-9rr.77` |
 | Are the estimated chords of "Terra" right? | 2026-12-31: yes, nearly all. "Corridors of Time" was more random; its 7sus4 chords were missing. | `gme-9rr.61` |
 | Is there a disc image of Front Mission 3? | 2026-12-31: yes, in `psx/fm3` on the drive with the FF7 disc. | `gme-55b.10` |
