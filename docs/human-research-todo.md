@@ -171,13 +171,12 @@ Paths below that are gitignored exist only on the owner's machine.
   - How far a ritardando goes isn't written if the tempo doesn't stay there, such as before "a tempo" or at the end. Do you want a number there?
 
 - [ ] **Do the arcade scores look right?** (`gme-9rr.56`, asked 2026-12-29; ~10 minutes.) PDFs are in `arcade/xml/review/2026-12-29/` (gitignored): "Sand Storm" by
-  voice and by instrument, "Aqua Illusion" and Pac-Man's two songs. The rest are in `arcade/gradius3/xml/`.
+  voice and by instrument, "Aqua Illusion" (Pac-Man's are settled). The rest are in `arcade/gradius3/xml/`.
   - Metres are estimated: 12/8 for `81 84 88 89 8A 8C 9D 9E A1`, 5/4 for `85`, 3/4 for `8E 92 93`, 4/4 for the others. Which are wrong? They are in `arcade/scores.yaml`.
-  - Pac-Man's "Intermission" has very short notes before the beat, now written as 32nds. They should probably be grace notes; would you write it another way?
 
 - [ ] **Are the estimated chord symbols useful?** (`gme-9rr.61`, asked 2026-12-31; ~5 minutes, low priority.) "Terra" and "Corridors of Time" are in
-  `akao/xml/review/2026-12-31-chords/` (gitignored). They are off unless you add `--chords`.
-  - Are the chords right, and are there too many changes, or too few?
+  `akao/xml/review/2026-12-31-chords/` (gitignored). They are off unless you add `--chords`. "Terra" is settled.
+  - "Corridors of Time" is a new version: it knows 7sus4 chords now, and has fewer stray changes. Is it better?
   - They are above the first pitched part. If that is a transposing instrument, they are in its key. Would you rather have them on a part in concert pitch?
 
 - [ ] **Do the scores of the other SNES games look right?** (`gme-9rr`, asked 2026-12-27; ~10 minutes.) Six PDFs are in
@@ -355,6 +354,8 @@ Tell an agent when that happens, or when a maintainer comments.
 
 | question | answer | bead |
 |---|---|---|
+| Should Pac-Man's very short notes in "Intermission" be grace notes? | 2026-12-31: yes, that might clear up the score. They are now, and the notes are on sixteenths. | `gme-9rr.77` |
+| Are the estimated chords of "Terra" right? | 2026-12-31: yes, nearly all. "Corridors of Time" was more random; its 7sus4 chords were missing. | `gme-9rr.61` |
 | Is there a disc image of Front Mission 3? | 2026-12-31: yes, in `psx/fm3` on the drive with the FF7 disc. | `gme-55b.10` |
 | May the music folder go into `GME_IMAGE_PATH`? | 2026-12-31: yes, added. `akao/tests/regression.py` now runs all 52 songs. | `gme-55b.3`, `gme-55b.4` |
 | Where is the lasting place of the Legend of Dragoon discs? | 2026-12-31: found in `psx/lod` on the drive with the FF7 disc. `lodmus.py` gives the same files from there. | `gme-55b.7` |

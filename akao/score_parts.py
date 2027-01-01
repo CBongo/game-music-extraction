@@ -48,7 +48,7 @@ HAND_MOVES = 0.05  # Per semitone
 WIDTH = 0.03  # Per semitone between the lowest and highest note of a hand
 OUT_OF_REACH = 0.3  # Per semitone, of a chord that is too wide, or of crossed hands
 SECOND_RHYTHM = 0.8  # New notes while the hand holds others
-FAR_SIDE = 0.02  # Per semitone more than an octave above the left hand's usual place, or below the right one's
+OUTSIDE_CLEF = 0.1  # Per ledger line of the outermost note, with the bass clef for the left hand and the treble clef for the right
 WAYS = 60  # Followed at the same time
 # Ledger lines x quarter notes that a new clef must save: in general, after a bar of rest, or for a first clef that isn't the usual one
 CLEF_CHANGE, CLEF_AFTER_REST, FIRST_CLEF = 12, 8, 8
@@ -603,7 +603,7 @@ def keyboard_hands(spans: List[Span]) -> Part:
                     pitches = [span.pitch for span in (*new[hand], *held[hand])]
                     width = max(pitches) - min(pitches)
                     total += HAND_MOVES * abs(middles[hand] - places[hand]) + WIDTH * width + OUT_OF_REACH * max(0, width - HAND_SPAN)
-                    total += SECOND_RHYTHM * bool(held[hand]) + FAR_SIDE * max(0, (middles[hand] - HANDS[hand]) * (1 - 2 * hand) - HAND_SPAN)
+                    total += SECOND_RHYTHM * bool(held[hand]) + OUTSIDE_CLEF * max(ledger_lines(span.pitch, hand == 0) for span in new[hand])
                 lower, upper = ([span.pitch for span in (*new[hand], *held[hand])] for hand in (0, 1))
                 if lower and upper:
                     total += OUT_OF_REACH * max(0, max(lower) - min(upper))
@@ -727,13 +727,14 @@ def ledger_lines(pitch: int, bass: bool) -> float:
     return max(lowest - pitch, pitch - highest, 0) / 3.5
 
 
-def choose_clefs(voices: List[List[ScoreNote]], bars: List[int], usual_bass: bool) -> List[bool]:
+def choose_clefs(voices: List[List[ScoreNote]], bars: List[int], usual_bass: bool, repeat: Optional[int] = None) -> List[bool]:
     """Choose the clef of a keyboard staff for each bar. It changes only where that saves enough ledger lines.
 
     Args:
         voices: Notes of the staff
         bars: Start of each bar
         usual_bass: Whether a staff like this normally has the bass clef
+        repeat: Index of the bar to which the song goes back at the end. Another clef there is one more change
 
     Returns:
         For each bar, whether it has the bass clef
@@ -747,20 +748,29 @@ def choose_clefs(voices: List[List[ScoreNote]], bars: List[int], usual_bass: boo
                     lines[bar][bass] += (max(ledger_lines(pitch, bass) for pitch in note.pitches)
                                          * min(1, (note.end - note.start) / QUARTER))
                     resting[bar] = False
-    costs = [0.0 if bass == usual_bass else FIRST_CLEF for bass in (False, True)]
-    came_from = []
     # Bars of rest before the first note have its clef
     first = resting.index(False) if False in resting else 0
-    for bar, after_rest in zip(lines[first:], [False, *resting[first:]]):
-        change = CLEF_AFTER_REST if after_rest else CLEF_CHANGE
-        # If both are equal, change as late as possible
-        origin = [(not bass) if costs[not bass] + change <= costs[bass] else bass for bass in (False, True)]
-        costs = [costs[origin[bass]] + change * (origin[bass] != bass) + bar[bass] for bass in (False, True)]
-        came_from.append(origin)
-    path = [costs[True] < costs[False]]
-    for origin in reversed(came_from[1:]):
-        path.append(origin[path[-1]])
-    return path[-1:] * first + path[::-1]
+
+    def cheapest(again: Optional[bool]) -> Tuple[float, List[bool]]:
+        """Cost and clefs, with a given clef at the repeat if there is one."""
+        costs = [0.0 if bass == usual_bass else FIRST_CLEF for bass in (False, True)]
+        came_from = []
+        for idx, (bar, after_rest) in enumerate(zip(lines[first:], [False, *resting[first:]]), first):
+            change = CLEF_AFTER_REST if after_rest else CLEF_CHANGE
+            # If both are equal, change as late as possible
+            origin = [(not bass) if costs[not bass] + change <= costs[bass] else bass for bass in (False, True)]
+            costs = [costs[origin[bass]] + change * (origin[bass] != bass) + bar[bass] for bass in (False, True)]
+            if again is not None and idx == max(first, repeat or 0):
+                costs[not again] = float('inf')
+            came_from.append(origin)
+        if again is not None:
+            costs[not again] += CLEF_CHANGE
+        path = [costs[True] < costs[False]]
+        for origin in reversed(came_from[1:]):
+            path.append(origin[path[-1]])
+        return min(costs), path[-1:] * first + path[::-1]
+
+    return min((cheapest(again) for again in ((None,) if repeat is None else (False, True))), key=lambda way: way[0])[1]
 
 
 def join_guitars(lines: List[List[Span]]) -> List[List[Span]]:

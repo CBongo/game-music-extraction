@@ -2,6 +2,7 @@
 # forte_level: level written as f, the median over the songs of the loudest voice's usual level
 # ticks: driver ticks per quarter note, if not as in the MIDI file
 # time_signature: 4/4 if not given. The song data has none; these follow from how the rhythm repeats
+# grid: equal parts of a quarter note that all notes start on, for songs whose driver can't divide a beat evenly
 # key: such as "D major"; estimated if not given
 fzero:
   forte_level: 113
@@ -13,6 +14,7 @@ lem:
   forte_level: 74
   songs:
     "14": {time_signature: 3/4}  # Doggie
+    "16": {ticks: 16, time_signature: 6/8}  # TenLem
 gradius3:
   forte_level: 79
   ticks: 24

@@ -45,6 +45,7 @@ HIGH_NOTE = 91  # From here on, notes have more than three ledger lines above th
 HIGH_PART = 0.25  # A treble clef with an 8 above needs this part of the notes to be high
 GRACE_SLUR = '4'  # Number of the slurs of grace notes. The voices have 1 to 3 and, on two staves, 5 and 6
 COUNT_EIGHTHS = 45  # In 6/8 and the like, slower dotted quarters than this are counted in eighths
+MOST_TAILS = 8  # Notes of an echo that may ring from the end of a loop into its first bar, and are left out there
 TEMPO_STEP = 192  # Tempo changes in one direction, at most this far apart, are a ritardando or accelerando
 TEMPO_HOLD = 192  # The tempo at its end is written if it lasts longer than this
 SAME_TEMPO = 0.02  # Tempos this close are the same one again, "a tempo"
@@ -165,11 +166,14 @@ def find_repeat(parts: List[Part], measures: List[Measure], intro: int, loop: in
     # Find where both loops become the same. Playback stops after the second one, which
     # cuts notes held into the next loop, so ignore how long those last.
     stop = intro + loop
-    begin = max((start for start, _ in voice_loops), default=intro)
+    earliest = min((start for start, _ in voice_loops), default=intro)  # Echoes may begin their loop a little later
+    missing, tails = [], []  # Starts of notes that only the first or only the second pass has
     for part in parts:
         first = {(start, min(end, stop), pitch) for start, end, pitch, *_ in part.notes if start < stop}
         second = {(start - loop, min(end - loop, stop), pitch) for start, end, pitch, *_ in part.notes if start >= loop}
-        begin = max([begin] + [note[0] + 1 for note in first ^ second])
+        missing += [note[0] for note in first - second]
+        tails += [note[0] for note in second - first]
+    begin = max([earliest - SHIFT, *(time + 1 for time in missing + tails)])
     if begin > intro + loop // 2:
         return None
 
@@ -178,12 +182,16 @@ def find_repeat(parts: List[Part], measures: List[Measure], intro: int, loop: in
         return {(idx, end - time, pitch) for idx, part in enumerate(parts)
                 for start, end, pitch, *_ in part.notes if start < time - SHIFT and end > time + SHIFT}
 
-    bars = [m.start for m in measures if begin - SHIFT <= m.start < stop]
-    usable = [(bar, len(held(bar))) for bar in bars if held(bar) == held(bar + loop)]
-    if not usable:
+    def loses_only_tails(measure: Measure) -> bool:
+        """Whether the loop begins here and the passes differ from this bar on only by what rings into it: held notes, or the last ones of an echo."""
+        after, before = ([time - measure.start for time in times if time >= measure.start - SHIFT] for times in (tails, missing))
+        return (measure.start >= intro - QUARTER and not held(measure.start) and len(after) + len(before) <= MOST_TAILS and max(after, default=0) < measure.length
+                and max(before, default=0) < measure.length // 2)
+
+    bars = [m for m in measures if earliest - SHIFT <= m.start < stop]
+    start = next((m.start for m in bars if loses_only_tails(m) or m.start >= begin and held(m.start) == held(m.start + loop)), None)
+    if start is None:
         return None
-    # Prefer a barline nearby that no note is held across
-    start = next((bar for bar, count in usable[:4] if not count), usable[0][0])
     length = round(loop / 48) * 48
     if abs(length - loop) > SHIFT:
         length = round(loop / 12) * 12
@@ -1274,7 +1282,7 @@ class MusicXmlGenerator:
         marks: List[Tuple[int, int]] = []
         jumped = True
         since, previous, level = 0, 0, 0.0  # since: start of a fade whose steps are too small to see in whole numbers
-        for time, exact in sorted(tempos):
+        for time, exact in sorted(dict(tempos).items()):  # Of several at one time, the last one counts
             bpm = round(exact)
             jump = time - previous > 12 or abs(exact - level) >= SMALL_CHANGE * level
             if jump or abs(exact - level) >= 1:
@@ -1327,7 +1335,8 @@ class MusicXmlGenerator:
         for number, staff in enumerate(part.staves, 1):
             if staff.keyboard and not staff.clef:
                 usual_bass = staff is part.lower or not part.lower and clefs[0][0] == 'F'
-                in_bass = choose_clefs(staff.voices, [measure.start for measure in measures], usual_bass)
+                again = next((idx for idx, measure in enumerate(measures) if measure.repeat_start), None)
+                in_bass = choose_clefs(staff.voices, [measure.start for measure in measures], usual_bass, again)
                 treble = [p - interval for voice in staff.voices for note in voice for p in note.pitches
                           if not in_bass[bisect_right(starts, note.start) - 1]]
                 names = [('F', '4', 0) if bass else ('G', '2', int(is_high(treble))) for bass in in_bass]
@@ -1506,11 +1515,18 @@ class MusicXmlGenerator:
 
         write_note('root', chord.root)
         kind = ET.SubElement(harmony, 'kind')
-        kind.text = chord.kind
+        sus7 = chord.kind == 'seventh-suspended-fourth'
+        kind.text = 'suspended-fourth' if sus7 else chord.kind
+        if sus7:
+            kind.set('text', '7sus4')
         if chord.kind == 'none':
             kind.set('text', 'N.C.')
         elif chord.bass is not None:
             write_note('bass', chord.bass)
+        if sus7:
+            degree = ET.SubElement(harmony, 'degree', {'print-object': 'no'})
+            for tag, text in (('degree-value', '7'), ('degree-alter', '0'), ('degree-type', 'add')):
+                ET.SubElement(degree, tag).text = text
         if offset:
             ET.SubElement(harmony, 'offset').text = str(offset)
 

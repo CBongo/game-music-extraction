@@ -15,6 +15,8 @@ import json
 from pathlib import Path
 import sys
 
+GRACE = 0.11  # Quarter notes. Longest grace note of songs with a grid
+LONGEST_GAP = 0.33  # Quarter notes. Longer rests between their notes are written
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "akao"))
 
@@ -91,6 +93,35 @@ def align(voices: list, intro: int, beats: int, beat_type: int) -> tuple[int, li
     return intro + shift, [(0, *metre)]
 
 
+def snap(voices: list, parts: int) -> None:
+    """Put the notes of a song on a grid, in place, where the driver's lengths can't divide a beat evenly.
+
+    Very short notes that lead into another become its grace notes. Short rests are left out: they only separate the notes.
+    """
+    step = QUARTER / parts
+
+    def place(time: float) -> int:
+        return round(int(time / step + 0.5) * step)
+
+    for voice in voices:
+        notes = sorted((e for e in voice["events"] if e["type"] == "note"), key=lambda e: e["time"])
+        kept, run = [], []
+        for note, following in zip(notes, [*notes[1:], None]):
+            end = note["time"] + note["written_duration"]
+            if following and note["written_duration"] <= GRACE * QUARTER and following["time"] - end <= 1:
+                run.append(note)
+                continue
+            start = run[0]["time"] if run else note["time"]
+            kept.append({**note, "time": place(start), "played": (start, end), "graces": tuple(grace["note"] for grace in run)})
+            run = []
+        for note, following in zip(kept, [*kept[1:], None]):
+            _, end = note.pop("played")
+            short = following and following["played"][0] - end <= LONGEST_GAP * QUARTER
+            last = following["time"] if short else place(end)
+            note["duration"] = note["written_duration"] = max(last - note["time"], round(step))
+        voice["events"] = kept + [e for e in voice["events"] if e["type"] != "note"]
+
+
 def write(generator: MusicXmlGenerator, forte: float, options: dict, metres: list, song: tuple[str, list, int, int], path: Path) -> None:
     """Write a score of (title, voices, intro, loop) to path, with the settings of the song.
 
@@ -99,6 +130,8 @@ def write(generator: MusicXmlGenerator, forte: float, options: dict, metres: lis
     title, voices, intro, loop = song
     if "time_signature" in options:
         metres = [(0, *map(int, options["time_signature"].split("/")))]
+    if "grid" in options:
+        snap(voices, options["grid"])
     signatures = metres or [(0, 4, 4)]
     _, beats, beat_type = signatures[0]
     if len(signatures) > 1:  # The composer's own bars

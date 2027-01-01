@@ -18,3 +18,5 @@ gradius3:
     "A1": {ticks: 32, time_signature: 12/8}  # Unused 3
 pacman:
   forte_level: 120
+  songs:
+    "01": {grid: 4}  # Intermission. Its notes are up to two frames from the sixteenths of 5 frames

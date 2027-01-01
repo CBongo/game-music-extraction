@@ -183,7 +183,8 @@ A PSF file is the console's memory with the driver and one song. The source can 
   Where instruments alternate quickly (4 or more in a row, each two of them within 2 bars of 4/4), the passage gets one text, "alternating:" and their names.
   Drums have none: their place on the staff shows them
 - **Repeats in scores**: MusicXML writes intro + one loop with repeat barlines when all voices repeat
-  together (`find_repeat()`), otherwise intro + 2 loops. MIDI always has intro + 2 loops
+  together (`find_repeat()`), otherwise intro + 2 loops. MIDI always has intro + 2 loops. The repeat starts where the loop does, even if
+  a few notes at the end of the loop ring into it: those are left out there
 - **Shortened parts**: `tools/part_scores.py` reads a finished score and writes a file per part with its own repeats, voltas and
   "Play N times", keeping the score's bar numbers. It unfolds each part again and compares it with the score. The song data's jump commands
   aren't used: many games never have them, and comparing the notes finds the voltas anyway

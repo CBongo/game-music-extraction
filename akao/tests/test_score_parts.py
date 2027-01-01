@@ -6,7 +6,7 @@ import unittest
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from musicxml_generator import QUARTER, MusicXmlGenerator, build_measures, choose_clef, choose_grid, estimate_key, judge_feel, make_compound, mark_dynamics, mark_staccato, restate_tempos, straighten_swing, set_keys, tempo_unit, write_tempos  # noqa: E402
+from musicxml_generator import QUARTER, MusicXmlGenerator, build_measures, choose_clef, choose_grid, estimate_key, find_repeat, judge_feel, make_compound, mark_dynamics, mark_staccato, restate_tempos, straighten_swing, set_keys, tempo_unit, write_tempos  # noqa: E402
 from score_parts import SHIFT, Part, ScoreNote, Span, align_strums, arrange_parts, choose_clefs, divide, drop_echoes, find_graces, mark_instruments, merge_tremolos, merge_trills, split_slides, two_voices  # noqa: E402
 
 
@@ -263,6 +263,30 @@ class ScorePartsTest(unittest.TestCase):
         self.assertEqual(choose_clefs([low[:12] + high[12:16] + low[16:]], bars, True), [True] * 8)
         self.assertEqual(choose_clefs([low[:12] + high[12:]], bars, True), [True] * 3 + [False] * 5)
         self.assertEqual(choose_clefs([high[12:]], bars, True), [False] * 8)  # Rests at the start have the clef of the first notes
+        # After low notes the song goes back to a bar in the middle, so that has the bass clef too
+        middle = [ScoreNote(0, QUARTER * 4, [84])] + [ScoreNote(QUARTER * 4 * bar, QUARTER * 4 * (bar + 1), [pitch]) for bar, pitch in ((1, 64), (2, 40), (3, 40), (4, 40))]
+        self.assertEqual(choose_clefs([middle], bars[:5], False), [False, False, True, True, True])
+        self.assertEqual(choose_clefs([middle], bars[:5], False, 1), [False, True, True, True, True])
+
+    def repeat_of(self, melody, *echo):
+        """Bars of the repeat of a song with a loop of four bars after a bar of intro, played twice, and an echo voice."""
+        loop = [note(384 + t, 384 + t + 96, pitch) for t, pitch in melody]
+        parts = [Part('', [note(0, 384, 50)] + [n._replace(start=n.start + t, end=n.end + t) for t in (0, 1536) for n in loop]), Part('', list(echo))]
+        repeat = find_repeat(parts, build_measures([(0, 4, 4)], 3456), 384, 1536, [(384, 1536), (408, 1536)])
+        return repeat and (repeat[0] / 384, repeat[1] / 384)
+
+    def test_repeat_starts_with_the_loop(self):
+        melody = [(t, 60 + t // 96) for t in range(0, 1536, 96)]
+        self.assertEqual(self.repeat_of(melody), (1, 5))
+        # The end of the loop rings into its first bar, by a held note or some of an echo
+        self.assertEqual(self.repeat_of(melody, note(1900, 1960, 70, 1), note(3436, 3456, 70, 1)), (1, 5))
+        self.assertEqual(self.repeat_of(melody, *(note(1920 + t, 1940 + t, 70, 1) for t in (24, 48, 72))), (1, 5))
+        # Notes at the end of the loop that the intro doesn't have aren't left out
+        late = Part('', [note(1536, 1920, 50), note(3072, 3456, 50)])
+        parts = [Part('', [note(t, t + 384, 62) for t in range(0, 3456, 384)]), late]
+        self.assertEqual(find_repeat(parts, build_measures([(0, 4, 4)], 3456), 384, 1536, [(0, 1536), (384, 1536)]), (384, 1920))
+        # The second pass has other notes in its second bar
+        self.assertEqual(self.repeat_of(melody, *(note(2304 + t, 2324 + t, 70, 1) for t in range(0, 288, 24))), (3, 7))
 
     def echo(self, delay, level, pitches=(60, 64, 67, 72), voice=1):
         return [Span(t * 24 + delay, t * 24 + delay + 20, pitches[t % len(pitches)] + t // 8, (level, level), voice=voice)

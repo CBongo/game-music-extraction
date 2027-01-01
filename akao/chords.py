@@ -2,16 +2,18 @@
 from collections import defaultdict
 from typing import Dict, List, NamedTuple, Optional, Tuple
 
-# MusicXML kind -> semitones above the root, and what it costs for being less usual than a triad
+# Kind, in MusicXML's words if it has one -> semitones above the root, and what it costs for being less usual than a triad
 KINDS: Dict[str, Tuple[Tuple[int, ...], float]] = {
     'major': ((0, 4, 7), 0), 'minor': ((0, 3, 7), 0),
     'dominant': ((0, 4, 7, 10), 0.25), 'minor-seventh': ((0, 3, 7, 10), 0.25), 'major-seventh': ((0, 4, 7, 11), 0.25),
     'diminished': ((0, 3, 6), 0.3), 'augmented': ((0, 4, 8), 0.4),
     'half-diminished': ((0, 3, 6, 10), 0.4), 'diminished-seventh': ((0, 3, 6, 9), 0.4),
+    'seventh-suspended-fourth': ((0, 5, 7, 10), 0.5),  # MusicXML has no kind for it
     'suspended-fourth': ((0, 5, 7), 0.4), 'suspended-second': ((0, 2, 7), 0.4),
     'power': ((0, 7), 0.4),
 }
 CHANGE = (0.7, 0.5, 0.3)  # Cost of a new chord within a half bar, in the middle of a bar and at a barline
+BRIEF = 0.8  # Cost of a chord that lasts one beat: more often the bass leads to the next one
 OUTSIDE = 1.0  # Cost of a beat of notes that aren't in the chord
 FOURTH_NOTE = 0.08  # Cost of a beat of a chord of four notes, so that it doesn't stand for two triads in turn
 MOST = 0.6  # Share of the sound that a chord must have
@@ -81,7 +83,7 @@ def estimate_chords(notes: List[Tuple[int, int, int]], beats: List[Beat]) -> Lis
             low = basses[start]
             if low is not None:
                 bass[low % 12] += 1
-            change = CHANGE[beats[start].strength] if start else 0
+            change = (CHANGE[beats[start].strength] if start else 0) + BRIEF * (end - start == 1 < len(beats))
             score, root, kind = judge(profile, bass)
             options.append((best[start][0] - change + score, start, root, kind))
         best.append(max(options))
