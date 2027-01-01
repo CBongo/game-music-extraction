@@ -1,5 +1,6 @@
 # Settings for tools/midi_scores.py; nes/scores.yaml describes them
 lod:
+  early_releases: true
   forte_level: 83  # Median over the songs of the loudest voice's usual level
   songs:
     # Estimated by tools/metre_estimate.py, 89% or more. "6E" is another version of "95"

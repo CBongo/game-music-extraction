@@ -115,6 +115,7 @@ class Span(NamedTuple):
     tremolo: int = 0  # Ticks from stroke to stroke, if it is a tremolo or roll
     fermata: bool = False
     pedal: int = 0  # Time at which the pedal is let go, if it holds the note after its end
+    staccato: bool = False  # Sounds for at most half of its written length
 
 
 def split_slides(span: Span, slides: List[Tuple[int, int, int]]) -> List[Span]:

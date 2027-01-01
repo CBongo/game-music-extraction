@@ -174,6 +174,11 @@ Paths below that are gitignored exist only on the owner's machine.
   voice and by instrument, "Aqua Illusion" (Pac-Man's are settled). The rest are in `arcade/gradius3/xml/`.
   - Metres are estimated: 12/8 for `81 84 88 89 8A 8C 9D 9E A1`, 5/4 for `85`, 3/4 for `8E 92 93`, 4/4 for the others. Which are wrong? They are in `arcade/scores.yaml`.
 
+- [ ] **Do these Final Fantasy X scores read well?** (`gme-9rr.75`, asked 2026-12-31; ~5 minutes.) Open these in `ps2/ffx/xml/` (gitignored):
+  - "Darkness" (`412`) is written at 88 with sixteenths; the game has 32nds at 44. Right?
+  - "Auron's Theme" (`212`) has chords strummed down and up in turn, now with strum signs. Is that how you hear them?
+  - Notes that sound for at most half of their length have a staccato dot, as in "Illusion" (`121`). Too many dots?
+
 - [ ] **Are the estimated chord symbols useful?** (`gme-9rr.61`, asked 2026-12-31; ~5 minutes, low priority.) "Terra" and "Corridors of Time" are in
   `akao/xml/review/2026-12-31-chords/` (gitignored). They are off unless you add `--chords`. "Terra" is settled.
   - "Corridors of Time" is a new version: it knows 7sus4 chords now, and has fewer stray changes. Is it better?

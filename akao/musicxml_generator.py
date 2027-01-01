@@ -334,7 +334,7 @@ def quantize(part: Part, measures: List[Measure], compound: bool = False) -> int
     for (start, end, tremolo, *line), spans in sorted(chords.items()):
         note = ScoreNote(start, end, sorted({span.pitch for span in spans}),
                          (max(span.levels[0] for span in spans), max(span.levels[1] for span in spans)),
-                         any(span.slurred for span in spans), line=line[0] if line else 0,
+                         any(span.slurred for span in spans), all(span.staccato for span in spans), line=line[0] if line else 0,
                          strum=next((span.strum for span in spans if span.strum), ''),
                          echoed=any(span.echoed for span in spans),
                          slide=next((span.slide for span in spans if span.slide), 0),
@@ -1244,7 +1244,7 @@ class MusicXmlGenerator:
     def _make_parts(self, parsed_tracks: List[Dict]) -> List[Part]:
         """Collect notes into parts: one per voice, one for the noise generator and one for all drums."""
         def spans(events: List[Dict]) -> List[Span]:
-            extras = ('change', 'fermata', 'strum', 'graces', 'pedal')
+            extras = ('change', 'fermata', 'strum', 'graces', 'pedal', 'staccato')
             return [span for e in events for span in split_slides(Span(e['time'], e['time'] + e['written_duration'], e['note'], e['levels'], e['slurred'],
                          track['voice_num'], e['program'], e['instrument'], e['named'], **{name: e[name] for name in extras if name in e}),
                                                                   e.get('slides', []))]

@@ -9,31 +9,35 @@ Usage: python tools/midi_scores.py FOLDER [SONG ...] [--output FOLDER]
   OUTPUT is FOLDER/xml if not given.
 """
 import argparse
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from pathlib import Path
 import re
+from statistics import median_low
 import sys
 
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from follow_beat import OVERLAP, follow_beat  # noqa: E402
-from nspc_scores import QUARTER, MusicXmlGenerator, write  # noqa: E402
+from nspc_scores import QUARTER, SHIFT, MusicXmlGenerator, write  # noqa: E402
 from vgmtrans_compare import midi_events  # noqa: E402
 
 LEAD = 80  # GM program of the voices without one: a square wave
 FULL = 127  # Volume of a channel that has none
+EARLY = 3  # Ticks by which a note may pass its written end and not be longer
+STRUM = 5  # Most ticks from string to string of a strummed chord
+STEADY = 8  # Fewest starts of a voice to judge whether it is always late
 SHORT = QUARTER // 16  # Shorter notes are plucks that ring on after they are let go. They are written as 16ths, or up to the next note
 
 
-def read_midi(path: Path, bar: float | None = None) -> tuple[list, int, int, list[tuple[int, int, int]]]:
+def read_midi(path: Path, bar: float | None = None, double: bool = False) -> tuple[list, int, int, list[tuple[int, int, int]]]:
     """Voices with events in ticks of the score writer, intro, loop (0 if none), and the metres of the file as (time, beats, beat type).
 
     The voices and metres have the loop twice, as in AKAO songs. BAR is the length of a bar in quarter notes, for songs that were played freely.
-    They get the rhythm that follow_beat() finds.
+    They get the rhythm that follow_beat() finds. DOUBLE writes all notes twice as long, at twice the tempo.
     """
-    division = int.from_bytes(path.read_bytes()[12:14], "big")
+    division = int.from_bytes(path.read_bytes()[12:14], "big") // (2 if double else 1)
 
     def scaled(tick: float) -> int:
         return round(tick * QUARTER / division)
@@ -55,7 +59,7 @@ def read_midi(path: Path, bar: float | None = None) -> tuple[list, int, int, lis
         elif status == 0xFF and data[0] == 6:
             markers[data[2:].decode("latin-1")] = time
         elif status == 0xFF and data[0] == 0x51:
-            tempos[time] = 6e7 / int.from_bytes(data[2:5], "big")
+            tempos[time] = 6e7 / int.from_bytes(data[2:5], "big") * (2 if double else 1)
         elif status == 0xFF and data[0] == 0x58:
             metres[time] = (data[2], 1 << data[3])
         elif kind == 12:
@@ -156,6 +160,73 @@ def read_midi(path: Path, bar: float | None = None) -> tuple[list, int, int, lis
     return (voices, scaled(first), scaled(stop) - scaled(first), signatures) if stop is not None else (voices, 0, 0, signatures)
 
 
+def align_strums(voices: list) -> None:
+    """Let the notes of strummed chords start together, in place: three or more notes, one soon after the other, up or down in equal steps."""
+    for voice in voices:
+        notes = sorted((e for e in voice["events"] if e["type"] == "note" and not e["percussion"]), key=lambda e: (e["time"], e["note"]))
+        chords: list[list] = []
+        for note in notes:
+            chord = chords[-1] if chords else []
+            steps = {b["time"] - a["time"] for a, b in zip(chord, [*chord[1:], note])}
+            rising = {b["note"] > a["note"] for a, b in zip(chord, [*chord[1:], note])}
+            if chord and len(steps) == len(rising) == 1 and 0 < min(steps) <= STRUM and min(e["time"] + e["duration"] for e in chord) > note["time"]:
+                chord.append(note)
+            else:
+                chords.append([note])
+        for chord in chords:
+            if len(chord) < 3:
+                continue
+            start, strum = median_low(e["time"] for e in chord), "up" if chord[0]["note"] < chord[-1]["note"] else "down"
+            for note in chord:
+                end = note["time"] + note["duration"]
+                note.update(time=start, duration=end - start, written_duration=end - start, strum=strum)
+
+
+def grid_misses(starts: set[int], shift: int) -> tuple[float, int]:
+    """For notes that are all SHIFT ticks late: the share that is on a grid of sixteenths or parts of a triplet, and how far they are from it in total."""
+    grids = [[min((start - shift) % step, (shift - start) % step) for start in starts] for step in (QUARTER // 4, QUARTER // 6)]
+    return max(sum(miss <= 1 for miss in misses) for misses in grids) / len(starts), min(map(sum, grids))
+
+
+def align_voices(voices: list, intro: int, loop: int) -> None:
+    """Move voices that are a few ticks late or early all the time onto the beat, in place. Games do that for echoes and a fuller sound."""
+    for voice in voices:
+        notes = [e for e in voice["events"] if e["type"] == "note"]
+        starts = {note["time"] for note in notes}
+        if len(starts) < STEADY or grid_misses(starts, 0)[0] >= 0.5:
+            continue
+        if sum(min(start % 12, -start % 12) <= 1 for start in starts) >= len(starts) / 2:
+            continue  # Real 32nds
+        fits = {shift: grid_misses(starts, shift) for shift in range(-SHIFT, SHIFT + 1)}
+        # Of two that are as good, late is more usual
+        shift = min((s for s in fits if fits[s][0] >= 0.95), key=lambda s: (fits[s][1], abs(s), -s), default=0)
+        for note in notes:
+            note["time"] = max(0, note["time"] - shift)
+            if loop and note["time"] >= intro + 2 * loop:
+                note["time"] -= 2 * loop  # Early first note of the loop
+
+
+def write_lengths(voices: list, intro: int, loop: int) -> None:
+    """Give notes that are let go early their written length, in place: up to the next note, or a whole number of sixteenths or parts of a triplet."""
+    for voice in voices:
+        notes = [e for e in voice["events"] if e["type"] == "note" and not e["percussion"]]
+        starts = {note["time"] for note in notes}
+        starts = sorted(starts | {start + 2 * loop for start in starts if intro <= start < intro + loop})  # The loop goes on after the second pass
+        for note in notes:
+            start, played = note["time"], note["duration"]
+            idx = bisect_left(starts, start + max(EARLY + 1, played - SHIFT))
+            limit = starts[idx] - start if idx < len(starts) else None
+            # The grid that has the next note on it
+            step = next((step for step in (QUARTER // 4, QUARTER // 6, QUARTER // 8) if limit is None or limit % step == 0), None)
+            if step:
+                length = max(1, -((EARLY - played) // step)) * step
+                length = length if limit is None else min(length, limit)
+            else:
+                length = limit if limit <= played * 4 / 3 else played
+            note["written_duration"] = length
+            note["staccato"] = length >= QUARTER // 6 and played * 2 <= length
+
+
 def repeat_metres(metres: dict, first: int, stop: int, division: int) -> dict:
     """Add the metres of the second pass of the loop. Bars of other lengths fill the gaps if the loop starts or ends inside a bar."""
     changes = sorted((time, metre) for time, metre in metres.items() if time < stop)
@@ -211,7 +282,11 @@ def main() -> None:
         if options.get("follow_beat"):
             beats, beat_type = map(int, options["time_signature"].split("/"))
             bar = 4 * beats / beat_type
-        voices, intro, loop, metres = read_midi(path, bar)
+        voices, intro, loop, metres = read_midi(path, bar, options.get("double_time", False))
+        if game.get("early_releases") and not bar:
+            align_strums(voices)
+            align_voices(voices, intro, loop)
+            write_lengths(voices, intro, loop)
         generator.patch_based_tracks = args.patch_based_tracks or options.get("patch_based_tracks", False)
         if voices:
             write(generator, game["forte_level"], options, metres, (path.stem, voices, intro, loop), output / f"{path.stem}.musicxml")

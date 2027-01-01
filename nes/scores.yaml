@@ -1,7 +1,9 @@
 # Settings for tools/midi_scores.py, by game folder and song (the start of the file name).
 # forte_level: level written as f, the median over the songs of the louder square's usual level
+# early_releases: the MIDI files have how long the notes sound, not their written lengths, so find those, and align voices that are always a little late
 # time_signature: that of the MIDI file, or 4/4, if not given. These are estimates of 80% or more (docs/metre-estimate.md)
 # barline: time of a barline in quarter notes, for songs in which the loop doesn't start on one, such as with a delayed second voice
+# double_time: write all notes twice as long, at twice the tempo
 # key: such as "D major"; estimated if not given
 bionic:
   forte_level: 104

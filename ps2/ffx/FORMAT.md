@@ -68,7 +68,7 @@ An opcode that isn't in the table ends the track.
 
 **Volume.** Velocity, sample volume, volume, expression and song volume are multiplied. The sound chip's volume is linear, so a MIDI value is the square root (`linear_to_midi()`).
 
-**Timing.** Some songs were played live, not entered in steps, such as the piano of "In Zanarkand". Their tempo events are steady, but few notes keep to them, and a pause moves all later notes off the barlines. `follow_beat` in `../scores.yaml` finds the written rhythm; `tools/follow_beat.py` describes how. In that song the pedal is let go just before nearly every barline.
+**Timing.** Most songs are exact, but not as written: notes are let go a little early (40 of 48 ticks), strings of a chord start 2 ticks apart, and some voices are a few ticks late or early throughout. `tools/midi_scores.py` evens that out in the scores (`early_releases`). Some songs were played live, not entered in steps, such as the piano of "In Zanarkand". Their tempo events are steady, but few notes keep to them, and a pause moves all later notes off the barlines. `follow_beat` in `../scores.yaml` finds the written rhythm; `tools/follow_beat.py` describes how. In that song the pedal is let go just before nearly every barline.
 
 **Metre.** Fifteen songs change it, "Attack" ten times. Loops may start inside a bar: "In Zanarkand" goes back to the third beat of bar 13.
 
