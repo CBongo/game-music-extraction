@@ -244,6 +244,10 @@ Paths below that are gitignored exist only on the owner's machine.
 
 ## 2. Things you know and the data doesn't
 
+- [ ] **Do you recognise this Final Fantasy X song?** (`gme-55b.17`, asked 2026-12-31; ~3 minutes, just curious.) `ps2/ffx/mid/ffx080-unknown.mid` (gitignored) is on
+  the disc but not in the PSF rip: a melody in 3/4 over a bass and repeated chords. Its instruments are missing from the disc, so it plays as piano and may be an octave off.
+  - `ffx142-unknown` and `ffx144-unknown` in the same folder have no title either. Do you know those?
+
 - [ ] **Where are the barlines in these Legend of Dragoon songs?** (`gme-55b.7`, asked 2026-12-30; ~5 minutes.) The files are in `psx/lod/xml/` (gitignored). All are written in 4/4
   from the first beat, but the estimate is unsure about `0F` Boss Battle 2, `15` Valley of Corrupted Gravity, `2B` Sorrow and `66` Lennus's Death. Which note is the first beat of a bar?
 

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Extract the music of Final Fantasy X (PS2) from a PSF2 rip to MIDI and text (gme-55b.15).
+"""Extract the music of Final Fantasy X (PS2) from a PSF2 rip or the disc to MIDI and text (gme-55b.15, gme-55b.17).
 
     python ps2/ffx/ffxmus.py RIP [ID ...]        # writes mid/ and txt/ in the current folder
+    python ps2/ffx/ffxmus.py IMAGE [ID ...]      # the songs that only the disc has, listed in songs.yaml
     python ps2/ffx/ffxmus.py RIP --measure       # measure the samples, for songs.yaml
     python tools/midi_scores.py ps2/ffx          # then scores, with the settings in ps2/scores.yaml
 
-RIP is a folder of .minipsf2 files. The first word of a file name is the song's ID, the rest its title. FORMAT.md in this folder describes the format.
+RIP is a folder of .minipsf2 files, IMAGE a disc image (.iso) of the US version. In the rip, the first word of a file name is the song's ID, the rest its title. FORMAT.md in this folder describes the format.
 """
 import argparse
 from collections import Counter, defaultdict
@@ -31,6 +32,8 @@ KIT_WIDTH = 3  # Keys. The samples of a drum kit cover fewer than this, in the m
 KIT_KEYS = 1.35  # The samples of a drum kit are played with fewer keys each than this, on average
 FEWEST = 5  # A song with fewer notes plays recordings, such as a choir's
 FULL = 127
+SECTOR = 2048  # Files on the disc start at one
+MUSIC = range(0x28000000, 0x30000000)  # Where the disc image has the songs and banks
 CENTRE = 64
 
 # Opcode -> name, operand bytes. One byte more in a TIMED event: a variable-length time comes first
@@ -449,9 +452,37 @@ def load_song(path: Path) -> Tuple[Song, bytes]:
     return Song(number, title, data[0x0C], struct.unpack_from('<H', data, 0x0E)[0], read_events(data), read_bank(inside['.wd'])), data
 
 
+def load_disc(image: Path, wanted: Dict) -> Iterator[Tuple[Song, bytes]]:
+    """Read songs from the disc image. WANTED has their sequence numbers with the title. Songs without a bank get a plain one."""
+    with image.open('rb') as disc:
+        disc.seek(MUSIC.start)
+        data = disc.read(len(MUSIC))
+    places: Dict[Tuple[bytes, int], int] = {}
+    for pos in range(0, len(data), SECTOR):
+        magic = data[pos:pos + 4]
+        # The unused end of both headers is empty, and the speech has banks with higher numbers
+        if magic == b'BGM ':
+            places.setdefault((b'BGM', struct.unpack_from('<H', data, pos + 4)[0]), pos)
+        elif magic[:2] == b'WD' and not any(data[pos + 16:pos + HEADER]):
+            places.setdefault((b'WD', struct.unpack_from('<H', data, pos + 2)[0]), pos)
+    for number, title in wanted.items():
+        bgm = data[places[b'BGM', number]:][:1 << 17]
+        events = read_events(bgm)
+        place = places.get((b'WD', struct.unpack_from('<H', bgm, 6)[0]))
+        if place is None:
+            print(f'{title}: no bank on the disc, so the octaves are a guess', file=sys.stderr)
+            plain = Region(False, FULL, FULL, 60, FULL, CENTRE, (0, 0), b'', None, '')
+            bank = [[plain] for _ in range(max(event.values[0] for event in events if event.code == 0x20) + 1)]
+        else:
+            size = struct.unpack_from('<I', data, place + 4)[0]
+            count, total = struct.unpack_from('<2I', data, place + 8)
+            bank = read_bank(data[place:place + HEADER + (4 * count + 15) // 16 * 16 + 32 * total + size])
+        yield Song(f'ffx{number:03}', title, bgm[0x0C], struct.unpack_from('<H', bgm, 0x0E)[0], events, bank), bgm
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('rip', type=Path)
+    parser.add_argument('source', type=Path, metavar='RIP or IMAGE')
     parser.add_argument('songs', nargs='*')
     parser.add_argument('--measure', action='store_true')
     args = parser.parse_args()
@@ -460,14 +491,15 @@ def main() -> None:
     settings = {'octaves': config.get('octaves') or {}, 'instruments': config.get('instruments') or {},
                 'percussion': set(config.get('percussion') or ())}
     songs, sources, seen = [], {}, {}
-    for path in sorted(args.rip.glob('*.minipsf2')):
-        if args.songs and path.stem.partition(' ')[0] not in args.songs:
+    loaded = (load_disc(args.source, config['disc']) if args.source.is_file() else
+              (load_song(path) for path in sorted(args.source.glob('*.minipsf2')) if not args.songs or path.stem.partition(' ')[0] in args.songs))
+    for song, data in loaded:
+        if args.songs and song.id not in args.songs:
             continue
-        song, data = load_song(path)
         if data in seen:
-            print(f'{path.stem}: the same as {seen[data]}', file=sys.stderr)
+            print(f'{song.id} {song.title}: the same as {seen[data]}', file=sys.stderr)
             continue
-        seen[data] = path.stem
+        seen[data] = f'{song.id} {song.title}'
         songs.append(song)
         sources[song.id] = data
     if args.measure:

@@ -1,9 +1,12 @@
 """Tests for ffxmus.py with made-up data: python -m unittest ps2/ffx/test_ffxmus.py"""
+from contextlib import redirect_stderr
+from io import StringIO
 from pathlib import Path
 import struct
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ffxmus  # noqa: E402  (it adds tools/ to the path)
@@ -55,6 +58,21 @@ class FfxmusTest(unittest.TestCase):
     def test_unknown_event(self):
         with self.assertRaises(ValueError):
             ffxmus.read_events(sequence(b'\0\x07\0\0'))
+
+    def test_songs_from_the_disc(self):
+        bgm = sequence(b'\0\0', bytes.fromhex('002001 00113c40 3018 0000'))
+        other = bgm[:4] + struct.pack('<2H', 2, 2) + bgm[8:]
+        wd = bank([region(127)], [region(127, 1)], samples=2)
+        files = (b'\1' * 9, wd, bgm, other)
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(ffxmus, 'MUSIC', range(2048, 2048 * 5)), redirect_stderr(StringIO()) as errors:
+            path = Path(folder, 'disc.iso')
+            path.write_bytes(b''.join(data.ljust(2048, b'\0') for data in files))
+            (first, data), (second, _) = ffxmus.load_disc(path, {1: 'One', 2: 'Two'})
+        self.assertEqual((first.id, first.title, data[:len(bgm)]), ('ffx001', 'One', bgm))
+        self.assertEqual(first.bank, ffxmus.read_bank(wd))
+        # Without a bank, the notes are still there
+        self.assertIn('Two: no bank', errors.getvalue())
+        self.assertEqual(len(ffxmus.collect(second, {1: False}, {})[0]), 1)
 
     def test_region_by_key_then_velocity(self):
         regions = ffxmus.read_bank(bank([region(40, 0), region(60, 1, velocity=64), region(60, 2), region(127, 3)]))[0]

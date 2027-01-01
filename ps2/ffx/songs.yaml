@@ -1,5 +1,13 @@
 # Data for ffxmus.py, by hash of the sample. Measured with ffxmus.py RIP --measure
 # octaves: by which it sounds above the written note. percussion: samples without a pitch, outside of drum kits
+# disc: songs that only the disc has, by sequence number
+disc:
+  18: Hopeless Desire (alternate)
+  70: unknown (no loop)
+  80: unknown
+  122: unknown (drums)
+  166: Attack (alternate)
+  175: Start (alternate)
 octaves:
   '02879bb6': -1
   '02f00225': -1
@@ -51,6 +59,7 @@ octaves:
   '47c6097c': -1
   '49b96002': -1
   '4ab918ba': 1
+  '4aef0f30': -1
   '4b7d071d': -1
   '4ce1e970': -1
   '4d699f21': 1
@@ -166,6 +175,7 @@ octaves:
   'e2fd8cb8': 1
   'e301e131': 1
   'e4ead6cb': -1
+  'e8eae3ca': -1
   'e8fff054': -1
   'ebf6183e': -1
   'ebf69d9f': -1
@@ -515,6 +525,7 @@ percussion:
   - 'a5d71ab2'
   - 'a5e58983'
   - 'a63e904b'
+  - 'a7fdb992'
   - 'a83d0106'
   - 'a87b0c76'
   - 'a8ce2abc'
@@ -536,6 +547,7 @@ percussion:
   - 'b000dc44'
   - 'b064e658'
   - 'b0904c96'
+  - 'b17d714a'
   - 'b1d9d1f2'
   - 'b27874df'
   - 'b2d2911c'
@@ -641,6 +653,7 @@ percussion:
   - 'e205a342'
   - 'e21b7d4d'
   - 'e298ceb0'
+  - 'e463efeb'
   - 'e5a77fbf'
   - 'e5ab9b39'
   - 'e5b51615'

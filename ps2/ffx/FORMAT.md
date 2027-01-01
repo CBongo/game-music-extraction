@@ -13,6 +13,22 @@ Checked on 2026-12-31: the start, end, key and program of all 147,160 notes in t
 The rip has a file for each song, with `music/data/musicNNN.bgm` and `wave/waveNNNN.wd`. A song's bank has its own number. 17 files play one or two recordings, such as the
 Hymn of the Fayth and The Prelude; they have nothing to write down. `123a` and `123b` are the same song. The rip lacks "Good Night" and the streamed songs.
 
+**The disc** has all 92 sequences and banks of the rip, byte for byte apart from bytes 10-1F of the BGM header, and 14 more sequences. Each file starts at a sector, uncompressed;
+the songs are at `2F122800` in the US image and the banks from `28156000`. `ffxmus.py IMAGE` writes the six that are worth it (`disc` in `songs.yaml`):
+
+| Sequence | |
+|---|---|
+| 18 | "Hopeless Desire" (`112`) with one more voice |
+| 70, 71 | `ffx144` without its loop, with another voice. The two have the same notes |
+| 80 | In no other song: 99 beats in 3/4 with five voices. It has no bank on the disc, so its instruments and octaves aren't known |
+| 122 | A drum pattern of 68 beats, in no other song. Its second program isn't in the bank |
+| 166 | "Attack" (`314`) without 86 of its beats |
+| 175 | Nearly "Start" (`312`), without its loop |
+| 52, 55, 127 | "Jecht's Theme" (`302`) but for one note, "Normal Battle" (`109`), and that without its first drums. 52 and 127 have no bank. Not written |
+| 47, 143, 149, 157 | One note: recordings |
+
+Whether the game plays any of them isn't known.
+
 ## BGM
 
 | Offset | Size | |
