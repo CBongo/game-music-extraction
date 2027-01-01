@@ -74,6 +74,13 @@ class FfxmusTest(unittest.TestCase):
         self.assertIn('Two: no bank', errors.getvalue())
         self.assertEqual(len(ffxmus.collect(second, {1: False}, {})[0]), 1)
 
+    def test_names_decide_what_is_a_drum(self):
+        made = song([b'\0\0', bytes.fromhex('002000 00113c40 3018 002001 00113c40 3018 0000')], bank([region(127, 0)], [region(127, 1)]))
+        pitched, drum = made.bank[0][0].hash, made.bank[1][0].hash
+        # Measured the other way around
+        voices, *_ = self.convert(made, percussion={pitched}, instruments={pitched: 73, drum: -38})
+        self.assertEqual([(e['percussion'], e['program'], e['note']) for v in voices for e in v['events'] if e['type'] == 'note'], [(False, 73, 60), (True, None, 38)])
+
     def test_region_by_key_then_velocity(self):
         regions = ffxmus.read_bank(bank([region(40, 0), region(60, 1, velocity=64), region(60, 2), region(127, 3)]))[0]
         found = [regions.index(ffxmus.find_region(regions, key, velocity)) for key, velocity in ((40, 127), (41, 64), (60, 65), (61, 1))]

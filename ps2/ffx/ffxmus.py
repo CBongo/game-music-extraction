@@ -187,15 +187,17 @@ def find_loop(song: Song) -> Optional[Tuple[int, int]]:
     return start, end
 
 
-def find_kits(song: Song, percussion: Set[str]) -> Dict[int, bool]:
+def find_kits(song: Song, percussion: Set[str], instruments: Dict[str, int]) -> Dict[int, bool]:
     """Program -> whether it is drums, for the programs that are played.
 
     Args:
         percussion: Hashes of the samples that are drums, from measure_samples()
+        instruments: Names by hash, which count for more. Those of drums are negative
     """
     votes: Dict[int, List[bool]] = defaultdict(list)
     for program, key, velocity in played(song):
-        votes[program].append(find_region(song.bank[program], key, velocity).hash in percussion)
+        name = find_region(song.bank[program], key, velocity).hash
+        votes[program].append(instruments[name] < 0 if name in instruments else name in percussion)
     return {program: sum(found) * 2 > len(found) for program, found in votes.items()}
 
 
@@ -222,7 +224,7 @@ def played(song: Song) -> Iterator[Tuple[int, int, int]]:
             yield program[track], key[track], velocity[track]
 
 
-def collect(song: Song, kits: Dict[int, bool], octaves: Dict[str, int]) -> Tuple[List[Note], Dict, Counter]:
+def collect(song: Song, kits: Dict[int, bool], octaves: Dict[str, int], instruments: Optional[Dict[str, int]] = None) -> Tuple[List[Note], Dict, Counter]:
     """Follow the song through once.
 
     Returns:
@@ -284,7 +286,10 @@ def collect(song: Song, kits: Dict[int, bool], octaves: Dict[str, int]) -> Tuple
             level = velocity[track] * region.level / FULL ** 2
             if kits[number]:  # Kits share a MIDI channel, so the volume goes into the note
                 level *= volume[track] * expression[track] / FULL ** 2
-            midi_key = key[track] if kits[number] else key[track] + 12 * octaves.get(region.hash, 0)
+            midi_key = key[track] + 12 * octaves.get(region.hash, 0)
+            if kits[number]:
+                name = (instruments or {}).get(region.hash, 0)
+                midi_key = -name if name < 0 else key[track]
             sounding[track, key[track]] = (time, number, midi_key, max(1, linear_to_midi(level)))
         elif code in (0x18, 0x19, 0x1A):
             release()
@@ -321,8 +326,8 @@ def write_midi(path: Path, song: Song, settings: Dict) -> Counter:
     Returns:
         Notes of programs that aren't in the bank, as (track, program) -> number
     """
-    kits = find_kits(song, settings['percussion'])
-    notes, controls, missing = collect(song, kits, settings['octaves'])
+    kits = find_kits(song, settings['percussion'], settings['instruments'])
+    notes, controls, missing = collect(song, kits, settings['octaves'], settings['instruments'])
     loop = find_loop(song)
     conductor = [(0, 0, meta(3, song.title.encode('cp1252', 'replace')))]
     tempos = {0: song.tempo, **{event.time: event.values[0] for event in song.events if event.code == 8}}
@@ -336,7 +341,7 @@ def write_midi(path: Path, song: Song, settings: Dict) -> Counter:
     for track, program in sorted({(note.track, note.program) for note in notes}):
         kit = kits[program]
         gm = None if kit else next((settings['instruments'][region.hash] for region in song.bank[program]
-                                    if region.hash in settings['instruments']), None)
+                                    if settings['instruments'].get(region.hash, -1) >= 0), None)
         port, out = (0, DRUMS) if kit else channels[track]
         name = f'{"Drums" if kit else "Instrument"} {program:02X}' if gm is None else f'{GM_INSTRUMENTS[gm]} ({program:02X})'
         items = [(0, 0, meta(3, name.encode())), (0, 1, meta(0x21, bytes([port])))]
@@ -365,7 +370,7 @@ def event_bytes(data: bytes, event: Event) -> bytes:
 
 def write_text(path: Path, song: Song, data: bytes, settings: Dict) -> None:
     """List the events. Each line has its place in the BGM file, its bytes with the time before it, and its time in quarter notes."""
-    kits = find_kits(song, settings['percussion'])
+    kits = find_kits(song, settings['percussion'], settings['instruments'])
     lines = [f'{song.id} {song.title}', '', f'{song.division} ticks per quarter note, tempo {song.tempo}', '']
     for number, regions in enumerate(song.bank):
         lines.append(f'Program {number:02X}: ' + ('not played' if number not in kits else 'drums' if kits[number] else 'instrument'))

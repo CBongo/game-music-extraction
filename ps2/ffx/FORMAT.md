@@ -129,4 +129,7 @@ The data doesn't say which programs are drums or what an instrument is. `--measu
 - `percussion`: the samples of programs that have about one key for each sample and no clear pitch. They become the drum track. Its keys are those of the song, which are often
   but not always those of General MIDI.
 
+`instruments` in `songs.yaml` has the names, by the hash of any sample of a program: a General MIDI program (0-127), or minus a drum key. They count for more than
+`percussion`. `tools/ffx_instrument_page.py` makes a page for choosing them by ear.
+
 Portamento, vibrato, tremolo and moving pan are in the text files, not in the MIDI files.

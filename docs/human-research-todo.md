@@ -49,6 +49,12 @@ Paths below that are gitignored exist only on the owner's machine.
   passage alone and the same with the band, and five folded suggestions by an audio model: listen first. Save in the same folder.
   - The sounds are played from the game's samples and envelopes by our own code, without reverb and vibrato. If something sounds plainly wrong, say so.
 
+- [ ] **Name the instruments of Final Fantasy X** (`gme-55b.16`, asked 2026-12-31; any part of the pages helps.) Two pages in `akao/mid/review/` (gitignored), which work like
+  the one above, with the folded suggestions. Save each in the same folder.
+  - `instruments_ffx.html`: 35 sounds from "Decisive Battle", "Attack", "The Unsent Laugh" and "Aeon Battle", 23% of the melodic notes without a name. Pick a drum if it is one.
+  - `instruments_ffx_drums.html`: 25 doubtful drums from "Darkness", "Aeon Battle" and "Illusion". We took them for drums because they have no clear pitch. Pick an instrument if
+    one is melodic. This page does more for its length: 36% of the notes of all doubtful drums.
+
 - [ ] **What is this FF5 instrument?** (`gme-9rr.69`, asked 2026-12-30; ~2 minutes.) Open `akao/mid/review/instruments_ff5.html` (gitignored). It has one sound, sample `13`,
   and saves `ff5_labels.json`. We call it an electric bass, but in "Harvest" it holds a high drone under the tune. A bagpipe or hurdy-gurdy?
   - Also, by ear from "Slam Shuffle" (FF6): five of its instruments are plain synth waveforms that we call harpsichord (`low 01`), muted trumpet (`low 02`),
