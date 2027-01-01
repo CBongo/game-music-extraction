@@ -1471,7 +1471,8 @@ class MusicXmlGenerator:
         """Write "Swing", for all parts."""
         direction = ET.SubElement(elem, 'direction', placement='above', system='only-top')
         ET.SubElement(ET.SubElement(direction, 'direction-type'), 'words').text = 'Swing'
-        # MuseScore 4.7 divides these the wrong way round: 2:1 is straight there, and 3:2 is two thirds. It crashes if the sound has a tempo too
+        # MuseScore 4.7 divides these the wrong way round: 2:1 is straight there, and 3:2 is two thirds (its issue 36315, gme-9rr.78).
+        # It crashes if the sound has a tempo too (36316)
         swing = ET.SubElement(ET.SubElement(direction, 'sound'), 'swing')
         ET.SubElement(swing, 'first').text = '3'
         ET.SubElement(swing, 'second').text = '2'
@@ -1580,7 +1581,7 @@ class MusicXmlGenerator:
                     ET.SubElement(unpitched, 'display-step').text = step
                     ET.SubElement(unpitched, 'display-octave').text = str(octave)
                 elif part.unpitched:
-                    # On the line. MuseScore 4 often crashes if the position is left out (gme-9rr.73)
+                    # On the line. MuseScore 4 often crashes if the position is left out (its issue 36317)
                     unpitched = ET.SubElement(note_elem, 'unpitched')
                     ET.SubElement(unpitched, 'display-step').text = 'E'
                     ET.SubElement(unpitched, 'display-octave').text = '4'

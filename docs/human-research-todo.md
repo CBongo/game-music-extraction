@@ -350,13 +350,6 @@ holds the master copy, so ask an agent for changes, or edit it there. Tell an ag
   2. `python -I tools/upstream-draft.py gme-8lo.15`
   3. Paste into [ps1-sssq-format](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:ps1-sssq-format?expand=1).
 
-- [ ] **Report three bugs to MuseScore** (`gme-8kd`, `gme-9rr.72`, `gme-9rr.73`, asked 2026-12-31; ~5 minutes, no hurry.) They are in reading MusicXML: the swing
-  ratio is the wrong way round, a tempo next to swing can crash, and so does a percussion note without a position. Our scores already avoid all three.
-  1. Open [a new bug report](https://github.com/musescore/MuseScore/issues/new/choose) for each. The drafts follow the form's fields, so copy each section into its field.
-  2. `python -I tools/upstream-draft.py gme-8kd`, then the same with `gme-9rr.72` and `gme-9rr.73`.
-  3. The form's checklist says that you searched for duplicates. An agent did on 2026-12-31 and found none. The nearest is
-     [36301](https://github.com/musescore/MuseScore/issues/36301), about swing missing from the export.
-
 Two more pull requests follow when earlier ones are merged: `gme-8lo.6.2.3` after
 [984](https://github.com/vgmtrans/vgmtrans/pull/984) and `gme-8lo.6.2.6` after [987](https://github.com/vgmtrans/vgmtrans/pull/987).
 Tell an agent when that happens, or when a maintainer comments.
@@ -367,6 +360,7 @@ Tell an agent when that happens, or when a maintainer comments.
 
 | question | answer | bead |
 |---|---|---|
+| Report three bugs to MuseScore | 2027-01-01: posted as [36315](https://github.com/musescore/MuseScore/issues/36315) (swing ratio), [36316](https://github.com/musescore/MuseScore/issues/36316) (tempo with swing) and [36317](https://github.com/musescore/MuseScore/issues/36317) (percussion without a position). | `gme-8kd`, `gme-9rr.72`, `gme-9rr.73` |
 | What is FF5's sample `13`, the drone in "Harvest"? | 2027-01-01: a Clavi, not an electric bass; gritty like a distortion guitar, with an envelope like an organ's. | `gme-9rr.69` |
 | What instruments are the unnamed F-Zero samples? | 2026-12-31: all 17 named, in `snes/fzero/fzmus.pl`. Their octaves were right already. | `gme-cq9.2` |
 | Should Pac-Man's very short notes in "Intermission" be grace notes? | 2026-12-31: yes, that might clear up the score. They are now, and the notes are on sixteenths. | `gme-9rr.77` |
