@@ -9,6 +9,7 @@ or rest; slides and the choice of drums aren't compared, and volume only for Kon
 Usage: python tools/nes_driver_check.py GAME FILE MIDI_FOLDER [--songs 0 a ...] [--jobs 8] [--show 5]
   GAME is mm1 (Mega Man, .nes), mm2 (Mega Man 2, NSF), bionic (Bionic Commando, .nes), lwings (Legendary Wings, .nes),
   smb (Super Mario Bros., .nes), wizwarr (Wizards & Warriors, .nes), tetris (Nintendo's, .nes), drmario (Dr. Mario, .nes),
+  mario2, mario3 (Super Mario Bros. 2 and 3), zelda2 (Zelda II), punchout (Punch-Out!!),
   or of Konami's games lifeforce, contra, cv2 (Castlevania II) and tmnt (all .nes).
   The NSF must take the game's own song numbers. MIDI_FOLDER holds the extractor's mid files.
 """
@@ -125,6 +126,26 @@ def kondo_start(songs: int, jingles: int) -> object:
     return start
 
 
+def nintendo(base: int, hooks: dict) -> dict:
+    """The hooks for Zelda II and Punch-Out!!, where A is the byte of the note, Y its place in the segment and base points to that.
+    hooks has the voice and the byte of a rest for each address, and the bits of the byte that are the note."""
+    def hook(voice: int, rest: int, bits: int) -> object:
+        return lambda c: (voice, c.word(base) + c.y & 0xFFFF, c.a & bits != rest, 0)
+    return {address: hook(*values) for address, values in hooks.items()}
+
+
+def zelda2_start(cpu, song: int) -> None:
+    """F1 is the title. In the others the high digit is the kind of place and the low one the song. Song 1 is the intro of 2."""
+    if song == 0xF1:
+        cpu.ram[0xEA] = 1
+    else:
+        cpu.ram[0x707], cpu.ram[0xEB] = song >> 4, 1 if song & 15 == 2 else 1 << (song & 15) - 1
+
+
+def punchout_start(cpu, song: int) -> None:
+    cpu.ram[0xF2] = song
+
+
 GAMES = {
     "mm1": {"notes": capcom(0x9789, 0x9923), "bank": 4, "init": 0x9003, "update": 0x9000},
     "mm2": {"notes": capcom(0x877D, 0x8917)},
@@ -146,6 +167,13 @@ GAMES = {
     "mario3": {"notes": kondo(0x6B, {0xE53D: (1, 0x4FE, False), 0xE5EC: (0, 0x4FF, False), 0xE68E: (2, 0x4D0, False), 0xE6B4: (2, 0x4D0, True),
                                      0xE6E3: (3, 0x4D1, False), 0xE72F: (4, 0x4D2, False)}),
                "pages": {0x8000: 30, 0xA000: 28, 0xC000: 29, 0xE000: 31}, "start": kondo_start(0x4F5, 0x4F4), "update": 0xA000, "delay": 0, "levels": True},
+    "zelda2": {"notes": nintendo(0xE0, {0x9CA0: (1, 2, 0x3E), 0x9CF8: (0, 2, 0x3E), 0x9D49: (2, 2, 0x3E), 0x9D87: (3, 0, 0x3E),
+                                        0x839A: (1, 2, 0xFF), 0x8422: (0, 2, 0xFF), 0x8473: (2, 2, 0xFF), 0x84BC: (3, 0x16, 0xFF),
+                                        0x835D: (0, 2, 0xFF)}),
+               "pages": {0x8000: 12, 0xA000: 13, 0xC000: 14, 0xE000: 15}, "start": zelda2_start,
+               "update": lambda song: 0x8000 if song == 0xF1 else 0x9000, "delay": 0, "levels": True},
+    "punchout": {"notes": nintendo(0xF8, {0x8A42: (1, 2, 0xFF), 0x8AF6: (0, 2, 0xFF), 0x8B82: (2, 2, 0xFF), 0x8C4B: (3, 0x16, 0xFF)}),
+                 "pages": {0x8000: 8, 0xA000: 13, 0xC000: 14, 0xE000: 15}, "start": punchout_start, "update": 0x8000, "delay": 0, "levels": True},
     "tmnt": {"notes": konami(0x8B3E, 0x8CFB, 0x8972, "0123456789A", "B"), "bank": 0, "init": 0x9057, "update": 0x8644, "delay": 0, "levels": True},
 }
 
@@ -336,7 +364,7 @@ def play(game: str, path: Path, song: int, frames: int) -> list[list[tuple]]:
     data, info = path.read_bytes(), GAMES[game]
     cpu = Cpu(info["notes"])
     if data[:4] == b"NES\x1a" and "pages" in info:
-        init, update = None, info["update"]
+        init, update = None, info["update"](song) if callable(info["update"]) else info["update"]
         for address, page in info["pages"].items():
             cpu.ram[address:address + 0x2000] = data[16 + page * 0x2000:16 + (page + 1) * 0x2000]
     elif data[:4] == b"NES\x1a" and "bank" in info:

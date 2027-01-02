@@ -101,6 +101,12 @@ Paths below that are gitignored exist only on the owner's machine.
   - Least sure: a long noise written as a hand clap, often in `8D`, `8E` and `94`.
   - Volumes were measured and corrected later the same day. Are the drums too loud or too soft next to the rest, in `81` for example?
 
+- [ ] **What are these Punch-Out!! songs, and do the Zelda II files sound right?** (`gme-55b.19`, asked 2027-01-01; ~10 minutes.) They are in `mid/` in `nes/punchout` and `nes/zelda2`, their scores in
+  `xml/` beside it (gitignored). Notes, lengths and loudness match the games' driver; the drums, and the titles named here, are my reading.
+  - Punch-Out!!: when do `04`, `08`, `09`, `0a`, `0e` and `1a` play? `1a` repeats, in A minor. Are `05-Title Bout Won`, `06-Bout Won`, `07-Bout Lost`, `1d-Opponent Down` and `1e-Mac Down` right?
+  - Zelda II: are `53-Triforce`, `54-Ending`, `56-Zelda Awakes` and `57-Last Boss` right?
+  - Drums: Zelda II's only noise is written as a snare drum. In Punch-Out!! I wrote the two long noises as cymbals (`01-Main Theme`, `13-King Hippo`) and the short ones as snares and hi-hats (`09`, `1a`). Do they sound so?
+
 - [ ] **Do the Super Mario Bros. 2 and 3 files sound right?** (`gme-55b.21`, asked 2027-01-01; ~10 minutes.) They are in `mid/` in `nes/mario2` and `nes/mario3`, their scores in `xml/`
   beside it (gitignored). Notes, lengths and loudness match the games' driver; the drums and metre are my reading.
   - Drums in Mario 3: `90-Overworld 2` has a wood block on every eighth, `b0-Bowser` three hand drums written as bongos and a conga, `60-Airship` and `40-Fortress` timpani written as floor toms. What are they?

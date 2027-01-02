@@ -17,6 +17,8 @@ pitch from the sound chip's registers, and compares that with the extractor's MI
     python tools/nes_driver_check.py lifeforce nes/lifeforce/lifeforce.nes nes/lifeforce/plain
     python tools/nes_driver_check.py mario2 nes/mario2/mario2.nes nes/mario2/mid
     python tools/nes_driver_check.py mario3 nes/mario3/mario3.nes nes/mario3/mid
+    python tools/nes_driver_check.py zelda2 nes/zelda2/zelda2.nes nes/zelda2/mid
+    python tools/nes_driver_check.py punchout nes/punchout/punchout.nes nes/punchout/mid
 
 Another game needs an entry in `GAMES`: the addresses where its driver starts a note and a rest, and for a .nes file the bank and entries of the
 sound code. An NSF must take the game's own song numbers
@@ -177,6 +179,26 @@ made of notes joined again (below). Results for `plain/`, velocity of the square
   although the disassembly of the game calls it a bass drum. Life Force has only two noises, written as bass drum and snare.
 - **Titles:** the stage songs come from the tables of the games (TMNT `7:CC0C`, Life Force `7:FB2A`). TMNT's bosses and jingles, and Life Force `22`, `34` and `3a`, are open.
 - **Metre:** many songs are in triplets, and are in 12/8 in `nes/scores.yaml` if their beats or drums show it.
+
+## Zelda II and Punch-Out!! (`gme-55b.19`, 2027-01-01)
+
+Both have descendants of the driver of Super Mario Bros., with segments as in Super Mario Bros. 2 and 3, so `nes/KondoSound.pm` reads them too. All 4920 notes of the 17 songs of Zelda II and all 4042 of the
+22 songs of Punch-Out!! match in start, length, pitch and loudness. Zelda II has a [disassembly](https://github.com/FiendsOfTheElements/z2disassembly) (CC0), which shows where the game starts its songs.
+
+| Driver | Banks of 8 KB at 8000, A000, C000, E000 | Entry | Periods | Lengths | Lists of segments |
+|---|---|---|---|---|---|
+| Zelda II | 12, 13, 14, 15 | 9000 | 9190 | 914D | A000, A3CA, A62F, A936 |
+| Zelda II, title | the same | 8000 | 8090, from note 4 on | 8084 | 84DA |
+| Punch-Out!! | 8, 13, 14, 15 | 8000 | F53C | F5BC | 9000 |
+
+- **Notes:** in the game part of Zelda II one byte holds a note and its length, as for square 1 in Super Mario Bros. The title and Punch-Out!! have bytes from `80` on for the length. Entry 3 of a table of lengths is a quarter note.
+- **Headers:** table of lengths, address of square 2, then the places of triangle, square 1 and noise from there. The title and Punch-Out!! also have a sound for each square.
+- **Zelda II song numbers:** the high digit is the kind of place (`0707`), the low one the bit of `EB`. Song 1 is the intro of song 2, which repeats. The title goes through five songs and back to the second.
+- **The title's echo:** in the first part square 1 has no track. The driver gives it the notes of square 2, 8 frames later. Both get louder with each note.
+- **Punch-Out!! titles:** the song is in `F6`. The fighters' scripts start songs with the command `EC`, and the byte after it is 4 times the song, plus 2. The intros come from the scripts in the banks of their fighters
+  (two fighters with similar pictures share one); `10` is also for Great Tiger and Super Macho Man. Songs `05` to `07` are the script's endings, and `1d` and `1e` its two counts. `0d` is the same as `03`.
+- **Drums:** Zelda II has one short noise in the game, in the rhythms of a snare drum. Punch-Out!!'s drums are all noises; which drum each one is, is my reading.
+- **Not in the MIDI files:** the small vibrato and the fade of the squares, and triangle notes that stop early (Zelda II's bass sounds for 8 frames at most). A rest doesn't silence a square in Zelda II; the note before it fades on.
 
 ## Super Mario Bros. 2 and 3 (`gme-55b.21`, 2027-01-01)
 

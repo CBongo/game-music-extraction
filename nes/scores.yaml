@@ -60,6 +60,13 @@ megaman:
     "03": {time_signature: 3/4}
 megaman2:
   forte_level: 114
+punchout:
+  forte_level: 80
+  songs:
+    "08": {barline: 1.5}
+    "0e": {barline: 3}
+    "10": {time_signature: 3/4}  # Von Kaiser, the Ride of the Valkyries
+    "13": {time_signature: 3/4}  # King Hippo
 smb:
   forte_level: 100
 tetris:
@@ -81,3 +88,10 @@ tmnt:
     "87": {barline: 1.1667}  # Ending
 wizwarr:
   forte_level: 127
+zelda2:
+  forte_level: 93
+  songs:
+    "05": {time_signature: 9/8}  # Item. The same tune in three places
+    "15": {time_signature: 6/8}  # Town Item
+    "35": {time_signature: 9/8}
+    "55": {time_signature: 9/8}
