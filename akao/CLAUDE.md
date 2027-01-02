@@ -69,10 +69,9 @@ A PSF file is the console's memory with the driver and one song. The source can 
   from the first file
 - Sample sets are found in all files. The set that a file's own sequence names wins over a set with the same number elsewhere: Chocobo Racing's
   sound effects have the number of the set of song `1C`
-- In Front Mission 3 all songs name set 0, but each has its own. `sample_set_per_song: true` in the YAML file numbers them `0x100` + the song's
-  number, also in the instrument and octave files
 - Songs of Chocobo's Mysterious Dungeon are packed in memory, so `length` is the packed length
-- A rip can be trimmed to the bytes that each song needs. Where a table or function has zeros, merge the memory of all files
+- A rip can be trimmed to the bytes that each song needs. Where a table or function has zeros, merge the memory of all files. Prefer a disc:
+  Front Mission 3's rip has zeros in place of a few notes and of the numbers of the sample sets
 - Check that the driver in a rip is the game's own. Some rips play the data with another game's driver, and only a tag says so
 
 ## Critical Timing Concepts

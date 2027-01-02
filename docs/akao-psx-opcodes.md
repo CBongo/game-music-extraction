@@ -134,15 +134,19 @@ handler for unused opcodes `80099DC4`. The lengths are FF8's, except that `FE1A`
 
 ## Front Mission 3
 
-Read in the memory of the PSF rip (`gme-55b.5`), whose files each hold only the bytes that their song needs. Merged, the 51 files never
-disagree. Length tables `800E1630` and `800E1690`, durations `800E16B0`, handler tables `800E13E0` and `800E1560`. The YAML file doesn't name
-the tables, because the extractor would read them from one file, with zeros in them.
+Read from `SLUS_010.11` (`gme-55b.10`), and before that in the memory of a PSF rip (`gme-55b.5`). Length tables `800E1630` and `800E1690`,
+durations `800E16B0`, handler tables `800E13E0` and `800E1560`, handler for unused opcodes `800CC980`.
 
-- All opcodes that the 51 songs use have the lengths and meanings of FF9's. The code was built by another compiler, so it can't be
-  compared instruction by instruction. An opcode that no song uses has neither a length nor a handler in the rip.
+- **On the disc:** `PSEQDAT.BIN` has 50 sequences and `PSEQDAT2.BIN` the ending. Each names its own sample set, in `PWAVDAT.BIN` or `PWAVDAT2.BIN`.
+  `SND.BIN` has the common set 0, whose samples 2 and 0 are only used by voices at volume 0, in "Vs. In Unit" (`0C`)
+  and "Silence" (`19`). `PSSESEQ.BIN` and `PSSEWAV.BIN` are sound effects.
+- **The rip** has the same 51 songs, and no others are on the disc as AKAO data. It has zeros for 2507 bytes, such as the numbers of the sample
+  sets. Nearly all are never played, but at `3430` in "Ending" (`38`) they replace notes of the last voice, which made the song 1508 ticks longer.
+- All opcodes that the songs use have the lengths and meanings of FF9's. The code was built by another compiler, so it can't be
+  compared instruction by instruction.
+- `E4`-`E6` are unused here. `FE17` (`800CC830`) and `FE18` (`800CC86C`) read one and two operands, as in FF8, though the length table has 0
+  for them. No song uses any of these.
 - Notes (`800CA340`), the look-ahead (`800C99EC`) and the choice of a key split region (`800C9D00`) also work as in FF9.
-- All songs name sample set 0, but each has its own (`sample_set_per_song` in the YAML file).
-- "Vs. In Unit" (`0C`, 673 notes) and "Silence" (`19`, 5 notes) use the samples 2 and 0 of a common set that isn't in the rip.
 
 ## Final Fantasy VII
 

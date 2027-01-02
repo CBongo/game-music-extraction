@@ -15,13 +15,13 @@ import mmap
 import struct
 from collections import Counter, defaultdict
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Tuple
 
 import yaml
 
 from extractor import SequenceExtractor
 from format_base import SongMetadata
-from psf import OWN_SET, akao_blocks, list_psfs, memory_of
+from psf import akao_blocks, list_psfs, memory_of
 
 COMMON_SETS = 10  # Sample sets below this number stay loaded for all songs
 
@@ -30,38 +30,35 @@ def read_sample_blocks(image: Path) -> Dict[int, Tuple[int, int, bytes]]:
     """Find the AKAO sample sets on a raw (2352 bytes per sector) disc image, or in a folder of PSF files.
 
     Returns:
-        Set number -> first sample number, number of samples, AKAO block. If the PSF files have different sets with the
-        same number (Front Mission 3), the number is OWN_SET + the song's
+        Set number -> first sample number, number of samples, AKAO block
     """
     sets: Dict[int, Tuple[int, int, bytes]] = {}
 
-    def add(read: Callable[[int], bytes], own: Optional[int] = None):
+    def add(read: Callable[[int], bytes]):
         header = read(0x44)
         if len(header) == 0x44:
             number, length = struct.unpack_from('<HH', header, 4)
             size, first, count = struct.unpack_from('<3I', header, 0x14)
             if not length and header[0x40:] == bytes(4) and 0 < count <= 256 > first and size < 0x80000:
-                sets.setdefault(number if own is None else own, (first, count, read(0x40 + 16 * count + size)))
+                sets.setdefault(number, (first, count, read(0x40 + 16 * count + size)))
 
     if image.is_dir():
         own, others = [], []
         for path in list_psfs(image):
             memory = memory_of(path)
             blocks = list(akao_blocks(memory))
-            songs = {struct.unpack_from('<H', memory, pos + 0x14)[0]: number for pos, number, length in blocks if length}
+            named = {struct.unpack_from('<H', memory, pos + 0x14)[0] for pos, _, length in blocks if length}
             for pos, number, length in blocks:
                 if not length:
                     size, count = struct.unpack_from('<I4xI', memory, pos + 0x14)
                     block = memory[pos:pos + 0x40 + 16 * count + size]
-                    if number in songs:
-                        own.append((number, OWN_SET + songs.pop(number), block))
+                    if number in named:
+                        own.append(block)
+                        named.remove(number)
                     else:
                         others.append(block)
-        per_song = len({number for number, _, _ in own}) < len({block for _, _, block in own})
         # The songs' own sets first: Chocobo Racing's sound effects have the same number as one of them
-        for _, song, block in own:
-            add(lambda size, block=block: block[:size], song if per_song else None)
-        for block in others:
+        for block in own + others:
             add(lambda size, block=block: block[:size])
         if not sets:  # Version 1.2 (Chocobo's Mysterious Dungeon): one set for all songs
             memory = memory_of(list_psfs(image)[0])

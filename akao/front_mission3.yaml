@@ -3,11 +3,27 @@ format: "akao_newstyle"
 console_type: "psx"
 instrument_file: "front_mission3_instruments.yaml"  # See label_instruments.py
 octave_file: "front_mission3_octaves.yaml"  # See tools/akao_octaves.py
-sample_set_per_song: true  # All songs name set 0, but each has its own
 forte_level: 95  # Level written as f in scores: the median over the songs of the loudest voice's usual level
 
-# Source: a folder with the PSF rip by zoopd, one file per song. The numbers in front of the titles are the rip's; it calls 9-01 to 9-04
-# duplicates. The driver is version 3.2, as in FF9. Its tables are not read, because each file has only the bytes that its own song needs
+# Source: the disc (SLUS_010.11). PSEQDAT.BIN and PSEQDAT2.BIN hold the sequences, PWAVDAT.BIN and PWAVDAT2.BIN a sample set for each,
+# and SND.BIN the common set 0. The titles are those of zoopd's PSF rip, which has the same 51 songs and calls 9-01 to 9-04 duplicates.
+# The driver is version 3.2, as in FF9
+
+# Tables in memory
+duration_table:
+  address: 0x800E16B0
+  size: 11
+  type: "ushort"
+
+opcode_table:
+  address: 0x800E1630
+  size: 96
+  type: "byte"
+
+fe_opcode_table:
+  address: 0x800E1690
+  size: 32
+  type: "byte"
 
 # Opcode definitions: those of FF9. The handlers of all commands that songs use do the same (gme-55b.5)
 opcodes:
@@ -36,8 +52,8 @@ opcodes:
   0xFE0C: {semantic: "halt", params: 0}  # Unused; ends the track
   0xFE0D: {semantic: "halt", params: 0}  # Unused; ends the track
   0xFE13: {semantic: "halt", params: 0}  # Unused; ends the track
-  0xFE17: {semantic: "halt", params: 0}  # Unused; ends the track
-  0xFE18: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xFE17: {semantic: "unknown", params: 1}  # Reads this many, but the length table has 0. No song uses it
+  0xFE18: {semantic: "unknown", params: 2}  # The same
   0xFE19: {semantic: "unknown", params: 3}
   0xFE1A: {semantic: "early_release_off", params: 0}
   0xFE1B: {semantic: "early_release_on", params: 0}
@@ -116,9 +132,9 @@ opcodes:
   0xE1: {semantic: "unknown", params: 1}
   0xE2: {semantic: "unknown", params: 0}
   0xE3: {semantic: "halt", params: 0}  # Unused; ends the track
-  0xE4: {semantic: "unknown", params: 2}  # Vibrato rate fade
-  0xE5: {semantic: "unknown", params: 2}  # Tremolo rate fade
-  0xE6: {semantic: "unknown", params: 2}  # Pan LFO rate fade
+  0xE4: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xE5: {semantic: "halt", params: 0}  # Unused; ends the track
+  0xE6: {semantic: "halt", params: 0}  # Unused; ends the track
   0xE7: {semantic: "halt", params: 0}  # Unused; ends the track
   0xE8: {semantic: "halt", params: 0}  # Unused; ends the track
   0xE9: {semantic: "halt", params: 0}  # Unused; ends the track
@@ -180,306 +196,306 @@ midi_render:
 songs:
   - id: 0x02
     title: "2-15 Charge"
-    file_path: "2-15  Charge.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x800
     length: 0x26C0
 
   - id: 0x03
     title: "1-19 Escape"
-    file_path: "1-19  Escape.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x3000
     length: 0x15E8
 
   - id: 0x04
     title: "1-04 Difficult Situation"
-    file_path: "1-04  Difficult Situation.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x5800
     length: 0xE30
 
   - id: 0x05
     title: "1-10 Capture Fortress"
-    file_path: "1-10  Capture Fortress.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x8000
     length: 0x1F88
 
   - id: 0x06
     title: "2-06 Capture an Impregnable Fortress"
-    file_path: "2-06  Capture an Impregnable Fortress.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0xA800
     length: 0x26C8
 
   - id: 0x07
     title: "1-25 Advance Attack"
-    file_path: "1-25  Advanced Attack.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0xD000
     length: 0x1FC0
 
   - id: 0x08
     title: "2-10 Aggression"
-    file_path: "2-10  Aggression.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0xF800
     length: 0x22A8
 
   - id: 0x09
     title: "2-08 Enemy Attack"
-    file_path: "2-08  Enemy Attack.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x12000
     length: 0x1AD8
 
   - id: 0x0A
     title: "1-13 Defend"
-    file_path: "1-13  Defend.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x14800
     length: 0xB98
 
   - id: 0x0B
     title: "2-16 A Final"
-    file_path: "2-16  A Final.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x17000
     length: 0x26D0
 
   - id: 0x0C
     title: "2-11 Vs. In Unit"
-    file_path: "2-11  Vs. IN Unit.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x19800
     length: 0xC10
 
   - id: 0x0D
     title: "1-15 Vs. Wu-Long"
-    file_path: "1-15  Vs. Wu-Long.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x1C000
     length: 0x2668
 
   - id: 0x0E
     title: "2-07 Jungle (Southeast Asia)"
-    file_path: "2-07  Jungle (Southeast Asia).psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x1E800
     length: 0x2700
 
   - id: 0x0F
     title: "2-05 Plain (China)"
-    file_path: "2-05  Plain (China).psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x21000
     length: 0x25E0
 
   - id: 0x12
     title: "1-01 Government"
-    file_path: "1-01  Government.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x28800
     length: 0x13D0
 
   - id: 0x13
     title: "2-18 Swift Attack"
-    file_path: "2-18  Swift Attack.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x2B000
     length: 0x12A8
 
   - id: 0x14
     title: "2-09 Reconnoitering Party"
-    file_path: "2-09  Reconnoitering Party.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x2D800
     length: 0x1080
 
   - id: 0x17
     title: "1-11 Impact"
-    file_path: "1-11  Impact.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x35000
     length: 0x1630
 
   - id: 0x18
     title: "1-14 Anger"
-    file_path: "1-14  Anger.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x37800
     length: 0x2240
 
   - id: 0x19
     title: "1-12 Silence"
-    file_path: "1-12  Silence.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x3A000
     length: 0x568
 
   - id: 0x1A
     title: "1-23 Doubt"
-    file_path: "1-23  Doubt.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x3C800
     length: 0x1F68
 
   - id: 0x1B
     title: "2-12 Sadness"
-    file_path: "2-12  Sadness.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x3F000
     length: 0x1B08
 
   - id: 0x1C
     title: "2-02 Repose 2"
-    file_path: "2-02  Repose 2.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x41800
     length: 0x1768
 
   - id: 0x1D
     title: "2-01 Repose 1"
-    file_path: "2-01  Repose 1.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x44000
     length: 0xCC0
 
   - id: 0x1E
     title: "2-04 Barilar"
-    file_path: "2-04  Barilar.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x46800
     length: 0x12B0
 
   - id: 0x1F
     title: "2-17 Memory (Alisa)"
-    file_path: "2-17  Memory (Alisa).psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x49000
     length: 0xD80
 
   - id: 0x20
     title: "1-22 Lukav 1"
-    file_path: "1-22  Lukav 1.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x4B800
     length: 0x19A8
 
   - id: 0x21
     title: "2-13 Lukav 2"
-    file_path: "2-13  Lukav 2.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x4E000
     length: 0x10C8
 
   - id: 0x22
     title: "1-06 Get Into"
-    file_path: "1-06  Get Into.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x50800
     length: 0x1058
 
   - id: 0x23
     title: "2-14 Vow"
-    file_path: "2-14  Vow.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x53000
     length: 0x6C0
 
   - id: 0x24
     title: "1-02 Start Up"
-    file_path: "1-02  Start Up.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x55800
     length: 0xB68
 
   - id: 0x25
     title: "1-07 Setup 1"
-    file_path: "1-07  Setup 1.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x58000
     length: 0x19D8
 
   - id: 0x26
     title: "1-08 Setup 2"
-    file_path: "1-08  Setup 2.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x5A800
     length: 0x1430
 
   - id: 0x27
     title: "1-09 Network"
-    file_path: "1-09  Network.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x5D000
     length: 0xEF0
 
   - id: 0x28
     title: "1-20 Main Body of Base"
-    file_path: "1-20  Main Body of Base.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x5F800
     length: 0x24D0
 
   - id: 0x29
     title: "1-24 Front Base"
-    file_path: "1-24  Front Base.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x62000
     length: 0x26A0
 
   - id: 0x2A
     title: "1-21 Laboratory"
-    file_path: "1-21  Laboratory.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x64800
     length: 0x1358
 
   - id: 0x2B
     title: "1-16 City (China)"
-    file_path: "1-16  City (China).psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x67000
     length: 0x2200
 
   - id: 0x2C
     title: "1-18 Hideout"
-    file_path: "1-18  Hideout.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x69800
     length: 0x6C8
 
   - id: 0x2D
     title: "1-03 City (Japan)"
-    file_path: "1-03  City (Japan).psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x6C000
     length: 0x1530
 
   - id: 0x2E
     title: "2-03 City (Ruins)"
-    file_path: "2-03  City (Ruins).psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x6E800
     length: 0x4E8
 
   - id: 0x30
     title: "2-19 Stage End 1"
-    file_path: "2-19  Stage End 1.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x71000
     length: 0x1038
 
   - id: 0x31
     title: "2-20 Stage End 2"
-    file_path: "2-20  Stage End 2.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x73800
     length: 0x690
 
   - id: 0x33
     title: "2-21 Game Over"
-    file_path: "2-21  Game Over.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x76000
     length: 0x1E60
 
   - id: 0x36
     title: "1-05 Bar (General Purpose)"
-    file_path: "1-05  Bar (General Purpose).psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x78800
     length: 0x2670
 
   - id: 0x37
     title: "1-17 Bar (China)"
-    file_path: "1-17  Bar (China).psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x7B000
     length: 0x1C60
 
   - id: 0x38
     title: "2-22 Ending"
-    file_path: "2-22  Ending.psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT2.BIN"
+    offset: 0x800
     length: 0x3628
 
   - id: 0x3D
     title: "9-01 Setup 2 [Duplicate]"
-    file_path: "9-01  Setup 2 [Duplicate].psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x23800
     length: 0x1430
 
   - id: 0x3E
     title: "9-02 Laboratory [Duplicate]"
-    file_path: "9-02  Laboratory [Duplicate].psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x26000
     length: 0x1358
 
   - id: 0x3F
     title: "9-03 City (Japan) [Duplicate]"
-    file_path: "9-03  City (Japan) [Duplicate].psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x30000
     length: 0x1530
 
   - id: 0x40
     title: "9-04 Hideout [Duplicate]"
-    file_path: "9-04  Hideout [Duplicate].psf"
-    offset: 0x80150000
+    file_path: "PSEQDAT.BIN"
+    offset: 0x32800
     length: 0x6C8

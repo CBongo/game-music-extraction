@@ -41,7 +41,7 @@ GAMES = {
     'chocobo_racing': ('PSFs/chocoboracing', [0x0D, 0x1C, 0x1E]),  # A folder of PSF files
     'chocobo_dungeon2': ("PSFs/Chocobo's Mysterious Dungeon 2", [0x33, 0x6F, 0x79]),
     'chocobo_dungeon': ("PSFs/Chocobo's Mysterious Dungeon", [0x11, 0x17, 0x1D]),
-    'front_mission3': ('PSFs/Front Mission 3', [0x0C, 0x0D, 0x2E]),
+    'front_mission3': ('psx/fm3/Front Mission 3.bin', [0x0C, 0x0D, 0x2E]),
 }
 PLAYERS = {'ct/15', 'ff2/15', 'ff3/06', 'ff3/53', 'som/0D', 'ff7/08'}  # Also extracted with --patch-based-tracks
 

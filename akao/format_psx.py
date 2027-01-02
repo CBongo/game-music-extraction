@@ -19,7 +19,6 @@ if TYPE_CHECKING:
 from format_base import FadingLevel, SequenceFormat, NOTE_NAMES, SLIDES, Pass2State, PitchSlides, create_render_strategy, follow_level, linear_to_midi
 
 # Import IR event classes
-from psf import OWN_SET
 from ir_events import (
     IREvent, IREventType,
     make_note, make_rest, make_tie, make_tempo, make_tempo_fade,
@@ -963,7 +962,7 @@ class AKAONewStyle(AKAOBase):
 
         Returns:
             Dict with keys:
-                'sample_set': int - ID of the sample set loaded with the song (with sample_set_per_song in the YAML file, OWN_SET + song number)
+                'sample_set': int - ID of the sample set loaded with the song
                 'split_instruments': instrument -> list of (sample, lowest key, highest key)
                 'drum_samples': drum key -> sample
                 'drum_pitches': drum key -> key at which the sample is played
@@ -1089,8 +1088,7 @@ class AKAONewStyle(AKAOBase):
             'voice_mask': voice_mask,
             'voice_count': voice_count,
             'track_offsets': track_offsets,
-            **self._parse_instrument_tables(data),
-            **({'sample_set': OWN_SET + struct.unpack_from('<H', data, 4)[0]} if self.config.get('sample_set_per_song') else {})
+            **self._parse_instrument_tables(data)
         }
 
     def get_track_offsets(self, data: bytes, header: Dict) -> List[int]:

@@ -12,7 +12,7 @@ from format_base import Pass2State
 from format_psx import AKAODungeon
 from ir_events import IREventType
 from label_instruments import read_sample_blocks, read_sample_sets
-from psf import OWN_SET, akao_blocks, list_psfs, make_psf, memory_of, read_psf
+from psf import akao_blocks, list_psfs, make_psf, memory_of, read_psf
 
 
 def psf(address: int = 0, text: bytes = b'', tags: str = '') -> bytes:
@@ -65,15 +65,6 @@ class PsfTest(unittest.TestCase):
     def test_other_files(self):
         with self.assertRaises(ValueError):
             read_psf(self.write('a.psf', b'PSF\x02' + bytes(12)))
-
-    def test_different_sets_with_one_number(self):
-        """Each song gets its own, unless they are all the same set."""
-        self.write('1.psf', psf(0x80010000, sample_set(0, 32) + sequence(1, 0)))
-        self.write('2.psf', psf(0x80010000, sample_set(0, 32) + sequence(2, 0)))
-        self.assertEqual({number: first for number, (first, _, _) in read_sample_blocks(self.folder).items()}, {0: 32})
-        self.write('3.psf', psf(0x80010000, sample_set(0, 40) + sequence(3, 0)))
-        self.assertEqual({number: first for number, (first, _, _) in read_sample_blocks(self.folder).items()},
-                         {OWN_SET + 1: 32, OWN_SET + 2: 32, OWN_SET + 3: 40})
 
     def test_song_sets_before_sound_effects(self):
         """Set 5 is the effects in the first file, and another song's own set in the second."""
