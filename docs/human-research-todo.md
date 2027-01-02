@@ -101,6 +101,12 @@ Paths below that are gitignored exist only on the owner's machine.
   - Least sure: a long noise written as a hand clap, often in `8D`, `8E` and `94`.
   - Volumes were measured and corrected later the same day. Are the drums too loud or too soft next to the rest, in `81` for example?
 
+- [ ] **Do the Super Mario Bros. 2 and 3 files sound right?** (`gme-55b.21`, asked 2027-01-01; ~10 minutes.) They are in `mid/` in `nes/mario2` and `nes/mario3`, their scores in `xml/`
+  beside it (gitignored). Notes, lengths and loudness match the games' driver; the drums and metre are my reading.
+  - Drums in Mario 3: `90-Overworld 2` has a wood block on every eighth, `b0-Bowser` three hand drums written as bongos and a conga, `60-Airship` and `40-Fortress` timpani written as floor toms. What are they?
+  - Mario 2 `80-Title` is written in 4/4 at 113 with sixteenths, as a ragtime, and `01-Overworld` in 12/8 at 200 because its eighths swing. Would you write them so?
+  - Mario 3 `40-Fortress` is in 3/4, since its phrases have 9 beats and the voices come in 3 apart; the last bar has a beat more.
+
 - [ ] **Do the Konami NES files sound right, and what are these songs?** (`gme-55b.18`, asked 2027-01-01; ~15 minutes.) Contra, TMNT, Castlevania II and Life Force are in
   `mid/` in `nes/contra`, `nes/tmnt`, `nes/cv2` and `nes/lifeforce`, their scores in `xml/` beside it (gitignored). Notes, lengths and loudness match the games' driver; titles, drums and metre are my reading.
   - Titles in TMNT: `73` and `7b` (bosses), `77` (Fanfare), `7f` (Area Clear), `83` (Boss Clear). In Life Force: `22` and `34` have none, and `3a` is called Boss because it starts after a fade.

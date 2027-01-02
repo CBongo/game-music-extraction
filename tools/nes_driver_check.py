@@ -109,6 +109,22 @@ def konami_life_force(cpu) -> tuple | None:
     return (3, address, True, 0) if command >= 0xE0 else (cpu.x, address, command < 0xC0, 0)
 
 
+def kondo(base: int, hooks: dict) -> dict:
+    """The hooks for Super Mario Bros. 2 and 3, where A is the byte of the note and base points to the segment. hooks has the voice
+    and its place in the segment for each address. Mario 2's second one for the triangle is also passed after notes."""
+    def hook(voice: int, position: int, silence: bool) -> object:
+        rests = ((0x7E,), (0x7E,), (0, 0x7E), (1, 0x7E), (0x7E,))[voice]
+        return lambda c: None if silence and c.a else (voice, c.word(base) + c.ram[position] - 1 & 0xFFFF, c.a not in rests, 0)
+    return {address: hook(*values) for address, values in hooks.items()}
+
+
+def kondo_start(songs: int, jingles: int) -> object:
+    """Songs from F1 on are the bits of one variable, the others the value of the other."""
+    def start(cpu, song: int) -> None:
+        cpu.ram[jingles if song > 0xF0 else songs] = 1 << song - 0xF1 if song > 0xF0 else song
+    return start
+
+
 GAMES = {
     "mm1": {"notes": capcom(0x9789, 0x9923), "bank": 4, "init": 0x9003, "update": 0x9000},
     "mm2": {"notes": capcom(0x877D, 0x8917)},
@@ -124,6 +140,12 @@ GAMES = {
     "lifeforce": {"notes": {0x84E8: konami_life_force, 0x84A5: konami_life_force}, "bank": 3, "init": 0xFDAC, "update": 0x8001, "delay": 0, "levels": True, "drum_lengths": False},
     "contra": {"notes": konami(0x8395, 0x8500, 0x82A9, "034567", "123467"), "bank": 1, "init": 0x879B, "update": 0x80D5, "delay": 0, "levels": True},
     "cv2": {"notes": konami(0x9A53, 0x9A53, 0x9A53, "0123456789", "AB", 0xA1, 5), "bank": 0, "init": 0xA29B, "update": 0x967D, "delay": 0, "levels": True},
+    "mario2": {"notes": kondo(0xBB, {0x847D: (1, 0x613, False), 0x84F5: (0, 0x614, False), 0x8566: (2, 0x615, False), 0x8582: (2, 0x615, True),
+                                     0x85B2: (3, 0x616, False), 0x8606: (4, 0x5FF, False)}),
+               "pages": {0x8000: 4, 0xA000: 5, 0xC000: 14, 0xE000: 15}, "start": kondo_start(0x600, 0x603), "update": 0x8000, "delay": 0, "levels": True},
+    "mario3": {"notes": kondo(0x6B, {0xE53D: (1, 0x4FE, False), 0xE5EC: (0, 0x4FF, False), 0xE68E: (2, 0x4D0, False), 0xE6B4: (2, 0x4D0, True),
+                                     0xE6E3: (3, 0x4D1, False), 0xE72F: (4, 0x4D2, False)}),
+               "pages": {0x8000: 30, 0xA000: 28, 0xC000: 29, 0xE000: 31}, "start": kondo_start(0x4F5, 0x4F4), "update": 0xA000, "delay": 0, "levels": True},
     "tmnt": {"notes": konami(0x8B3E, 0x8CFB, 0x8972, "0123456789A", "B"), "bank": 0, "init": 0x9057, "update": 0x8644, "delay": 0, "levels": True},
 }
 
@@ -313,7 +335,11 @@ def play(game: str, path: Path, song: int, frames: int) -> list[list[tuple]]:
     """For each voice, the driver's (frame, address, MIDI key or noise period or None for a rest, slide, level of a square)."""
     data, info = path.read_bytes(), GAMES[game]
     cpu = Cpu(info["notes"])
-    if data[:4] == b"NES\x1a" and "bank" in info:
+    if data[:4] == b"NES\x1a" and "pages" in info:
+        init, update = None, info["update"]
+        for address, page in info["pages"].items():
+            cpu.ram[address:address + 0x2000] = data[16 + page * 0x2000:16 + (page + 1) * 0x2000]
+    elif data[:4] == b"NES\x1a" and "bank" in info:
         init, update = info.get("init"), info["update"]
         for address, bank in ((0x8000, info["bank"]), (0xC000, info.get("last", data[4] - 1))):
             cpu.ram[address:address + 0x4000] = data[16 + bank * 0x4000:16 + (bank + 1) * 0x4000]

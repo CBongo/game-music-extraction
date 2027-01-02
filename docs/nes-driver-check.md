@@ -15,6 +15,8 @@ pitch from the sound chip's registers, and compares that with the extractor's MI
     python tools/nes_driver_check.py tmnt nes/tmnt/tmnt.nes nes/tmnt/plain
     python tools/nes_driver_check.py cv2 nes/cv2/cv2.nes nes/cv2/plain
     python tools/nes_driver_check.py lifeforce nes/lifeforce/lifeforce.nes nes/lifeforce/plain
+    python tools/nes_driver_check.py mario2 nes/mario2/mario2.nes nes/mario2/mid
+    python tools/nes_driver_check.py mario3 nes/mario3/mario3.nes nes/mario3/mid
 
 Another game needs an entry in `GAMES`: the addresses where its driver starts a note and a rest, and for a .nes file the bank and entries of the
 sound code. An NSF must take the game's own song numbers
@@ -175,3 +177,27 @@ made of notes joined again (below). Results for `plain/`, velocity of the square
   although the disassembly of the game calls it a bass drum. Life Force has only two noises, written as bass drum and snare.
 - **Titles:** the stage songs come from the tables of the games (TMNT `7:CC0C`, Life Force `7:FB2A`). TMNT's bosses and jingles, and Life Force `22`, `34` and `3a`, are open.
 - **Metre:** many songs are in triplets, and are in 12/8 in `nes/scores.yaml` if their beats or drums show it.
+
+## Super Mario Bros. 2 and 3 (`gme-55b.21`, 2027-01-01)
+
+The two games have nearly the same driver (music by Koji Kondo). `nes/KondoSound.pm` reads both and explains the song format. All 3196 notes of the 14 songs of Mario 2 match in start, length, pitch and
+loudness, and all but 4 of the 6468 notes of the 34 songs of Mario 3. Mario 3's driver has labels in the [disassembly by Southbird](https://github.com/captainsouthbird/smb3) (`prg031.asm`).
+
+| Game | Banks of 8 KB at 8000, A000, C000, E000 | Lengths | Offsets and headers of segments | First and last segments, loops |
+|---|---|---|---|---|
+| Mario 2 | 4, 5, 14, 15 | 8F00 | 9000, 9000 | 9103, 910C, 9115 |
+| Mario 3, `01`-`0f` and `f1`-`f7` | 30, 28, 29, 31 | E874 | A740, A76C | A86C, A87B, A88A, from song 1 on |
+| Mario 3, `10`-`c0` | the same | the same | B400, B42D | B52F, B53B, B547, from song 10 on |
+
+- **Song numbers** are what the game writes to the variable that starts them: `0600` in Mario 2, `04F5` in Mario 3. `f1` and on are the bits of a second one (`0603`, `04F4`), mostly jingles.
+- **Segments:** a song is a chain of them. All voices go on to the next segment when the track of square 2 ends, and each segment has its own table of note lengths, so its own tempo.
+- **The 4 notes left out** are in Mario 3's Ending. Square 1's track is a frame shorter than square 2's there, so the driver reads on and starts one more note for that frame. The 4 lengths, 1 level and
+  4 of the 7 pitches that differ are the notes next to them. The other 3 pitches are slides in Overworld 2 (command `FF`): the file has the pitch where they arrive, and a pitch bend.
+- **Tempo:** entry 8 of a table of note lengths is a quarter note. Lengths are rounded to whole frames, so some segments are a few frames too long; they are written a little faster instead.
+- **Mario 2 titles** come from the code that starts the songs: the table of areas at `F0F4` (overworld, underground, boss, Wart, subspace), and the places that start the others.
+  The jingle of the mushroom is also that of the warp and of the bonus chance. Mario 3's titles are those of the disassembly.
+- **Samples:** Mario 2's songs have one percussion track, which plays samples in `04` and `10` and noise in all others. Mario 3's samples 3, 10, 11 and 13 are in bank 10, which the levels have at C000.
+- **Drums:** sample 1 of Mario 3 (31 ms, 95 Hz) is a bass drum. 3 falls on beats 2 and 4 with the long noise, written as a snare. 5 (963 Hz) is written as a wood block, 6, 7 and 12 as bongos and a conga, 8 and 9
+  as congas, 2, 10 and 11 as toms, and the timpani 14 and 15 as floor toms. Mario 2's noise `10` is beyond the end of a table, and becomes a noise that fades within 4 frames.
+- **Not in the MIDI files:** the fade of the squares (the velocity is the loudest level of the first frames; notes fall silent after 63 frames), triangle notes that stop early, and the faster
+  versions of Mario 3's songs when the time is running out.

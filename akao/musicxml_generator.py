@@ -70,7 +70,7 @@ DRUM_DISPLAY = {
     35: ('F', 4, False), 36: ('F', 4, False), 37: ('C', 5, True), 38: ('C', 5, False), 40: ('C', 5, False),
     41: ('A', 4, False), 43: ('A', 4, False), 45: ('B', 4, False), 47: ('B', 4, False),
     48: ('D', 5, False), 50: ('E', 5, False), 42: ('G', 5, True), 44: ('D', 4, True), 46: ('G', 5, True),
-    60: ('E', 5, False), 61: ('D', 5, False),
+    60: ('E', 5, False), 61: ('D', 5, False), 62: ('D', 5, False), 63: ('D', 5, False), 64: ('B', 4, False), 76: ('E', 5, True), 77: ('D', 5, True),
     49: ('A', 5, True), 57: ('A', 5, True), 51: ('F', 5, True), 59: ('F', 5, True), 53: ('F', 5, True),
 }
 

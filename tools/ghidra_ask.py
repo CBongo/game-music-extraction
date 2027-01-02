@@ -7,10 +7,12 @@
     uv run tools/ghidra_ask.py PROJECT SCUS_941.63 8003145c
     uv run tools/ghidra_ask.py PROJECT SCUS_941.63 --table 80049aa8 --first-opcode a0 --count 96 --listing --grep "0x38\\("
     uv run tools/ghidra_ask.py PROJECT song.spc 0554
+    uv run tools/ghidra_ask.py PROJECT mario2.nes 8361 --listing
 
 PROJECT is a folder for the Ghidra project, outside the repository. The first run imports and analyses the file
 (about half a minute); later runs open the saved result. FILE is a PS-X EXE, or any file that Ghidra recognises.
-SPC files need the ghidra-retro-machines extension. Addresses are in hexadecimal.
+SPC and .nes files need the ghidra-retro-machines extension. Addresses are in hexadecimal. One in a switched bank is
+shown in every bank that has a function there, or give the bank as Ghidra names it: WA000_B28::a084.
 
 --table names a table of handler addresses. Ghidra doesn't follow such tables, so it has no functions for the
 handlers until this makes them; they are saved in the project. With --table, --grep looks only at the handlers,
@@ -114,15 +116,14 @@ def main():
                 return result.getDecompiledFunction().getC()
 
             for text in args.addresses:
-                address = program.getAddressFactory().getAddress(text)
-                function = functions.getFunctionContaining(address)
-                if function is None:
+                found = [f for f in map(functions.getFunctionContaining, program.getAddressFactory().getAllAddresses(text)) if f]
+                if not found:
                     print(f"\n{text}: no function here. Is it a handler? Then use --table.")
-                    continue
-                entry = function.getEntryPoint()
-                callers = [str(r.getFromAddress()) for r in program.getReferenceManager().getReferencesTo(entry)]
-                print(f"\n{text}: function at {entry}, reached from {' '.join(callers) or 'nowhere known'}")
-                print(code(function))
+                for function in found:
+                    entry = function.getEntryPoint()
+                    callers = [str(r.getFromAddress()) for r in program.getReferenceManager().getReferencesTo(entry)]
+                    print(f"\n{text}: function at {entry}, reached from {' '.join(callers) or 'nowhere known'}")
+                    print(code(function))
             if args.grep:
                 chosen = [functions.getFunctionAt(a) for a in handlers] or list(functions.getFunctions(True))
                 for function in filter(None, chosen):

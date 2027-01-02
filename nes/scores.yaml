@@ -39,6 +39,21 @@ lifeforce:
     "40": {time_signature: 3/4}  # Ending
 lwings:
   forte_level: 104
+mario2:
+  forte_level: 109
+  songs:
+    "80": {barline: 3.75}  # Title. The intro is a sixteenth short of two bars
+mario3:
+  forte_level: 104
+  # In most of these the loop starts on a bar, and the intro before it has some beats more
+  songs:
+    "05": {barline: 2.5}  # World 5
+    "0b": {barline: 1}  # Warp Whistle
+    "0d": {time_signature: 3/4}  # King's Room
+    "40": {time_signature: 3/4}  # Fortress. The voices come in by turns, three beats apart; the last bar has a beat more
+    "50": {barline: 2}  # Boss
+    "70": {barline: 3}  # Hammer Bros.
+    "b0": {barline: 3}  # Bowser
 megaman:
   forte_level: 98
   songs:
