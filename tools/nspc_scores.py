@@ -147,7 +147,7 @@ def write(generator: MusicXmlGenerator, forte: float, options: dict, metres: lis
         if len(signatures) > 1 or intro % (QUARTER * 4 * beats // beat_type):
             print(f"{path.stem}: bars {signatures}")
     loops = [(intro, loop) for v in voices if any(e["type"] == "note" for e in v["events"])] if loop else []
-    generator.write_score(title, voices, signatures, intro, loop, loops, options.get("key"), forte, path)
+    generator.write_score(title, voices, signatures, intro, loop, loops, options.get("key"), forte, path, feel=options.get("feel"))
 
 
 def main() -> None:

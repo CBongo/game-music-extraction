@@ -4,12 +4,12 @@
 A game's sound code has one entry to start a song and one to call per frame. This runs that code, from an NSF or .nes file, in
 a small 6502 emulator, notes when the driver starts a note, and takes its pitch from the sound chip's registers.
 Then it matches the notes of each voice with the MIDI file, in order. Length means the time until the driver's next note
-or rest; slides and the choice of drums aren't compared, and volume only for Konami's driver.
+or rest; slides and the choice of drums aren't compared, and volume only where GAMES says so.
 
 Usage: python tools/nes_driver_check.py GAME FILE MIDI_FOLDER [--songs 0 a ...] [--jobs 8] [--show 5]
   GAME is mm1 (Mega Man, .nes), mm2 (Mega Man 2, NSF), bionic (Bionic Commando, .nes), lwings (Legendary Wings, .nes),
   smb (Super Mario Bros., .nes), wizwarr (Wizards & Warriors, .nes), tetris (Nintendo's, .nes), drmario (Dr. Mario, .nes),
-  mario2, mario3 (Super Mario Bros. 2 and 3), zelda2 (Zelda II), punchout (Punch-Out!!),
+  mario2, mario3 (Super Mario Bros. 2 and 3), zelda2 (Zelda II), punchout (Punch-Out!!), rcransom (River City Ransom), dodge (Super Dodge Ball),
   or of Konami's games lifeforce, contra, cv2 (Castlevania II) and tmnt (all .nes).
   The NSF must take the game's own song numbers. MIDI_FOLDER holds the extractor's mid files.
 """
@@ -19,6 +19,7 @@ from concurrent.futures import ProcessPoolExecutor
 from functools import partial
 import math
 from pathlib import Path
+from statistics import median
 import struct
 import sys
 
@@ -37,6 +38,8 @@ TOM_SLIDE = 14  # Triangle notes whose period grows this much per frame are drum
 # last: the bank at $C000, if it isn't the last one.
 # drum_lengths: False if the drums are commands between notes.
 # levels: compare the loudest level of the squares in the first frames of a note with the velocity.
+# flat: semitones by which the driver's notes are lower than their names.
+# early: the driver's first tick is shorter than the others, so its notes come up to 2 frames before those of the file. They are moved.
 # delay: frames from the start of a note until the driver writes its pitch, if not 1.
 
 
@@ -146,6 +149,29 @@ def punchout_start(cpu, song: int) -> None:
     cpu.ram[0xF2] = song
 
 
+def technos(note: int, rest: int, pointer: int, flags: int, pitch: int) -> dict:
+    """The hooks for River City Ransom and Super Dodge Ball, where X is the voice and Y the place of the command from the address at
+    pointer. flags and pitch are variables of the voices; 8 bytes after the flags is whether the voice sounds."""
+    transposition = pitch + (0x50 if flags == 0x706 else 0x58)
+
+    def hook(cpu) -> tuple | None:
+        # Without a new start, the same pitch goes on
+        sounds = cpu.ram[flags + 8 + cpu.x] & 0x80 and not cpu.ram[flags + cpu.x] & 0x80
+        if sounds and (cpu.a + cpu.ram[transposition + cpu.x]) & 0x3F == cpu.ram[pitch + cpu.x]:
+            return None
+        return cpu.x, cpu.word(pointer) + cpu.y & 0xFFFF, True, 0
+    return {note: lambda c: hook(c) if c.x < 4 else None,
+            rest: lambda c: (c.x, c.word(pointer) + c.y - 1 & 0xFFFF, False, 0) if c.x < 4 else None}
+
+
+def technos_start(variable: int) -> object:
+    def start(cpu, song: int) -> None:
+        for number in (0, song):  # 0 silences everything
+            cpu.ram[variable] = number
+            cpu.call(0x8000)
+    return start
+
+
 GAMES = {
     "mm1": {"notes": capcom(0x9789, 0x9923), "bank": 4, "init": 0x9003, "update": 0x9000},
     "mm2": {"notes": capcom(0x877D, 0x8917)},
@@ -174,6 +200,8 @@ GAMES = {
                "update": lambda song: 0x8000 if song == 0xF1 else 0x9000, "delay": 0, "levels": True},
     "punchout": {"notes": nintendo(0xF8, {0x8A42: (1, 2, 0xFF), 0x8AF6: (0, 2, 0xFF), 0x8B82: (2, 2, 0xFF), 0x8C4B: (3, 0x16, 0xFF)}),
                  "pages": {0x8000: 8, 0xA000: 13, 0xC000: 14, 0xE000: 15}, "start": punchout_start, "update": 0x8000, "delay": 0, "levels": True},
+    "rcransom": {"notes": technos(0x823F, 0x8341, 0x00, 0x740, 0x76B), "bank": 5, "start": technos_start(0x7FF), "update": 0x8003, "levels": True, "flat": 0.25, "early": True},
+    "dodge": {"notes": technos(0x81DF, 0x82ED, 0x61, 0x706, 0x731), "bank": 0, "start": technos_start(0x701), "update": 0x8003, "levels": True, "flat": 0.25, "early": True},
     "tmnt": {"notes": konami(0x8B3E, 0x8CFB, 0x8972, "0123456789A", "B"), "bank": 0, "init": 0x9057, "update": 0x8644, "delay": 0, "levels": True},
 }
 
@@ -382,22 +410,34 @@ def play(game: str, path: Path, song: int, frames: int) -> list[list[tuple]]:
         cpu.call(init, song)
     voices = [[] for _ in VOICES]
     levels = defaultdict(int)
+    delay, flat = info.get("delay", 1), info.get("flat", 0)
+
+    def sound(voice: int, frame: int) -> None:
+        """Take the pitch and level of the voice's last note from the sound chip."""
+        notes = voices[voice]
+        if not notes:
+            return
+        if notes[-1][0] == frame - delay and notes[-1][2] is True:
+            period = cpu.word(0x4002 + voice * 4) & (0x0F if voice >= 3 else 0x7FF)
+            hertz = CPU_CLOCK / (32 if voice == 2 else 16) / max(1, period - notes[-1][3] + 1)
+            notes[-1] = (*notes[-1][:2], period if voice >= 3 else round(69 + flat + 12 * math.log2(hertz / 440)), notes[-1][3])
+        if voice < 2 and delay <= frame - notes[-1][0] < delay + 8:
+            start = voice, notes[-1][0]
+            levels[start] = max(levels[start], cpu.ram[0x4000 + voice * 4] & 0x0F)
+
     for frame in range(frames):
         cpu.log = []
         cpu.call(update)
         # A voice can read several commands in a frame. The last note or rest is the one that sounds
         started = {v: rest for v, *rest in cpu.log}
         for voice, notes in enumerate(voices):
+            # Most drivers silence the voice on the frame of a new note, and write the pitch on the next one
+            if delay:
+                sound(voice, frame)
             if voice in started:
                 notes.append((frame, *started[voice]))
-            # Most drivers silence the voice on the frame of a new note, and write the pitch on the next one
-            if notes and notes[-1][0] == frame - info.get("delay", 1) and notes[-1][2] is True:
-                period = cpu.word(0x4002 + voice * 4) & (0x0F if voice >= 3 else 0x7FF)
-                hertz = CPU_CLOCK / (32 if voice == 2 else 16) / max(1, period - notes[-1][3] + 1)
-                notes[-1] = (*notes[-1][:2], period if voice >= 3 else round(69 + 12 * math.log2(hertz / 440)), notes[-1][3])
-            if voice < 2 and notes and frame < notes[-1][0] + 8:
-                start = voice, notes[-1][0]
-                levels[start] = max(levels[start], cpu.ram[0x4000 + voice * 4] & 0x0F)
+            if not delay:
+                sound(voice, frame)
     return [[(frame, at, None if key is False else key, slide, levels.get((voice, frame))) for frame, at, key, slide in notes]
             for voice, notes in enumerate(voices)]
 
@@ -450,6 +490,11 @@ def check(game: str, rom: Path, item: tuple[int, Path]) -> tuple[str, dict]:
     voices = midi_notes(path)
     end = max((end for notes in voices.values() for _, end, *_ in notes), default=0)
     played = play(game, rom, song, math.ceil(end) + 2)
+    if GAMES[game].get("early"):
+        starts = [[note[0] for note in notes if note[2] is not None] for notes in played]
+        shift = median(ours[0] - start for name, theirs in zip(VOICES, starts) for ours, start in list(zip(voices.get(name, []), theirs))[1:20])
+        end -= shift
+        voices = {name: [(max(0, a - shift), b - shift, *rest) for a, b, *rest in notes] for name, notes in voices.items()}
     snares = [note for note in voices.get("Noise", []) if note[2] == 38]
     # The notes that a tom or a noise can be part of
     partners = {"Toms": snares, "Noise": voices.get("Toms", [])}

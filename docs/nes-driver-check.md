@@ -180,6 +180,30 @@ made of notes joined again (below). Results for `plain/`, velocity of the square
 - **Titles:** the stage songs come from the tables of the games (TMNT `7:CC0C`, Life Force `7:FB2A`). TMNT's bosses and jingles, and Life Force `22`, `34` and `3a`, are open.
 - **Metre:** many songs are in triplets, and are in 12/8 in `nes/scores.yaml` if their beats or drums show it.
 
+## River City Ransom and Super Dodge Ball (`gme-55b.20`, 2027-01-02)
+
+Both have Technos's own driver at `8000`, nearly the same. `nes/TechnosSound.pm` reads both and explains the song format. All 18296 notes of 18 songs of River City Ransom match in start, length, pitch and
+loudness, and 21588 of 21592 of 20 songs of Super Dodge Ball. The other 4 are drums that the driver plays at loudness 0 (songs `1c` and `2a`), so they aren't in the files.
+
+| Game | Bank of 16 KB | Songs | Start of a song, each frame | Number of the song |
+|---|---|---|---|---|
+| River City Ransom | 5 | 8800 | 8000, 8003 | 07FF |
+| Super Dodge Ball | 0 | 8780 | 8000, 8003 | 0701 |
+
+- **Tempo:** each frame the driver adds the tempo to a byte, and a tick passes when that overflows. Lengths are whole ticks, 12 to a quarter note (16 in "Iceland" and "Kenya"), so the files have exact note values.
+  The driver's first tick is shorter than the others; the check moves its notes for that.
+- **Ties and slurs:** a note that isn't let go before the next one doesn't start that one's envelope again. The same pitch again is one note in the files.
+- **Pitch:** all notes are 24 cents flat.
+- **Loops:** the song repeats where the state of all voices does. In River City Ransom `04` and `05` the drums have a loop of another length, and everything together would repeat only after 15 and 16 times. They have
+  the loop of the other voices, with the drums of the first time.
+- **Second square of River City Ransom `0f`:** the song doesn't set its sound, so the game takes that of the song before. The file has that of the other square.
+- **Super Dodge Ball titles:** the table at `F36B` has the song of each court, and `F289` the court of each match. The matches are against the All Stars, England, India, Iceland, China, Kenya, Japan and the USSR, in that
+  order; only Iceland's court has less friction (`3:A524`). `1c` is for the match after those. `20` starts right before a match, `22` or `23` after one, `29` in the menus, `2c` in the scene with many tempo changes at the end.
+- **River City Ransom titles:** the table at `F057` has the song of each place, `02` for most and `06` for the last seven. The one at `9:B9AF` has that of each boss, in the order of their names: `09` from Moose to Otis,
+  `08` Ivan and Tex, `0a` Randy and Andy, `07` Simon, `0b` Cyndi and one more. `01` plays while Select changes the character.
+- **Drums:** all are noise. A burst of 3 frames at the lowest pitch is the bass drum, a soft one the hi-hat. One loud noise is the snare drum and, at other pitches, the toms: the pitch on beats 2 and 4 is the snare drum.
+- **Not in the MIDI files:** the fade of the notes, a few hardware sweeps (command `D4`), and a whistle in Super Dodge Ball's `2c` (`D9`).
+
 ## Zelda II and Punch-Out!! (`gme-55b.19`, 2027-01-01)
 
 Both have descendants of the driver of Super Mario Bros., with segments as in Super Mario Bros. 2 and 3, so `nes/KondoSound.pm` reads them too. All 4920 notes of the 17 songs of Zelda II and all 4042 of the

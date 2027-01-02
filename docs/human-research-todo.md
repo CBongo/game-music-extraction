@@ -101,6 +101,12 @@ Paths below that are gitignored exist only on the owner's machine.
   - Least sure: a long noise written as a hand clap, often in `8D`, `8E` and `94`.
   - Volumes were measured and corrected later the same day. Are the drums too loud or too soft next to the rest, in `81` for example?
 
+- [ ] **What are these songs of River City Ransom and Super Dodge Ball, and are the drums right?** (`gme-55b.20`, asked 2027-01-02; ~10 minutes.) They are in `mid/` in `nes/rcransom` and `nes/dodge`, their scores
+  in `xml/` beside it (gitignored). Notes, lengths and loudness match the games' driver; the titles come from the games' tables, and the drums are my reading.
+  - River City Ransom: where do `03`, `0d` to `13`, `04-Place 04` and `05-Places 0b 15 16` play? `04` is a waltz in D.
+  - Super Dodge Ball: is `1d` Bean Ball and `1e` a match between two players, or the other way round? What are `1f`, `25`, `2a` and `2b`? Are `1c-Last Match`, `22-Match Won`, `23-Match Lost` and `2c-Ending` right?
+  - Drums: in Super Dodge Ball the snare drum has another pitch in each song, and I took the other pitches as toms. Good ones to try: `1b-USSR`, `17-Kenya`, and `07-Simon` in River City Ransom.
+
 - [ ] **What are these Punch-Out!! songs, and do the Zelda II files sound right?** (`gme-55b.19`, asked 2027-01-01; ~10 minutes.) They are in `mid/` in `nes/punchout` and `nes/zelda2`, their scores in
   `xml/` beside it (gitignored). Notes, lengths and loudness match the games' driver; the drums, and the titles named here, are my reading.
   - Punch-Out!!: when do `04`, `08`, `09`, `0a`, `0e` and `1a` play? `1a` repeats, in A minor. Are `05-Title Bout Won`, `06-Bout Won`, `07-Bout Lost`, `1d-Opponent Down` and `1e-Mac Down` right?
@@ -110,7 +116,7 @@ Paths below that are gitignored exist only on the owner's machine.
 - [ ] **Do the Super Mario Bros. 2 and 3 files sound right?** (`gme-55b.21`, asked 2027-01-01; ~10 minutes.) They are in `mid/` in `nes/mario2` and `nes/mario3`, their scores in `xml/`
   beside it (gitignored). Notes, lengths and loudness match the games' driver; the drums and metre are my reading.
   - Drums in Mario 3: `90-Overworld 2` has a wood block on every eighth, `b0-Bowser` three hand drums written as bongos and a conga, `60-Airship` and `40-Fortress` timpani written as floor toms. What are they?
-  - Mario 2 `80-Title` is written in 4/4 at 113 with sixteenths, as a ragtime, and `01-Overworld` in 12/8 at 200 because its eighths swing. Would you write them so?
+  - Mario 2 `80-Title` is written in 4/4 at 113 with sixteenths, as a ragtime. Would you write it so?
   - Mario 3 `40-Fortress` is in 3/4, since its phrases have 9 beats and the voices come in 3 apart; the last bar has a beat more.
 
 - [ ] **Do the Konami NES files sound right, and what are these songs?** (`gme-55b.18`, asked 2027-01-01; ~15 minutes.) Contra, TMNT, Castlevania II and Life Force are in
@@ -373,6 +379,7 @@ Tell an agent when any of this happens, or when a maintainer comments.
 
 | question | answer | bead |
 |---|---|---|
+| Is 12/8 right for Super Mario Bros. 2's `01-Overworld`? | 2027-01-02: 4/4 with swing might make more sense. It is now, with the new setting `feel: swing` in `nes/scores.yaml`. | `gme-55b.21` |
 | Are the vgmtrans pull requests for the crash and the drum envelopes open? | 2027-01-01: yes, [994](https://github.com/vgmtrans/vgmtrans/pull/994) and [995](https://github.com/vgmtrans/vgmtrans/pull/995). Nobody has listened to the drums before and after. | `gme-8lo.6.10`, `gme-8lo.6.2.9` |
 | Report three bugs to MuseScore | 2027-01-01: posted as [36315](https://github.com/musescore/MuseScore/issues/36315) (swing ratio), [36316](https://github.com/musescore/MuseScore/issues/36316) (tempo with swing) and [36317](https://github.com/musescore/MuseScore/issues/36317) (percussion without a position). | `gme-8kd`, `gme-9rr.72`, `gme-9rr.73` |
 | What is FF5's sample `13`, the drone in "Harvest"? | 2027-01-01: a Clavi, not an electric bass; gritty like a distortion guitar, with an envelope like an organ's. | `gme-9rr.69` |

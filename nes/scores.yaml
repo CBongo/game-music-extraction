@@ -5,6 +5,7 @@
 # barline: time of a barline in quarter notes, for songs in which the loop doesn't start on one, such as with a delayed second voice
 # double_time: write all notes twice as long, at twice the tempo
 # slides: the files have pitch bends where a note slides away
+# feel: swing, to write long-short pairs as eighths; compound, for 12/8 and the like, or straight, for neither. Estimated if not given
 # key: such as "D major"; estimated if not given
 bionic:
   forte_level: 104
@@ -25,6 +26,8 @@ cv2:
     "45": {time_signature: 12/8}  # Monster Dance
     "49": {time_signature: 12/8}  # Within These Castle Walls
     "55": {time_signature: 12/8}  # Password
+dodge:
+  forte_level: 87
 drmario:
   forte_level: 98
 lifeforce:
@@ -42,6 +45,7 @@ lwings:
 mario2:
   forte_level: 109
   songs:
+    "01": {feel: swing}  # Overworld. The owner's choice, 2027-01-02
     "80": {barline: 3.75}  # Title. The intro is a sixteenth short of two bars
 mario3:
   forte_level: 104
@@ -67,6 +71,11 @@ punchout:
     "0e": {barline: 3}
     "10": {time_signature: 3/4}  # Von Kaiser, the Ride of the Valkyries
     "13": {time_signature: 3/4}  # King Hippo
+rcransom:
+  forte_level: 66
+  songs:
+    "04": {time_signature: 3/4}
+    "0f": {time_signature: 6/8}
 smb:
   forte_level: 100
 tetris:
