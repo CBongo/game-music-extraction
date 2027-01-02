@@ -77,10 +77,32 @@ class Event(NamedTuple):
     key: int
 
 
+class Envelope(NamedTuple):
+    """The modes are those of Sony's library: 1 linear, 3 linear downwards, 5 exponential, 7 exponential downwards."""
+    attack: int
+    decay: int
+    sustain: int
+    release: int
+    level: int
+    attack_mode: int
+    sustain_mode: int
+    release_mode: int
+
+    def registers(self) -> Tuple[int, int]:
+        """The ADSR registers of the sound chip."""
+        return (self.attack_mode >> 2 << 15 | (self.attack & 0x7F) << 8 | (self.decay & 15) << 4 | self.level & 15,
+                self.sustain_mode >> 1 << 14 | (self.sustain & 0x7F) << 6 | self.release_mode >> 2 << 5 | self.release & 0x1F)
+
+
+# Command -> the fields of the envelope that its operands replace, until the next program
+ENVELOPE_COMMANDS = {0xC1: ('attack_mode', 'sustain_mode', 'release_mode'), 0xC2: ('attack',), 0xC3: ('decay',), 0xC4: ('sustain',), 0xC5: ('release',),
+                     0xC6: ('level',), 0xC7: ('decay', 'level'), 0xC8: ('attack_mode',), 0xC9: ('sustain_mode',), 0xCA: ('release_mode',)}
+
+
 class Sample(NamedTuple):
     data: bytes
     root: float  # Key that plays it at 44.1 kHz
-    envelope: Tuple[int, int]  # ADSR registers of the sound chip
+    envelope: Envelope
     hash: str
 
 
@@ -120,7 +142,8 @@ class Track:
     def __init__(self, song: Song, number: int, start: int):
         self.song, self.number, self.pos = song, number, start
         self.time = 0
-        self.bank, self.program = struct.unpack_from('<H', song.data, 0x16)[0], 0
+        self.bank = struct.unpack_from('<H', song.data, 0x16)[0]
+        self.loaded = (self.bank, 0)  # A new bank counts from the next program
         self.key_base, self.detune, self.gate, self.longer = 60, 0, 15, 0
         self.volume, self.pan = FULL << 24, 64 << 8
         self.volume_slide, self.pan_slide, self.pitch_slide = (0, 0), (0, 0), (0, 0)  # Ticks left, and step
@@ -143,6 +166,7 @@ class Track:
         self.tempos: List[Tuple[int, int, Tuple[int, ...]]] = []
         self.metres: List[Tuple[int, int, int]] = []
         self.barlines: List[int] = []
+        self.envelopes: List[Tuple[int, Dict[str, int]]] = [(0, {})]  # Changes to the envelope of the program
 
     def play(self, until: Optional[int]) -> None:
         """Play to a time, or without one to where the track ends or loops."""
@@ -170,6 +194,10 @@ class Track:
         self.pan = value
         if value >> 8 != self.pans[-1][1]:
             self.pans.append((self.time, max(0, min(FULL, value >> 8))))
+
+    def load(self, program: int) -> None:
+        self.loaded = (self.bank, program)
+        self.envelopes.append((self.time, {}))
 
     def add_pitch(self) -> None:
         if self.sounding:
@@ -250,17 +278,18 @@ class Track:
 
     def start_note(self, velocity: int, step: int) -> None:
         key = self.key_base + step & 0xFF
-        bank, program, drum = self.bank, self.program, False
+        drum = False
         written = key << 8
         if self.drums:
             entry = read_drums(self.song.data).get(key)
             if entry is None:  # The driver takes zeros: a sample five octaves down, which can't be heard
                 self.stop(self.time)
-                self.released, self.program = False, 0
+                self.released = False
+                self.load(0)
                 self.set_pan(0)
                 self.last_key = key
                 return
-            self.program = program = entry[0]
+            self.load(entry[0])
             written = entry[1] << 8
             self.set_pan(entry[3] << 8)
             drum = True
@@ -275,7 +304,7 @@ class Track:
             self.set_volume(self.swell[0] << 24)
         self.stop(self.time)
         midi_key = key if drum else round(target / (1 << 24))
-        self.sounding = (self.time, (bank, program, drum), midi_key, velocity, not self.released)
+        self.sounding = (self.time, (*self.loaded, drum), midi_key, velocity, not self.released)
         self.released = False
         if not drum:
             self.add_pitch()
@@ -316,6 +345,10 @@ class Track:
                 self.pos, self.key_base = self.loop_point
                 if self.looped[0] == self.looped[1]:
                     self.done = True  # Nothing but commands
+        elif code in ENVELOPE_COMMANDS:
+            self.envelopes.append((self.time, {**self.envelopes[-1][1], **dict(zip(ENVELOPE_COMMANDS[code], values))}))
+        elif code == 0xC0:
+            self.load(self.loaded[1])
         elif code == 0x91:
             self.loop_point, self.loop_time = (self.pos, self.key_base), self.time
         elif code == 0x94:
@@ -342,7 +375,7 @@ class Track:
         elif code == 0xA9:
             self.gate = first
         elif code == 0xAC:
-            self.program = first
+            self.load(first)
         elif code == 0xAD:
             self.longer = signed(self.longer + first & 0xFF) if first else 0
         elif code == 0xAE:
@@ -382,7 +415,8 @@ class Track:
             if self.swell:
                 self.volume_slide = (0, 0)
         elif code == 0xFC:
-            self.bank, self.program = values
+            self.bank = first
+            self.load(values[1])
         elif code == 0xFE:
             self.bank = first
         return None
@@ -410,23 +444,18 @@ def read_bank(data: bytes) -> Tuple[int, Bank]:
     start, _, _, last, number = struct.unpack_from('<5I', data, 0x10)
     bank = []
     for pos in range(0x30, 0x30 + 16 * (last + 1), 16):
-        offset, _, tune, attack, decay, sustain, release, modes, more = struct.unpack_from('<IHh4B2H', data, pos)
-        if old:
-            level, attack_mode, sustain_mode, release_mode = modes & 15, 1 if modes >> 8 & 1 else 0, 5, 1
-            attack_mode, decay = attack_mode * 4, decay & 15
-        else:
+        offset, _, tune, *fields = struct.unpack_from('<IHh8B', data, pos)
+        if not old:
             offset *= 8
-            decay, level = decay & 15, decay >> 4
-            attack_mode, sustain_mode, release_mode = modes & 7, modes >> 4 & 7, modes >> 8 & 7
+            attack, decay, sustain, release, modes, mode = fields[:6]
+            fields = attack & 0x7F, decay & 15, sustain & 0x7F, release & 0x1F, decay >> 4, modes & 7, modes >> 4 & 7, mode & 7
         first = stop = start + offset
         while stop + 16 <= len(data):
             stop += 16
             if data[stop - 15] & 1:  # End flag
                 break
         sample = data[first:stop]
-        envelope = ((attack_mode >> 2) << 15 | (attack & 0x7F) << 8 | decay << 4 | level,
-                    (sustain_mode >> 1) << 14 | (sustain & 0x7F) << 6 | (release_mode >> 2 if not old else 1) << 5 | release & 0x1F)
-        bank.append(Sample(sample, 60 - tune / 256, envelope, hashlib.md5(sample).hexdigest()[:8]))
+        bank.append(Sample(sample, 60 - tune / 256, Envelope(*fields), hashlib.md5(sample).hexdigest()[:8]))
     return number, bank
 
 
@@ -568,7 +597,8 @@ def write_midi(path: Path, song: Song, settings: Dict) -> Counter:
             for note in notes:
                 level = note.velocity / FULL
                 sample = samples[note.program]
-                key = keys[track.number, note] if kit else note.key + 12 * (settings['octaves'].get(sample.hash, 0) if sample else 0)
+                sounding = read_drums(song.data)[note.key][1] if note.program[2] else note.key
+                key = keys[track.number, note] if kit else sounding + 12 * (settings['octaves'].get(sample.hash, 0) if sample else 0)
                 if kit:  # Kits share a MIDI channel, so the volume goes into the note
                     level *= changes_in(track.volumes, note.start) / FULL
                 items += [(note.start, late, bytes([0x90 | out, key, max(1, linear_to_midi(level))])), (note.end, -1, bytes([0x80 | out, key, 0]))]
@@ -625,7 +655,7 @@ def write_text(path: Path, song: Song, settings: Dict) -> None:
         sample = find_sample(song, (*program, False))
         if sample:
             kind = 'drum' if sample.hash in settings['percussion'] or settings['instruments'].get(sample.hash, 0) < 0 else 'instrument'
-            lines.append(f'Program {program[0]:02X}:{program[1]:02X}: {kind}, root {sample.root:6.2f}, envelope {sample.envelope[0]:04X} {sample.envelope[1]:04X}, sample {sample.hash}'
+            lines.append(f'Program {program[0]:02X}:{program[1]:02X}: {kind}, root {sample.root:6.2f}, envelope {"{:04X} {:04X}".format(*sample.envelope.registers())}, sample {sample.hash}'
                          + (f', {o:+} octaves' if (o := settings['octaves'].get(sample.hash)) else ''))
     if drums := read_drums(data):
         lines += ['', 'Drum table: key, program, its key, volume, pan', *(f'  {key:02X}  {" ".join(f"{value:02X}" for value in row)}' for key, row in sorted(drums.items()))]
@@ -734,7 +764,7 @@ def measure_samples(songs: List[Song], unpitched_keys: float) -> Dict:
     for (one, other), count in switches.items():
         if one in group and other in group and one[0] == other[0] and count >= max(2, min(keys[one].total(), keys[other].total()) * 0.02):
             low, high = sorted((ranges[one], ranges[other]))
-            if -3 <= high[0] - low[1] <= 7 and group[one] is not group[other]:
+            if -6 <= high[0] - low[1] <= 7 and group[one] is not group[other]:
                 group[one] |= group[other]
                 for program in group[other]:
                     group[program] = group[one]
@@ -791,6 +821,12 @@ UNPITCHED_KEYS = {'xenogears': 2, 'fft': 128}  # In Xenogears, samples of noise 
 GAMES = {'xenogears': load_xenogears, 'fft': load_fft}
 
 
+def read_settings(game: str) -> Tuple[Dict, Dict]:
+    """The songs.yaml of a game, and its settings about samples."""
+    config = yaml.safe_load((REPO / 'psx' / game / 'songs.yaml').read_text(encoding='utf-8'))
+    return config, {name: config.get(name) or {} for name in ('octaves', 'instruments', 'percussion', 'groups')}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('game', choices=GAMES)
@@ -799,9 +835,8 @@ def main() -> None:
     parser.add_argument('--measure', action='store_true')
     args = parser.parse_args()
     folder = REPO / 'psx' / args.game
-    config = yaml.safe_load((folder / 'songs.yaml').read_text(encoding='utf-8')) or {}
-    settings = {name: config.get(name) or {} for name in ('octaves', 'instruments', 'percussion', 'groups')}
-    songs = list(GAMES[args.game](args.source, {'songs': {}, **config}, args.songs))
+    config, settings = read_settings(args.game)
+    songs = list(GAMES[args.game](args.source, config, args.songs))
     if args.measure:
         print(yaml.safe_dump(measure_samples(songs, UNPITCHED_KEYS[args.game]), default_flow_style=None, width=150), end='')
         return

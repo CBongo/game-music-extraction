@@ -15,7 +15,7 @@ The source is the driver in the games' executables. Both have the same code, wit
 | Drum table | `8003B0AC` | |
 
 Checked on 2027-01-02: `tools/smds_driver_check.py` runs the driver's own routines on every song and compares each tick of each track: what sounds, new attacks, key, pitch,
-velocity, program, volume, pan and tempo. Of Final Fantasy Tactics's 99 songs nothing differs; of Xenogears's 42, only the two things under "Bugs". Nobody listened to the results yet.
+velocity, sample, envelope, volume, pan and tempo. Of Final Fantasy Tactics's 99 songs nothing differs; of Xenogears's 42, only the two things under "Bugs". Nobody listened to the results yet.
 
 ## Songs
 
@@ -65,11 +65,15 @@ The driver skips codes that aren't here as single bytes. `COMMANDS` in `smdsmus.
 | 98, 99, 9A | times; none | Repeat: start, end, and the exit on the last time |
 | A0, A2 | tempo; ticks, target | Tempo, and a slide to it |
 | A9, AD | | Gate; ticks to add to every length from now on, signed |
-| AC, FE | | Program, bank |
+| AC, FE | | Program, bank. A new bank counts only from the next program |
 | AE, AF | | Drum table on, off |
 | B0, B1 | | Slur on, off |
 | BA, BB | | Reverb on, off |
-| C0-CA | | Envelope, until the next program |
+| C0 | | Loads the program again, with its own envelope |
+| C1 | attack, sustain, release | Modes of the envelope (see Banks). Like the next ones, it counts until the next program |
+| C2, C3, C4, C5, C6 | | Attack rate, decay rate, sustain rate, release rate, sustain level |
+| C7 | decay rate, sustain level | |
+| C8, C9, CA | | Attack mode, sustain mode, release mode |
 | D0, D1, D2 | signed | Transposition: set, add (1/8 semitone), add (1/32 semitone) |
 | D4 | ticks, semitones | Pitch slide |
 | D6 | ticks | Portamento from the last note's key |
@@ -90,7 +94,7 @@ Some songs of Xenogears have a few silent ticks, often with a run of tempos, bef
 ## Banks
 
 `wds ` in Xenogears has its offsets in units of 8 bytes; `dwds` in Final Fantasy Tactics, in bytes. From 30, each program has 16 bytes: offset of the sample (4), its loop (2), tuning (2, signed,
-in 1/256 semitones) and six bytes of envelope. The key that plays a sample at 44.1 kHz is 60 - tuning.
+in 1/256 semitones) and eight bytes of envelope. The key that plays a sample at 44.1 kHz is 60 - tuning.
 
 | Envelope byte | `wds ` | `dwds` |
 |---|---|---|
@@ -99,6 +103,9 @@ in 1/256 semitones) and six bytes of envelope. The key that plays a sample at 44
 | 2, 3 | Sustain rate, release rate | Sustain rate, release rate |
 | 4 | Attack mode, and sustain mode in the high half | Sustain level |
 | 5 | Release mode | Attack mode |
+| 6, 7 | Nothing | Sustain mode, release mode |
+
+The modes are those of Sony's library: 1 linear, 3 linear downwards, 5 exponential, 7 exponential downwards.
 
 **Split instruments.** There are no key ranges. For an instrument with several samples, the composers gave each its own program, and the tracks change the program where a melody crosses
 from one to the next: 20, 21, 22, 23, 24 of Final Fantasy Tactics play keys 20-49, 50-57, 58-71, 72-85 and 86-97 of one instrument. `groups` in `songs.yaml` lists such programs, which
@@ -108,6 +115,8 @@ become one part. `--measure` finds them: programs that a track alternates betwee
 written keys say little there. `octaves` has the number to add, measured from the samples' pitch; the ranges above fit together only with it. Most samples of Xenogears sound as written.
 
 **Drums** of Xenogears come from the drum table, those of Final Fantasy Tactics are ordinary programs. `percussion` has General MIDI keys guessed from the spectrum.
+
+`instruments` in `songs.yaml` has the names, by sample: a General MIDI program, or minus a drum key. `tools/smds_instrument_page.py` makes a page for choosing them by ear.
 
 ## Bugs of the driver
 
@@ -125,4 +134,5 @@ Read in its source on 2027-01-02 (bead `gme-8lo.19`):
 | A note ends | By the gate, unless a tie or slur holds it | At the next note or rest |
 | `F8`, `F9`, `FC` in Final Fantasy Tactics | Single bytes | With operands |
 | `D7` | Ticks to fade in | Vibrato depth |
+| Last two bytes of the envelope in `dwds` | Sustain and release mode | Unknown; always exponential |
 | Drum table, bank changes, transposition, pitch slides | | Shown, but not applied |

@@ -360,8 +360,8 @@ def run_model(name: str, sounds: list) -> np.ndarray:
     rate, vectors = extract.sampling_rate, []
     divide = math.gcd(rate, RATE)
     with torch.inference_mode():
-        for i in range(0, len(sounds), 16):
-            batch = [resample_poly(sound, rate // divide, RATE // divide).astype("f") for sound in sounds[i:i + 16]]
+        for i in range(0, len(sounds), 4):
+            batch = [resample_poly(sound, rate // divide, RATE // divide).astype("f") for sound in sounds[i:i + 4]]
             inputs = extract(batch, sampling_rate=rate, return_tensors="pt", padding=True)
             if kind == "clap":
                 out = model.get_audio_features(**inputs)

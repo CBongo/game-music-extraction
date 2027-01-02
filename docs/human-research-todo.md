@@ -55,6 +55,13 @@ Paths below that are gitignored exist only on the owner's machine.
   - `instruments_ffx_drums.html`: 25 doubtful drums from "Darkness", "Aeon Battle" and "Illusion". We took them for drums because they have no clear pitch. Pick an instrument if
     one is melodic. This page does more for its length: 36% of the notes of all doubtful drums.
 
+- [ ] **Name the instruments of Final Fantasy Tactics and Xenogears** (`gme-55b.23`, asked 2027-01-02; any part of the pages helps.) Four pages in `akao/mid/review/` (gitignored), which work
+  like the two above, with the folded suggestions. Save each in the same folder. Start with the first: it is short and names a whole game.
+  - `instruments_fft.html`: 22 sounds, all melodic instruments of Final Fantasy Tactics.
+  - `instruments_fft_drums.html`: 5 sounds, all of its drums.
+  - `instruments_xenogears.html`: 31 sounds from "Solaris - Eden of Heaven", "One Who Bares Fangs at God", "Singing of the Gentle Wind" and "Flight", 74% of the melodic notes.
+  - `instruments_xenogears_drums.html`: 47 sounds from six songs, 91% of the drum notes. Pick an instrument if one is melodic.
+
 - [ ] **What should we call five synth sounds in FF6?** (`gme-9rr.69`, asked 2026-12-30; ~2 minutes.) Five instruments of "Slam Shuffle" are plain synth waveforms that we call
   harpsichord (`low 01`), muted trumpet (`low 02`), jazz guitar (`low 03`), "crystal" (`low 05`) and bass (`low 06`). Keep those names for what they play like, or call them synth leads?
 
@@ -103,7 +110,7 @@ Paths below that are gitignored exist only on the owner's machine.
 
 - [ ] **Do the Xenogears and Final Fantasy Tactics files sound right, and what are the untitled songs?** (`gme-55b.22`, asked 2027-01-02; ~15 minutes.) They are in `mid/` in `psx/xenogears` and
   `psx/fft`, their scores in `xml/` beside it (gitignored). Every tick matches the games' driver except for octaves and drums, which I measured from the samples. All parts play as piano until the
-  instruments have names; a page for that comes later (`gme-55b.23`), so listen only for notes that jump an octave and for drums.
+  instruments have names (the pages of `gme-55b.23`), so listen only for notes that jump an octave and for drums.
   - Octaves: in Final Fantasy Tactics one instrument is up to five programs, each in another octave. Good ones to try: `12-Trisection`, `77-Battle on the Bridge`, `17-The Impure`.
   - Drums: `0FF-Invasion` and `0DB-Dazil` in Xenogears, `14-Apoplexy` in Final Fantasy Tactics.
   - Titles: 21 songs of Final Fantasy Tactics are called `MUSIC_nn`, as in the PSF rip. Do you know any, or are they unused?

@@ -1,5 +1,5 @@
-"""The pages for naming instruments by ear that play the samples themselves, for lod_instrument_page.py and ffx_instrument_page.py
-(gme-55b.12, gme-55b.16).
+"""The pages for naming instruments by ear that play the samples themselves, for lod_instrument_page.py, ffx_instrument_page.py and
+smds_instrument_page.py (gme-55b.12, gme-55b.16, gme-55b.23).
 
 A page has one section for each instrument or drum: one note, a passage of it alone, and the same passage with the whole band. It saves the
 choices as PAGE_labels.json: hashes of the samples -> General MIDI program (0-127), or minus the drum key, and a comment.
@@ -41,7 +41,7 @@ def decode(data: bytes) -> tuple[np.ndarray, int | None]:
     return np.array(decode_adpcm(data)), loop
 
 
-@lru_cache(None)
+@lru_cache(20)
 def envelope(registers: tuple, hold: int) -> np.ndarray:
     """The envelope of a note held for this many hundredths of a second."""
     return psx_envelope(*registers, round((hold / 100 + RELEASE) * RATE), hold * RATE // 100)
@@ -72,6 +72,10 @@ class Song:
 
     def is_kit(self, program: int) -> bool:
         raise NotImplementedError
+
+    def label(self, program) -> str:
+        """What the page calls a program."""
+        return f"{program:02X}"
 
     def at(self, tick: int) -> float:
         i = bisect_right(self.times, tick) - 1
@@ -156,7 +160,7 @@ def make_sections(users: dict, word: str, wanted: list, song: Song) -> list[str]
         others = len(set().union(*(users[name] for name in hashes)) - {song.name})
         low, high = min(n.key for n in notes), max(n.key for n in notes)
         span = " to ".join(dict.fromkeys(f"{NAMES[k % 12]}{k // 12 - 1}" for k in (low, high)))
-        what = f"Drum, {word} {key[0]:02X} key {key[1]}" if key[1] is not None else f"{word.capitalize()} {key[0]:02X}"
+        what = f"Drum, {word} {song.label(key[0])} key {key[1]}" if key[1] is not None else f"{word.capitalize()} {song.label(key[0])}"
         sections.append(
             f'<section data-sample="{" ".join(hashes)}"><h2>{what}</h2><p>{len(notes)} notes{f", {span}" if key[1] is None else ""}'
             f'{f", also in {others} other song" + "s" * (others > 1) if others else ""}</p><p><b>One note</b> {clips[0]}</p>'

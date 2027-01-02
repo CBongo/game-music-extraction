@@ -13,7 +13,8 @@ from musicxml_generator import choose_grid  # noqa: E402
 
 QUARTER = 96  # Ticks of the score writer
 C, D, E = (step * 19 for step in (0, 2, 4))  # Notes whose length is in the next byte
-SAMPLES = [smdsmus.Sample(bytes(16), 60.0, (0, 0), name) for name in 'abcd']
+ENVELOPE = smdsmus.Envelope(0, 15, 127, 10, 15, 1, 3, 3)
+SAMPLES = [smdsmus.Sample(bytes(16), 60.0, ENVELOPE, name) for name in 'abcd']
 
 
 def song(*tracks: str, drums: str = '', commands: dict = None) -> smdsmus.Song:
@@ -108,6 +109,23 @@ class SmdsmusTest(unittest.TestCase):
         made = song('ac00' + note(C, 48) + 'ac01' + note(D, 48) + 'ac02' + note(E, 48) + '90')
         voices, *_ = self.convert(made, groups={0: [[0, 1]]}, octaves={'b': 1})
         self.assertEqual([[e['note'] for e in voice['events'] if e['type'] == 'note'] for voice in voices], [[60, 74], [64]])
+
+    def test_a_new_bank_counts_from_the_next_program(self):
+        track = play('ac02 fe07' + note(C, 48) + 'ac02' + note(D, 48) + '90')
+        self.assertEqual([n.program for n in track.notes], [(0, 2, False), (7, 2, False)])
+
+    def test_a_program_resets_the_envelope(self):
+        track = play('c205 c705 03' + note(C, 48) + 'ac01' + note(D, 48) + '90')
+        self.assertEqual([smdsmus.changes_in(track.envelopes, n.start) for n in track.notes], [{'attack': 5, 'decay': 5, 'level': 3}, {}])
+
+    def test_envelope_registers(self):
+        self.assertEqual(ENVELOPE.registers(), (0x00FF, 0x5FCA))
+        self.assertEqual(ENVELOPE._replace(attack_mode=5, sustain_mode=7, release_mode=7).registers(), (0x80FF, 0xDFEA))
+
+    def test_drum_named_as_an_instrument(self):
+        # It sounds at the key in the table, not at the one that plays it
+        voices, *_ = self.convert(song('ae' + note(C, 48) + '90', drums='3c 02 40 7f 10'), percussion={'c': 38}, instruments={'c': 47})
+        self.assertEqual([(e['note'], e['percussion']) for e in voices[0]['events'] if e['type'] == 'note'], [(64, False)])
 
     def test_silence_before_the_first_bar(self):
         made = song('9704048010f90101' + note(C, 48) + '90')
