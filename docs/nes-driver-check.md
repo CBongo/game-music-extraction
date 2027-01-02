@@ -11,6 +11,10 @@ pitch from the sound chip's registers, and compares that with the extractor's MI
     python tools/nes_driver_check.py wizwarr nes/wizwarr/wizwarr.nes nes/wizwarr/mid
     python tools/nes_driver_check.py tetris nes/tetris/tetris.nes nes/tetris/mid
     python tools/nes_driver_check.py drmario nes/drmario/drmario.nes nes/drmario/mid
+    python tools/nes_driver_check.py contra nes/contra/contra.nes nes/contra/plain
+    python tools/nes_driver_check.py tmnt nes/tmnt/tmnt.nes nes/tmnt/plain
+    python tools/nes_driver_check.py cv2 nes/cv2/cv2.nes nes/cv2/plain
+    python tools/nes_driver_check.py lifeforce nes/lifeforce/lifeforce.nes nes/lifeforce/plain
 
 Another game needs an entry in `GAMES`: the addresses where its driver starts a note and a rest, and for a .nes file the bank and entries of the
 sound code. An NSF must take the game's own song numbers
@@ -138,3 +142,36 @@ All notes of 10 and 11 songs match in start, length and pitch, and so do the dru
   notes, so their bars are uncertain.
 - **Legendary Wings "Lucky"** has no repeat: its voices drift apart by a few frames.
 - **Slower by note lengths:** "Castle Complete" ends with longer notes. Its extractor writes even notes, tempo changes and the text "ritardando", which the score shows.
+
+## Konami: Contra, TMNT, Castlevania II and Life Force (`gme-55b.18`, 2027-01-01)
+
+Four games have versions of one driver. `nes/KonamiSound.pm` reads them all; the script in each game's folder gives it the addresses, titles and drums. A song is a few consecutive
+entries of the table of sounds, one for each voice, and its number here is the first of them.
+
+| Game | Bank | Sounds | Envelopes | Start of a song, each frame |
+|---|---|---|---|---|
+| Life Force | 3 | A680 | | FDAC, 8001 |
+| Contra | 1 | 88E8 | 8001 | 879B, 80D5 |
+| Castlevania II | 0 | 8137 | 8B3A | A29B, 967D |
+| TMNT | 0 | 918B | BEB0 | 9057, 8644 |
+
+The scripts write two sets. `perl contra_mid.pl plain` writes `plain/`, every note as the driver plays it: this is what to compare. Without `plain` they write `mid/`, with effects
+made of notes joined again (below). Results for `plain/`, velocity of the squares included:
+
+| Game | Songs | Notes | Differences |
+|---|---|---|---|
+| Life Force | 12 | 13258 | 1 more in ours, a last frame |
+| Contra | 11 | 16590 | none |
+| Castlevania II | 9 | 7615 | 39 keys, 12 velocities |
+| TMNT | 16 | 14673 | 5 single frames at the end of a song or loop, 65 keys |
+
+- **The keys that differ** are notes that start below and slide up (command `EB` in TMNT and Castlevania II). The check reads the pitch early; the key in the file is where they arrive.
+- **The 12 velocities** are one level off: the release begins before the envelope's peak.
+- **Commands:** `0n`-`Bn` note and length, `Cn` rest, `Dn` frames per unit and the sound of the voice, `E0`-`E5` octave, `FD` call, `FF` end or return. Repeats are `FE n address`
+  in Life Force and Contra, and `FB` ... `FE n` in the other two. The rest of `E6`-`FC` differs by game; `command()` in the module has the list.
+- **Joined in `mid/`:** the same pitch again within 2 frames is one note that swells; a fast run in semitones is a slide, written as pitch bends; a triangle that falls by more than
+  5 semitones at once is a tom, in a track of its own; a drum of up to 2 frames sounds together with the next. Runs of 3 frames along a scale are real notes.
+- **Drums** are named from the decoded samples and from where they fall in the bar: bass drum and snare are mostly samples, the hi-hat is noise. Contra's noise `02` is a tick of 2 frames, so a hi-hat,
+  although the disassembly of the game calls it a bass drum. Life Force has only two noises, written as bass drum and snare.
+- **Titles:** the stage songs come from the tables of the games (TMNT `7:CC0C`, Life Force `7:FB2A`). TMNT's bosses and jingles, and Life Force `22`, `34` and `3a`, are open.
+- **Metre:** many songs are in triplets, and are in 12/8 in `nes/scores.yaml` if their beats or drums show it.

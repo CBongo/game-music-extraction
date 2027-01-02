@@ -15,6 +15,7 @@ root. Paths come from arguments; the usage is at the top of each file.
 | Turn a PS2 sound driver (`.irx`) into a file that the next two tools read? | `irx_to_exe.py` |
 | What does this driver routine do, or where does this opcode's handler start (PSX)? | `psx_dis.py` |
 | Which driver commands touch this field, or what does this routine look like as C (PSX, SPC; needs Ghidra)? | `ghidra_ask.py` |
+| What does the 6502 code at this address of a .nes file do, or where is its table of note periods? A plain listing, without labels; the older `.txt` listings in `nes/` were made with DCC6502, which is not in the repository | `nes_dis.py` |
 | What do the unnamed samples of an SNES game (also F-Zero, Mario World, Lemmings and Gradius III) sound like (a page for naming them)? | `snes_instrument_page.py` |
 | What do the unnamed FM patches and samples of Gradius III (arcade) sound like (a page for naming them), and in which octave? | `gradius3_instrument_page.py` |
 | What does a PSX song sound like with the game's own samples (MIDI, SF2, WAV)? | `akao_soundfonts.py` |
@@ -25,7 +26,7 @@ root. Paths come from arguments; the usage is at the top of each file.
 | Do the extracted FF6 songs match what the game's own driver plays (notes, times, octaves)? | `ff6_driver_check.py` |
 | The same for CT, FF2, FF5, SD3 and SoM songs (notes, times, lengths)? | `snes_driver_check.py` |
 | The same for F-Zero, Mario World, Lemmings and Gradius III (Nintendo's driver, Perl extractors), with pan, loudness and octaves? | `nspc_driver_check.py` |
-| The same for Mega Man, Mega Man 2, Bionic Commando, Legendary Wings, Super Mario Bros., Wizards & Warriors, Tetris (Nintendo's) and Dr. Mario (NES, from a .nes or NSF file)? | `nes_driver_check.py` |
+| The same for Mega Man, Mega Man 2, Bionic Commando, Legendary Wings, Super Mario Bros., Wizards & Warriors, Tetris (Nintendo's), Dr. Mario, Contra, Teenage Mutant Ninja Turtles, Castlevania II and Life Force (NES, from a .nes or NSF file)? | `nes_driver_check.py` |
 | Scores (MusicXML) of the F-Zero, Mario World, Lemmings, Gradius III (SNES and arcade) and Pac-Man songs? Settings in `snes/scores.yaml` and `arcade/scores.yaml` | `nspc_scores.py` |
 | Scores of the NES songs, The Legend of Dragoon and Final Fantasy X, from their MIDI files? Settings in `nes/scores.yaml`, `psx/scores.yaml` and `ps2/scores.yaml`; `follow_beat` there is for songs that were played freely (`follow_beat.py`) | `midi_scores.py` |
 | Are all scores valid MusicXML, and which look badly notated (tuplets, ties, ledger lines, accidentals)? | `score_check.py` |

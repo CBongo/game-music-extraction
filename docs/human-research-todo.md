@@ -101,6 +101,14 @@ Paths below that are gitignored exist only on the owner's machine.
   - Least sure: a long noise written as a hand clap, often in `8D`, `8E` and `94`.
   - Volumes were measured and corrected later the same day. Are the drums too loud or too soft next to the rest, in `81` for example?
 
+- [ ] **Do the Konami NES files sound right, and what are these songs?** (`gme-55b.18`, asked 2027-01-01; ~15 minutes.) Contra, TMNT, Castlevania II and Life Force are in
+  `mid/` in `nes/contra`, `nes/tmnt`, `nes/cv2` and `nes/lifeforce`, their scores in `xml/` beside it (gitignored). Notes, lengths and loudness match the games' driver; titles, drums and metre are my reading.
+  - Titles in TMNT: `73` and `7b` (bosses), `77` (Fanfare), `7f` (Area Clear), `83` (Boss Clear). In Life Force: `22` and `34` have none, and `3a` is called Boss because it starts after a fade.
+  - Drums: Life Force has two noises, written as bass drum and snare. Is that how `25-Stage 1` sounds? In TMNT `4e-Title`, falling triangle notes are written as toms.
+  - Slides: fast chromatic runs are bent notes now. Does `87-Ending` of TMNT start right?
+  - 12/8 or 3/4? I chose 12/8 for Contra `36`, Castlevania II `45`, `49` and `55`, Life Force `25`, `2e`, `37` and `3a`, and TMNT `5f`; and 3/4 for Contra `42`, Life Force `3d` and `40`,
+    and TMNT `63` and `67`. Least sure: Contra `42`, Life Force `37` and `3a`. Contra `3a` changes metre and is in 4/4 throughout.
+
 - [ ] **Do the Tetris and Dr. Mario files sound right?** (`gme-55b`, asked 2026-12-29; ~5 minutes.) They are in `nes/tetris/mid/` and `nes/drmario/mid/` (gitignored).
   Notes, lengths, pitch and tempo match the games' driver; the drums are my reading. Only say if something is plainly wrong.
   - `04-Fever` has two short, high drum samples, written as low bongo on beats 2 and 4 and high bongo on 1 and 3. What are they? Try `06-Options` and `07-Title` too.

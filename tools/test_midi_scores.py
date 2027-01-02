@@ -1,10 +1,11 @@
 """Tests of the score writer for MIDI files. Run: python -m unittest tools/test_midi_scores.py"""
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from midi_scores import align_strums, align_voices, write_lengths  # noqa: E402
+from midi_scores import align_strums, align_voices, read_midi, write_lengths  # noqa: E402
 
 
 def voice(*notes):
@@ -43,6 +44,26 @@ class MidiScoresTest(unittest.TestCase):
         self.assertEqual(self.starts([time + 5 * (time % 96 > 0) for time in beats]), [time + 5 * (time % 96 > 0) for time in beats])
         # Early for the loop, which starts at 0
         self.assertEqual(self.starts([time + 43 for time in beats], loop=240), [*beats[1:], 0])
+
+    def test_slide_at_the_end_of_a_note(self):
+        """One in the looped part is there in both passes, and one into a note is none."""
+        def bend(semitones):
+            value = 8192 + semitones * 8192 // 24
+            return bytes([0xE0, value & 127, value >> 7])
+
+        def marker(text):
+            return bytes([0xFF, 6, len(text)]) + text
+
+        events = [(0, b"\xB0\x06\x18"), (0, marker(b"loopStart")), (0, b"\x90\x3C\x40"), (36, bend(-5)), (12, b"\x80\x3C\x00"), (0, bend(-3)),
+                  (0, b"\x90\x3E\x40"), (6, bend(0)), (42, b"\x80\x3E\x00"), (0, marker(b"loopEnd")), (0, b"\xFF\x2F\x00")]
+        track = b"".join(bytes([wait]) + event for wait, event in events)
+        data = b"MThd\0\0\0\6\0\0\0\1\0\x30MTrk" + len(track).to_bytes(4, "big") + track
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "song.mid")
+            path.write_bytes(data)
+            for wanted in (True, False):
+                voices, *_ = read_midi(path, slides=wanted)
+                self.assertEqual([e["slide"] for e in voices[0]["events"] if e["type"] == "note"], [-5, 0, -5, 0] if wanted else [0] * 4)
 
     def test_strummed_chord(self):
         voices = [voice((20, 30, 51), (22, 26, 56), (24, 22, 60), (26, 18, 63), (44, 30, 63), (46, 26, 60), (48, 22, 56), (100, 10, 60), (112, 10, 62))]

@@ -4,12 +4,13 @@
 A game's sound code has one entry to start a song and one to call per frame. This runs that code, from an NSF or .nes file, in
 a small 6502 emulator, notes when the driver starts a note, and takes its pitch from the sound chip's registers.
 Then it matches the notes of each voice with the MIDI file, in order. Length means the time until the driver's next note
-or rest; volume, slides and
-the choice of drums aren't compared.
+or rest; slides and the choice of drums aren't compared, and volume only for Konami's driver.
 
 Usage: python tools/nes_driver_check.py GAME FILE MIDI_FOLDER [--songs 0 a ...] [--jobs 8] [--show 5]
   GAME is mm1 (Mega Man, .nes), mm2 (Mega Man 2, NSF), bionic (Bionic Commando, .nes), lwings (Legendary Wings, .nes),
-  smb (Super Mario Bros., .nes), wizwarr (Wizards & Warriors, .nes), tetris (Nintendo's, .nes) or drmario (Dr. Mario, .nes). The NSF must take the game's own song numbers. MIDI_FOLDER holds the extractor's mid files.
+  smb (Super Mario Bros., .nes), wizwarr (Wizards & Warriors, .nes), tetris (Nintendo's, .nes), drmario (Dr. Mario, .nes),
+  or of Konami's games lifeforce, contra, cv2 (Castlevania II) and tmnt (all .nes).
+  The NSF must take the game's own song numbers. MIDI_FOLDER holds the extractor's mid files.
 """
 import argparse
 from collections import Counter, defaultdict
@@ -33,6 +34,8 @@ TOM_SLIDE = 14  # Triangle notes whose period grows this much per frame are drum
 # rest, how much the note's period changes per frame).
 # bank, init, update: for a .nes file, the 16 KB bank with the sound code, seen at $8000, and the two entries.
 # last: the bank at $C000, if it isn't the last one.
+# drum_lengths: False if the drums are commands between notes.
+# levels: compare the loudest level of the squares in the first frames of a note with the velocity.
 # delay: frames from the start of a note until the driver writes its pitch, if not 1.
 
 
@@ -83,6 +86,29 @@ def tanaka_start(cpu, song: int) -> None:
     cpu.ram[0x6F5] = song
 
 
+def konami(note: int, rest: int, drum: int, noises: str, samples: str, pointer: int = 0xE0, percussion: int = 3) -> dict:
+    """The hooks for Konami's driver, where Y is the place of the command from the address at pointer, and X the channel.
+    noises and samples say which drums play on which of the two channels, the samples as voice 4."""
+    def hook(cpu) -> None:
+        address = cpu.word(pointer) + cpu.y & 0xFFFF
+        command = cpu.ram[address] >> 4
+        drum = f"{command:X}"
+        if cpu.x < 3:
+            cpu.log.append((cpu.x, address, command < 0xC, 0))
+        elif cpu.x == percussion:
+            cpu.log.append((3, address, drum in noises, 0))
+            cpu.log.append((4, address, drum in samples, 0))
+    return {note: hook, rest: hook, drum: hook}
+
+
+def konami_life_force(cpu) -> tuple | None:
+    """The hook for Life Force, where the drums are commands among those of the other voices."""
+    address, command = cpu.word(0xE6) + cpu.y & 0xFFFF, cpu.ram[cpu.word(0xE6) + cpu.y & 0xFFFF]
+    if cpu.x > 2:
+        return None
+    return (3, address, True, 0) if command >= 0xE0 else (cpu.x, address, command < 0xC0, 0)
+
+
 GAMES = {
     "mm1": {"notes": capcom(0x9789, 0x9923), "bank": 4, "init": 0x9003, "update": 0x9000},
     "mm2": {"notes": capcom(0x877D, 0x8917)},
@@ -95,6 +121,10 @@ GAMES = {
     "tetris": {"notes": tanaka(0xE91B, 0xE5AB, 0xC0), "bank": 0, "last": 1, "start": tanaka_start, "update": 0xE000, "delay": 0},
     "drmario": {"notes": tanaka(0xDECD, 0xDB3A, 0xE0), "bank": 0, "last": 1, "start": tanaka_start, "update": 0xD470, "delay": 0},
     "wizwarr": {"notes": {0xEDD8: wizards}, "bank": 0, "last": 1, "init": 0xECEF, "update": 0xEE55},
+    "lifeforce": {"notes": {0x84E8: konami_life_force, 0x84A5: konami_life_force}, "bank": 3, "init": 0xFDAC, "update": 0x8001, "delay": 0, "levels": True, "drum_lengths": False},
+    "contra": {"notes": konami(0x8395, 0x8500, 0x82A9, "034567", "123467"), "bank": 1, "init": 0x879B, "update": 0x80D5, "delay": 0, "levels": True},
+    "cv2": {"notes": konami(0x9A53, 0x9A53, 0x9A53, "0123456789", "AB", 0xA1, 5), "bank": 0, "init": 0xA29B, "update": 0x967D, "delay": 0, "levels": True},
+    "tmnt": {"notes": konami(0x8B3E, 0x8CFB, 0x8972, "0123456789A", "B"), "bank": 0, "init": 0x9057, "update": 0x8644, "delay": 0, "levels": True},
 }
 
 MODES = {"imm": 1, "zp": 1, "zpx": 1, "zpy": 1, "izx": 1, "izy": 1, "abs": 2, "abx": 2, "aby": 2, "ind": 2, "rel": 1, "imp": 0, "acc": 0}
@@ -280,7 +310,7 @@ class Cpu:
 
 
 def play(game: str, path: Path, song: int, frames: int) -> list[list[tuple]]:
-    """For each voice, the driver's (frame, address, MIDI key or noise period or None for a rest, slide)."""
+    """For each voice, the driver's (frame, address, MIDI key or noise period or None for a rest, slide, level of a square)."""
     data, info = path.read_bytes(), GAMES[game]
     cpu = Cpu(info["notes"])
     if data[:4] == b"NES\x1a" and "bank" in info:
@@ -297,6 +327,7 @@ def play(game: str, path: Path, song: int, frames: int) -> list[list[tuple]]:
     else:
         cpu.call(init, song)
     voices = [[] for _ in VOICES]
+    levels = defaultdict(int)
     for frame in range(frames):
         cpu.log = []
         cpu.call(update)
@@ -310,11 +341,15 @@ def play(game: str, path: Path, song: int, frames: int) -> list[list[tuple]]:
                 period = cpu.word(0x4002 + voice * 4) & (0x0F if voice >= 3 else 0x7FF)
                 hertz = CPU_CLOCK / (32 if voice == 2 else 16) / max(1, period - notes[-1][3] + 1)
                 notes[-1] = (*notes[-1][:2], period if voice >= 3 else round(69 + 12 * math.log2(hertz / 440)), notes[-1][3])
-    return [[(frame, at, None if key is False else key, slide) for frame, at, key, slide in notes] for notes in voices]
+            if voice < 2 and notes and frame < notes[-1][0] + 8:
+                start = voice, notes[-1][0]
+                levels[start] = max(levels[start], cpu.ram[0x4000 + voice * 4] & 0x0F)
+    return [[(frame, at, None if key is False else key, slide, levels.get((voice, frame))) for frame, at, key, slide in notes]
+            for voice, notes in enumerate(voices)]
 
 
 def midi_notes(path: Path) -> dict[str, list]:
-    """Track name -> (start, end, key) of its notes in frames, in order of their start."""
+    """Track name -> (start, end, key, velocity) of its notes in frames, in order of their start."""
     ticks = int.from_bytes(path.read_bytes()[12:14], "big")
     names, open_notes, spans, tempos = {}, defaultdict(list), defaultdict(list), []
     for track, time, status, data in midi_events(path):
@@ -323,9 +358,10 @@ def midi_notes(path: Path) -> dict[str, list]:
         elif status == 0xFF and data[0] == 0x51:
             tempos.append((time, int.from_bytes(data[2:5], "big")))
         elif status >> 4 == 9 and data[1]:
-            open_notes[track, data[0]].append(time)
+            open_notes[track, data[0]].append((time, data[1]))
         elif status >> 4 in (8, 9) and open_notes[track, data[0]]:
-            spans[track].append((open_notes[track, data[0]].pop(0), time, data[0]))
+            start, velocity = open_notes[track, data[0]].pop(0)
+            spans[track].append((start, time, data[0], velocity))
 
     def frames(tick: int) -> float:
         seconds, at, tempo = 0.0, 0, 500000
@@ -335,7 +371,7 @@ def midi_notes(path: Path) -> dict[str, list]:
             seconds, at, tempo = seconds + (time - at) * tempo, time, following
         return (seconds + (tick - at) * tempo) / ticks / 1e6 / FRAME
 
-    return {names.get(track, str(track)): [(frames(a), frames(b), key) for a, b, key in sorted(items)]
+    return {names.get(track, str(track)): [(frames(a), frames(b), *rest) for a, b, *rest in sorted(items)]
             for track, items in spans.items()}
 
 
@@ -351,13 +387,14 @@ def compare(theirs: list, ours: list, noise: bool) -> dict:
             missing.append((note, None))
     return {"driver": len(theirs), "ours": len(ours), "matched": len(pairs), "alone": missing + [(None, note) for note in rest],
             "length": [(a, b) for a, b in pairs if a[1] is not None and abs(a[1] - b[1]) > 1.01],
-            "key": [(a, b) for a, b in pairs if a[2] != b[2] and not noise]}
+            "key": [(a, b) for a, b in pairs if a[2] != b[2] and not noise],
+            "level": [(a, b) for a, b in pairs if a[4] is not None and round(127 * math.sqrt(a[4] / 15)) != b[3]]}
 
 
 def check(game: str, rom: Path, item: tuple[int, Path]) -> tuple[str, dict]:
     song, path = item
     voices = midi_notes(path)
-    end = max((end for notes in voices.values() for _, end, _ in notes), default=0)
+    end = max((end for notes in voices.values() for _, end, *_ in notes), default=0)
     played = play(game, rom, song, math.ceil(end) + 2)
     snares = [note for note in voices.get("Noise", []) if note[2] == 38]
     # The notes that a tom or a noise can be part of
@@ -367,15 +404,18 @@ def check(game: str, rom: Path, item: tuple[int, Path]) -> tuple[str, dict]:
         return any(abs(frame - note[0]) <= 1.01 for note in notes)
 
     report = {}
+    levels = GAMES[game].get("levels")
     for voice, name in enumerate(VOICES):
         theirs = defaultdict(list)
-        for (frame, address, key, slide), following in zip(played[voice], [*played[voice][1:], None]):
-            if key is not None and frame < end - 1:
+        for (frame, address, key, slide, level), following in zip(played[voice], [*played[voice][1:], None]):
+            if key is not None and frame < end - 1 and not (levels and level == 0):
                 track = "Toms" if voice == 2 and slide >= TOM_SLIDE else name
                 # A tom with a snare drum is one sound, and the file may have only one of them
                 if near(voices.get(track, []), frame) or not near(partners.get(track, []), frame):
-                    theirs[track].append((frame, min(following[0], end) if following else None, key, address))
+                    theirs[track].append((frame, min(following[0], end) if following else None, key, address, level if levels else None))
         for track in (name, "Toms") if voice == 2 else (name,):
+            if voice == 3 and not GAMES[game].get("drum_lengths", True):
+                theirs[track] = [(start, None, *rest) for start, _, *rest in theirs[track]]
             report[track] = compare(theirs[track], voices.get(track, []), track in ("Noise", "Toms", "Samples"))
     return path.stem, report
 
@@ -401,10 +441,10 @@ def main() -> None:
                 if not counts["driver"] and not counts["ours"]:
                     continue
                 print(f"  {name:8} " + "  ".join(f"{k} {v:4}" for k, v in counts.items()))
-                for kind in ("alone", "length", "key"):
+                for kind in ("alone", "length", "key", "level"):
                     for theirs, ours in result[kind][:args.show]:
-                        print(f"    {kind}: driver " + (f"{theirs[0]}-{theirs[1]} key {theirs[2]} at {theirs[3]:04X}" if theirs else "none")
-                              + ", ours " + (f"{ours[0]:.1f}-{ours[1]:.1f} key {ours[2]}" if ours else "none"))
+                        print(f"    {kind}: driver " + (f"{theirs[0]}-{theirs[1]} key {theirs[2]} at {theirs[3]:04X}" + (f" level {theirs[4]}" if theirs[4] else "") if theirs else "none")
+                              + ", ours " + (f"{ours[0]:.1f}-{ours[1]:.1f} key {ours[2]} velocity {ours[3]}" if ours else "none"))
     print(f"{len(files)} songs: " + ", ".join(f"{k} {v}" for k, v in totals.items()))
 
 

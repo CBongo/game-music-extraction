@@ -31,11 +31,12 @@ STEADY = 8  # Fewest starts of a voice to judge whether it is always late
 SHORT = QUARTER // 16  # Shorter notes are plucks that ring on after they are let go. They are written as 16ths, or up to the next note
 
 
-def read_midi(path: Path, bar: float | None = None, double: bool = False) -> tuple[list, int, int, list[tuple[int, int, int]]]:
+def read_midi(path: Path, bar: float | None = None, double: bool = False, slides: bool = False) -> tuple[list, int, int, list[tuple[int, int, int]]]:
     """Voices with events in ticks of the score writer, intro, loop (0 if none), and the metres of the file as (time, beats, beat type).
 
     The voices and metres have the loop twice, as in AKAO songs. BAR is the length of a bar in quarter notes, for songs that were played freely.
     They get the rhythm that follow_beat() finds. DOUBLE writes all notes twice as long, at twice the tempo.
+    SLIDES takes pitch bends at the end of a note as slides.
     """
     division = int.from_bytes(path.read_bytes()[12:14], "big") // (2 if double else 1)
 
@@ -47,6 +48,7 @@ def read_midi(path: Path, bar: float | None = None, double: bool = False) -> tup
 
     names, programs, volumes, expressions, markers, metres, tempos, texts = {}, {}, {}, {}, {}, {}, {}, []
     sounding, notes, end = defaultdict(list), [], 0
+    bends, widths = defaultdict(list), {}  # Of each track: (time, semitones), and the range in semitones
     pedals = defaultdict(list)  # Times at which each track's pedal goes down and up in turn
     # Of songs that were played freely: fermatas, rolled chords, grace notes, and until when the pedal holds the notes that end at a time
     held, rolled, graces, pedalled = set(), set(), {}, {}
@@ -71,6 +73,10 @@ def read_midi(path: Path, bar: float | None = None, double: bool = False) -> tup
         elif kind == 11 and data[0] == 64:
             if (data[1] >= 64) != len(pedals[track]) % 2:
                 pedals[track].append(time)
+        elif kind == 11 and data[0] == 6:
+            widths[track] = data[1]
+        elif kind == 14:
+            bends[track].append((time, ((data[0] | data[1] << 7) - 8192) / 8192 * widths.get(track, 2)))
         elif kind == 9 and data[1]:
             sounding[track, status & 15, data[0]].append((time, data[1], level(track), programs.get(track, LEAD)))
         elif kind in (8, 9) and sounding[track, status & 15, data[0]]:
@@ -131,12 +137,20 @@ def read_midi(path: Path, bar: float | None = None, double: bool = False) -> tup
         length = stop - first
         notes = [(*n[:3], min(n[3], stop), *n[4:]) for n in notes if n[2] < stop]
         notes += [(*n[:2], n[2] + length, n[3] + length, *n[4:]) for n in notes if n[2] >= first]
+        for moves in bends.values():
+            moves += [(time + length, semitones) for time, semitones in moves if first <= time < stop]
         again = {time + length: bpm for time, bpm in tempos.items() if first < time < stop}
         opening = [bpm for time, bpm in sorted(tempos.items()) if time <= first][-1:]
         if len(tempos) > 1 and opening:
             tempos[stop] = opening[0]
         tempos.update(again)
         metres = repeat_metres(metres, first, stop, division)
+
+    def slide(track: int, start: int, finish: int) -> int:
+        """Semitones by which the pitch has slid away at the end of a note. A slide into the note stays a matter of sound."""
+        inside = [semitones for time, semitones in bends[track] if start <= time < finish]
+        return round(inside[-1]) if slides and inside else 0
+
     voices, starts = {}, defaultdict(list)
     for track, _, start, *_ in sorted(notes):
         starts[track].append(scaled(start))
@@ -151,7 +165,7 @@ def read_midi(path: Path, bar: float | None = None, double: bool = False) -> tup
                                 "velocity": levels[0], "levels": levels, "slurred": False, "percussion": channel == 9,
                                 "program": None if channel == 9 else program, "instrument": number[1] if number else names.get(track, ""),
                                 "named": not names.get(track, "").startswith("Instrument "), "fermata": start in held,
-                                "strum": "up" if start in rolled else "", "graces": graces.get((start, key), ()),
+                                "strum": "up" if start in rolled else "", "graces": graces.get((start, key), ()), "slide": slide(track, start, finish),
                                 "pedal": scaled(pedalled.get((track, finish), 0))})
     voices = list(voices.values())
     if voices:
@@ -282,7 +296,7 @@ def main() -> None:
         if options.get("follow_beat"):
             beats, beat_type = map(int, options["time_signature"].split("/"))
             bar = 4 * beats / beat_type
-        voices, intro, loop, metres = read_midi(path, bar, options.get("double_time", False))
+        voices, intro, loop, metres = read_midi(path, bar, options.get("double_time", False), game.get("slides", False))
         if game.get("early_releases") and not bar:
             align_strums(voices)
             align_voices(voices, intro, loop)

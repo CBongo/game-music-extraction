@@ -4,14 +4,39 @@
 # time_signature: that of the MIDI file, or 4/4, if not given. These are estimates of 80% or more (docs/metre-estimate.md)
 # barline: time of a barline in quarter notes, for songs in which the loop doesn't start on one, such as with a delayed second voice
 # double_time: write all notes twice as long, at twice the tempo
+# slides: the files have pitch bends where a note slides away
 # key: such as "D major"; estimated if not given
 bionic:
   forte_level: 104
   songs:
     "05": {barline: 1}  # Area 2,9,11. Four notes lead up to it
     "07": {time_signature: 3/4}  # Boss
+# In Konami's songs in 12/8 the notes come in threes, and the loop is a whole number of such beats
+contra:
+  forte_level: 93
+  slides: true
+  songs:
+    "36": {time_signature: 12/8}  # Energy Zone
+    "42": {time_signature: 3/4}  # Base Boss. The loop is 25 bars
+cv2:
+  forte_level: 80
+  slides: true
+  songs:
+    "45": {time_signature: 12/8}  # Monster Dance
+    "49": {time_signature: 12/8}  # Within These Castle Walls
+    "55": {time_signature: 12/8}  # Password
 drmario:
   forte_level: 98
+lifeforce:
+  forte_level: 93
+  slides: true
+  songs:
+    "25": {time_signature: 12/8}  # Stage 1
+    "2e": {time_signature: 12/8}  # Stage 4
+    "37": {time_signature: 12/8}  # Stage 6
+    "3a": {time_signature: 12/8}  # Boss
+    "3d": {time_signature: 3/4}  # Game Over
+    "40": {time_signature: 3/4}  # Ending
 lwings:
   forte_level: 104
 megaman:
@@ -28,5 +53,16 @@ tetris:
     # The bass has a pattern of 3 quarters, and the loop is 20 of them
     "05": {time_signature: 3/4, barline: 0}  # Music 3
     "08": {time_signature: 3/4, barline: 0}  # Music 3 Fast
+tmnt:
+  forte_level: 90
+  slides: true
+  songs:
+    "53": {barline: 2}  # Overhead 1. Two beats lead up to it
+    "5f": {time_signature: 12/8}  # Area 2
+    "63": {time_signature: 3/4}  # Bomb Timer
+    "67": {time_signature: 3/4}  # Bomb Timer Fast
+    # A run of 28 frames leads up to the first beat
+    "83": {barline: 1.4}  # Boss Clear
+    "87": {barline: 1.1667}  # Ending
 wizwarr:
   forte_level: 127
