@@ -310,21 +310,8 @@ cut the first line into the title field. A draft of a comment has no title, so p
 writes `docs/drafts/<bead>.md` (ignored, a throwaway copy) and warns if something is still to be filled in. The bead
 holds the master copy, so ask an agent for changes, or edit it there. Tell an agent the number of what you posted.
 
-The items are in the order to post them: crashes and the most audible errors first. Ten pull requests are open already, so
-the later ones can wait until some are reviewed.
-
-- [ ] **Open a pull request to vgmtrans that fixes a crash** (`gme-8lo.6.10` P4, asked 2026-12-26; ~2 minutes.) FF7 PSF files crash vgmtrans in
-  about 5% of loads. It touches the same function as
-  [989](https://github.com/vgmtrans/vgmtrans/pull/989), so tell an agent when either is merged: the other then needs a small conflict resolved.
-  1. `python -I tools/upstream-draft.py gme-8lo.6.10`
-  2. Paste into [akao-skipped-articulations](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-skipped-articulations?expand=1).
-
-- [ ] **Open a pull request to vgmtrans that fixes the drums' envelopes** (`gme-8lo.6.2.9` P2, asked 2026-12-26; ~2 minutes.) Every drum of FF8, FF9
-  and Chrono Cross stops 1 ms after its note ends in SF2 exports, and FF7's drums are random. It works with or without
-  [989](https://github.com/vgmtrans/vgmtrans/pull/989), but most FF8 drums are only heard with both.
-  1. If you like, listen first, because nobody has: `akao/xml/review/2026-12-26-drums/` has five songs, each before and after.
-  2. `python -I tools/upstream-draft.py gme-8lo.6.2.9`
-  3. Paste into [akao-drum-envelopes](https://github.com/vgmtrans/vgmtrans/compare/master...CBongo:vgmtrans:akao-drum-envelopes?expand=1).
+The items are in the order to post them: the most audible errors first. Twelve pull requests are open already, so
+these can wait until some are reviewed.
 
 - [ ] **Open a pull request to vgmtrans that fixes note lengths** (`gme-8lo.6.2.10` P3, asked 2026-12-26; ~2 minutes.) One voice comes in too early in a
   Vagrant Story piece and in Chrono Cross "Birds Ambience". It doesn't depend on the others.
@@ -357,7 +344,8 @@ the later ones can wait until some are reviewed.
 
 Two more pull requests follow when earlier ones are merged: `gme-8lo.6.2.3` after
 [984](https://github.com/vgmtrans/vgmtrans/pull/984) and `gme-8lo.6.2.6` after [987](https://github.com/vgmtrans/vgmtrans/pull/987).
-Tell an agent when that happens, or when a maintainer comments.
+[994](https://github.com/vgmtrans/vgmtrans/pull/994) and [989](https://github.com/vgmtrans/vgmtrans/pull/989) change the same function: when either is merged, the other needs a small conflict resolved.
+Tell an agent when any of this happens, or when a maintainer comments.
 
 ---
 
@@ -365,6 +353,7 @@ Tell an agent when that happens, or when a maintainer comments.
 
 | question | answer | bead |
 |---|---|---|
+| Are the vgmtrans pull requests for the crash and the drum envelopes open? | 2027-01-01: yes, [994](https://github.com/vgmtrans/vgmtrans/pull/994) and [995](https://github.com/vgmtrans/vgmtrans/pull/995). Nobody has listened to the drums before and after. | `gme-8lo.6.10`, `gme-8lo.6.2.9` |
 | Report three bugs to MuseScore | 2027-01-01: posted as [36315](https://github.com/musescore/MuseScore/issues/36315) (swing ratio), [36316](https://github.com/musescore/MuseScore/issues/36316) (tempo with swing) and [36317](https://github.com/musescore/MuseScore/issues/36317) (percussion without a position). | `gme-8kd`, `gme-9rr.72`, `gme-9rr.73` |
 | What is FF5's sample `13`, the drone in "Harvest"? | 2027-01-01: a Clavi, not an electric bass; gritty like a distortion guitar, with an envelope like an organ's. | `gme-9rr.69` |
 | What instruments are the unnamed F-Zero samples? | 2026-12-31: all 17 named, in `snes/fzero/fzmus.pl`. Their octaves were right already. | `gme-cq9.2` |
