@@ -40,11 +40,13 @@ instead, and the same file serves as the conductor score: MuseScore makes a part
     python tools/nspc_scores.py arcade/gradius3 --patch-based-tracks
     python tools/midi_scores.py nes/smb
     python tools/midi_scores.py psx/lod
+    python tools/midi_scores.py psx/xenogears
+    python tools/midi_scores.py psx/fft
     python tools/midi_scores.py ps2/ffx
 
 The second script covers F-Zero, Super Mario World, Lemmings, both versions of Gradius III and Pac-Man
 (`arcade/pacman`), the third the eight NES games in
-`nes/scores.yaml`, The Legend of Dragoon (`psx/lod`) and Final Fantasy X (`ps2/ffx`), with one staff per voice unless `--patch-based-tracks` is given.  Run the game's extractor first.
+`nes/scores.yaml`, The Legend of Dragoon (`psx/lod`), Xenogears (`psx/xenogears`), Final Fantasy Tactics (`psx/fft`) and Final Fantasy X (`ps2/ffx`), with one staff per voice unless `--patch-based-tracks` is given.  Run the game's extractor first.
 
 ## Game data and notes
 

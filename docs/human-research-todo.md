@@ -101,6 +101,13 @@ Paths below that are gitignored exist only on the owner's machine.
   - Least sure: a long noise written as a hand clap, often in `8D`, `8E` and `94`.
   - Volumes were measured and corrected later the same day. Are the drums too loud or too soft next to the rest, in `81` for example?
 
+- [ ] **Do the Xenogears and Final Fantasy Tactics files sound right, and what are the untitled songs?** (`gme-55b.22`, asked 2027-01-02; ~15 minutes.) They are in `mid/` in `psx/xenogears` and
+  `psx/fft`, their scores in `xml/` beside it (gitignored). Every tick matches the games' driver except for octaves and drums, which I measured from the samples. All parts play as piano until the
+  instruments have names; a page for that comes later (`gme-55b.23`), so listen only for notes that jump an octave and for drums.
+  - Octaves: in Final Fantasy Tactics one instrument is up to five programs, each in another octave. Good ones to try: `12-Trisection`, `77-Battle on the Bridge`, `17-The Impure`.
+  - Drums: `0FF-Invasion` and `0DB-Dazil` in Xenogears, `14-Apoplexy` in Final Fantasy Tactics.
+  - Titles: 21 songs of Final Fantasy Tactics are called `MUSIC_nn`, as in the PSF rip. Do you know any, or are they unused?
+
 - [ ] **What are these songs of River City Ransom and Super Dodge Ball, and are the drums right?** (`gme-55b.20`, asked 2027-01-02; ~10 minutes.) They are in `mid/` in `nes/rcransom` and `nes/dodge`, their scores
   in `xml/` beside it (gitignored). Notes, lengths and loudness match the games' driver; the titles come from the games' tables, and the drums are my reading.
   - River City Ransom: where do `03`, `0d` to `13`, `04-Place 04` and `05-Places 0b 15 16` play? `04` is a waltz in D.

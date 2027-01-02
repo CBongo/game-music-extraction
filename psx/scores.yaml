@@ -10,3 +10,12 @@ lod:
     "6F": {time_signature: 3/4}
     "6E": {barline: 3.5}  # Death and Mourning
     "95": {barline: 3.5}
+# The metres of these two are in the songs
+xenogears:
+  early_releases: true
+  slides: true
+  forte_level: 86
+fft:
+  early_releases: true
+  slides: true
+  forte_level: 74

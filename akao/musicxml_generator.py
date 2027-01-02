@@ -212,12 +212,12 @@ def choose_grid(points: List[int], cell: int, fixed: Sequence[int] = ()) -> Tupl
     """
     grids = [(1, 0), (2, 0), (3, 1), (4, 1), (6, 3), (8, 3), (12, 6), (16, 12)]
     if cell not in (24, 48, 96):  # Remainder of a bar cut short by a new metre
-        grids = [(cell // 12, 3), (cell // 6, 12)]
+        grids = [(cell // 12, 3), (cell // 6, 12)] if cell >= 12 else [(1, 0)]
 
     best = None
     for divisor, penalty in grids:
         step = cell // divisor
-        if step < 6 or step not in STRAIGHT and any(p % 32 and p % 48 for p in fixed):  # Inside a triplet
+        if step < min(6, cell) or step not in STRAIGHT and any(p % 32 and p % 48 for p in fixed):  # Inside a triplet
             continue
         for shift in range(-SHIFT, SHIFT + 1):
             if any(round((p - shift) / step) * step != p for p in fixed):

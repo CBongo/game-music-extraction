@@ -1,0 +1,30 @@
+# Songs of Final Fantasy Tactics for psx/smds/smdsmus.py (gme-55b.22)
+#
+# IDs are the numbers that the files have inside. Titles come from the PSF rip; those here replace them.
+songs: {}
+# Measured with smdsmus.py --measure. groups: programs by bank that hold neighbouring keys of one instrument. octaves: by which samples sound
+# above the written note, by hash. percussion: samples of drums, with General MIDI keys that are guesses until someone names them in instruments
+groups:
+  0:
+  - [32, 33, 34, 35, 36]
+  - [39, 40, 41, 42]
+  - [44, 46, 47]
+  - [48, 49, 50]
+  - [51, 52, 53]
+  - [60, 61, 62]
+  - [68, 70, 71]
+  - [74, 75, 76, 77, 78]
+  - [79, 80, 81, 82, 83]
+  - [84, 85, 86, 87, 88]
+  - [90, 91, 92, 93, 161]
+  - [95, 96]
+  - [107, 108, 109, 110, 111]
+  - [143, 144, 145, 146, 147]
+  - [150, 151, 152, 153]
+  - [169, 170]
+  - [172, 173, 174, 175]
+octaves: {0a67064b: 2, 0e5cbc12: 1, 10932b2a: 1, 133c754f: 2, 1a39673b: 1, 2772c622: 2, 34322a73: -1, 3e319fdd: 2, 434085d8: 1, 45abe384: 2, 4c4166b2: -1,
+  554e1c0a: 1, 5b664304: 1, 5cad793e: -1, 60be3dda: 2, 619f5500: 1, 7ede8af4: -2, 80f4acf4: 3, 827ca89c: 2, 8b8e03ed: 2, 8bcc1d27: 1, 9b233e01: 1, ab6c2455: -2,
+  b8e76127: 3, bb066259: 2, be647447: 1, bf20ccd5: 1, c9f52826: 3, cc2f72ab: 3, cd54f12a: -2, d7fcc15a: -1, db84779a: -1, db9b5c79: 1, dc4d5cb4: 2, dd40af68: 3,
+  e528c262: -1, e6c935e6: 2, e7971574: 3, ef19e893: -1, f0805b48: 1, f7416f00: 1, f7dd25c1: 1, f8543270: 2, fc4b8020: 2}
+percussion: {496aed7a: 49, 7eee5104: 38, '82540546': 46, aeedbf7b: 38, e702af56: 49}

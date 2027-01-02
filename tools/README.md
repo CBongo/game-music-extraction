@@ -33,6 +33,7 @@ root. Paths come from arguments; the usage is at the top of each file.
 | Each part of a score as a file of its own, shortened with repeats and voltas (any MusicXML file of the extractors)? | `part_scores.py` |
 | The same for Gradius III arcade (Z80, run in MAME), with levels? | `gradius3_driver_check.py` |
 | The same for Pac-Man arcade (Z80, run in MAME)? | `pacman_driver_check.py` |
+| The same for Xenogears and Final Fantasy Tactics (PSX, `smds`), tick by tick, with slides, volume and pan? | `smds_driver_check.py` |
 | The same for Adventure Construction Set, Racing Destruction Set and Sidplayer songs on the C64? | `c64_driver_check.py` |
 | Do the slides of converted Sidplayer songs follow the player's? | `sidplayer_slides_check.py` |
 | Do the Apple II Adventure Construction Set MIDI files match the Mockingboard and speaker drivers? | `acs_apple_driver_check.py` |

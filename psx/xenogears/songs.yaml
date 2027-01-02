@@ -1,0 +1,147 @@
+# Songs of Xenogears for psx/smds/smdsmus.py (gme-55b.22)
+#
+# Keys are file numbers on disc 1, in hex. Titles come from the PSF rip by Vincent Hamm; after them, the name inside the file.
+# Left out: ambient sounds (99, A7, A9, AB, AD, B1, B5, B7, BB, BD, BF, CF, D1), and 115, the same song as FF.
+songs:
+  '087': "My Village is Number One"  # lahan
+  '08F': "Singing of the Gentle Wind"  # minato
+  '093': "Blackmoon forest theme (with effects)"  # jyukai
+  '095': "The Valley Where Wind is Born"  # shitan
+  '097': "Faraway Promise"  # orgel
+  '09B': "The Wounded Shall Advance into the Light"  # church
+  '09D': "Steel Giant"  # battle2
+  '09F': "Back To Sleep"  # sleeps
+  '0A1': "Back to Sleep"  # sleepl
+  '0A3': "In Dark Sleep"  # over
+  '0A5': "The Sky, Clouds, and You"  # chuchu
+  '0AF': "Knight of Fire"  # battle3
+  '0B3': "Leftovers from the Dreams of The Strong"  # ajito
+  '0B9': "June Mermaid"  # emerada
+  '0C1': "Stage of Death"  # battle1
+  '0C3': "Shattering Egg of Dreams"  # ellie
+  '0CD': "Tears of the Stars Hearts of the People"  # sad
+  '0D3': "Aveh Ancient Dance"  # ave
+  '0D5': "Lost...Broken Shards"  # ellie2
+  '0D7': "Emotions"  # world
+  '0D9': "Bonds of Sea & Fire"  # balto
+  '0DB': "Dazil - City of Burning Sands"  # dajil
+  '0DD': "Gathering Stars in the Night Sky"  # maria1
+  '0DF': "Flight"  # maria2
+  '0E1': "Tams The Man Of The Sea"  # heshu
+  '0E3': "The Treasure Which Cannot Be Stolen"  # kaisou
+  '0E5': "Pray for the People's Joy"  # porgan
+  '0F7': "Omen"  # melkaba
+  '0F9': "Ship of Regret and Sleep"  # solachu
+  '0FB': "Fuse"  # pinch
+  '0FD': "Yggdrasil theme"  # ajito
+  '0FF': "Invasion"  # shinnyu
+  '101': "The Jaws of Ice"  # inbou
+  '103': "The One Who is Torn Apart"  # ido
+  '105': "The Blue Traveler"  # takeoff
+  '107': "Wings"  # hikou
+  '109': "One Who Bares Fangs at God"  # last
+  '10B': "Grahf Emperor of Darkness"  # glaerf
+  '10D': "Forest of The Black Moon"  # jyukai2
+  '10F': "Awakening"  # lastbat
+  '111': "Shevat - The Wind is Calling"  # shebat
+  '117': "Solaris - Eden of Heaven"  # solaris
+# Measured with smdsmus.py --measure. groups: programs by bank that hold neighbouring keys of one instrument. octaves: by which samples sound
+# above the written note, by hash. percussion: samples of drums, with General MIDI keys that are guesses until someone names them in instruments
+groups:
+  32:
+  - [2, 3, 4, 5, 6]
+  - [7, 8]
+  - [10, 11, 12]
+  33:
+  - [6, 19]
+  - [7, 8]
+  - [9, 10, 11]
+  34:
+  - [5, 11]
+  - [7, 24]
+  - [13, 20, 21, 22]
+  35:
+  - [2, 3]
+  - [6, 7, 8]
+  - [10, 11]
+  - [12, 13, 14, 15]
+  37:
+  - [5, 6]
+  39:
+  - [1, 2]
+  - [6, 7]
+  - [8, 9, 10, 11]
+  42:
+  - [2, 3]
+  - [4, 5, 6]
+  - [7, 8, 9, 10]
+  43:
+  - [0, 1]
+  - [2, 3, 4]
+  - [5, 6, 7]
+  44:
+  - [0, 1, 2]
+  - [6, 7]
+  45:
+  - [7, 8]
+  - [10, 11, 12, 13]
+  46:
+  - [6, 7, 8]
+  - [11, 12, 13, 14]
+  - [20, 21]
+  48:
+  - [4, 5]
+  - [14, 15]
+  49:
+  - [7, 9]
+  50:
+  - [0, 1, 2, 3]
+  - [4, 5]
+  51:
+  - [0, 1]
+  - [19, 20]
+  52:
+  - [2, 3]
+  - [9, 11]
+  53:
+  - [2, 3]
+  54:
+  - [1, 2]
+  - [5, 6]
+  - [13, 14]
+  55:
+  - [1, 2, 3, 4]
+  57:
+  - [0, 2, 4]
+  - [1, 3, 5]
+  - [6, 8, 10, 12]
+  - [7, 9, 11, 13]
+  58:
+  - [3, 4]
+  - [6, 9]
+  61:
+  - [0, 1, 2]
+  - [6, 7]
+  - [9, 10]
+  62:
+  - [9, 10]
+  64:
+  - [0, 1, 2]
+  65:
+  - [4, 15, 16]
+  66:
+  - [0, 1, 2, 3]
+  - [11, 12]
+  - [16, 18, 19, 20, 21]
+  69:
+  - [2, 3, 4]
+  - [6, 7, 8]
+  - [14, 15]
+octaves: {1cfeed2f: -1, 3034f94e: -1, 686b0dbe: -1, 8b8223bb: -1, 91c70ec8: -1, ad58e9d6: -2, ba049ce3: 1, bd43f684: 1, d5a05dc9: 1, daaa6113: -1, f8aeb30e: -1}
+percussion: {00a06dc4: 36, 03be1deb: 45, 04b05471: 38, 0856fedd: 37, 0b8cc877: 42, 0efd58ad: 70, 12f4942a: 38, 15fd7c44: 37, 172afb62: 38, 181bbbd0: 50,
+  1fc55440: 37, 2b2170dd: 42, 2b6ca81a: 42, 31067bda: 38, 35b254aa: 49, 35f11849: 47, 3f91009b: 38, 4334242c: 38, 496dfb40: 38, 5262da14: 50, 5500a26c: 70,
+  5bab30bd: 36, 5de9e122: 45, 5f974517: 49, 62c183bf: 49, 6393b68f: 45, 65b251f0: 49, 6b95ae06: 38, 6c4b2b7a: 37, 6e24d79b: 46, 712a5ac4: 49, 712efff4: 49,
+  7665f5bf: 37, 7a9298b0: 38, 80bff10a: 49, 922af3d8: 49, 93bd0cb1: 38, 9deff761: 42, 9e0ecd78: 38, 9e8c1411: 49, a9ab3c48: 38, adfa0ca8: 50, ae23881d: 38,
+  b036d719: 38, b16c630a: 37, b24d3509: 46, b9b9b704: 38, bd11a6d7: 36, be9d633f: 42, c6ba5026: 42, c9900b75: 37, cc7f79fb: 37, cd275b75: 37, d0d07024: 38,
+  d9652199: 38, dd7327ae: 36, de3be058: 37, de3f9fd0: 49, e2993e38: 50, e2ef7144: 49, e5d7e62f: 36, e8da058b: 36, ec8e8077: 42, efd3e327: 37, efe4c722: 49,
+  f687ca88: 50, f7c9c088: 36}
